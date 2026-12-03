@@ -6985,7 +6985,7 @@ function hvSheetDraw0(){const q=HVQ,st=(k,lab)=>`<div class="hv-box"><div class=
     if(q.tab==="fan"){$("#opSheet").innerHTML=head+pick("data-hvqf",[["Auto","Auto","AUTO"],["On","On","ON"]])+apply;return}
     if(q.tab==="now"){$("#opSheet").innerHTML=head+hvSheetNow();return}
     if(q.tab==="key"){const lk=one.lock,off=one.keypad==="Off";$("#opSheet").innerHTML=head+`<div class="hv-card3 hv-now2"><div class="hv-er"><span class="lb">Keypad</span><div class="hv-ev"><button type="button" class="cm-sw${lk?" on":""}" data-hvkey="${esc(one.serial)}" role="switch" aria-checked="${!!lk}" aria-label="Lock the keypad"></button><span class="hint">${lk?"Locked":off?"Locked by the hold or the schedule":"Not locked"}</span></div></div></div>
-      <p class="gf" style="margin:8px 4px 0">${lk?`Locked by ${esc(lk.by||"someone")} ${esc(whenText(lk.at))}. It stays locked through schedule changes and holds until someone unlocks it here.`:"Locked, nobody can change it at the wall. It stays locked through schedule changes and holds until someone unlocks it here."}</p>`;return}
+      <p class="gf" style="margin:8px 4px 0">${lk?`By ${esc(lk.by||"someone")}, ${esc(whenText(lk.at))}. Stays locked until unlocked here.`:"Locks the wall keypad until unlocked here."}</p>`;return}
     $("#opSheet").innerHTML=head+apply;return}
   $("#opSheet").innerHTML=hvSheetNow(ch)}
 /* the dial: what it's set to, the room, the outside, and a ring that glows orange while heating, blue while cooling */
