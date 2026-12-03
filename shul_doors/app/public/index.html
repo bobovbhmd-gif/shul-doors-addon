@@ -6997,7 +6997,7 @@ function hvDial(t,st,cl,nx){const q=HVQ,sys=q.system,k=sys==="Cool"?"cool":"heat
     <div class="cm-dt">${arr?`<button type="button" class="cm-arr" data-hvq="${k}" data-d="1" aria-label="Warmer">${CMI.up}</button>`:"<div style='height:18px'></div>"}
       <div class="v">${big}${sys==="Off"?"":"<sup>°F</sup>"}</div><div class="cur">🌡︎${t.temp!=null?Math.round(t.temp)+"<sup style='font-size:10px'>°F</sup>":"--"}</div>
       ${arr?`<button type="button" class="cm-arr" data-hvq="${k}" data-d="-1" aria-label="Cooler">${CMI.dn}</button>`:"<div style='height:18px'></div>"}</div></div>
-    <div class="cm-info">${esc(info)}${t.hold?"":nx?` · then ${esc(nx)}`:""}</div>`}
+    <div class="cm-info">${esc(info)}${t.hold?"":nx?` · Next: ${esc(nx)}`:""}</div>`}
 function hvSheetNow(ch){const q=HVQ,step=(k,lab)=>`<span class="hv-ms"><small>${lab}</small><button type="button" data-hvq="${k}" data-d="-1" aria-label="Lower ${lab}">−</button><b>${q[k]}°</b><button type="button" data-hvq="${k}" data-d="1" aria-label="Raise ${lab}">+</button></span>`;
   ch=ch||HV.tstats.filter(t=>hvMay(t.serial,"change"));const one=!q.pick&&q.serials.length===1?hvT(q.serials[0]):null;
   const mini=(attr,opts,cur)=>`<div class="hv-seg hv-sm">${opts.map(v=>`<button type="button" class="${cur===v?"on":""}" ${attr}="${v}">${v}</button>`).join("")}</div>`;
