@@ -77,6 +77,13 @@ const UI_BUGS = [
   ["public/index.html", "const extra={lock:!!HVQ.lock};", "const extra={};", "Lock keypad in the Hold window does nothing", "ui"],
   ["public/index.html", 'if(HVARM!=="a:"+id){', 'if(0){', "one tap on an area switch turns the whole area off with no second tap", "ui"],
   ["server.js", "const v = { system: b.system, heat: b.heat, cool: b.cool, fan: b.fan };", "const v = b;", "a hold for later keeps the whole request", "ui"],
+  // HVAC tabs in the new look, on the new schedules (0.5.1)
+  ["public/index.html", 'HOST.classList.toggle("cm",!!el.closest(".cmx"));', "", "Schedules lose the HVAC colors (the old look again)", "ui"],
+  ["public/index.html", "TODAY=`${p.year}-${p.month}-${p.day}`", "TODAY=iso(new Date())", "Schedules say the computer's day, not New York's", "ui"],
+  ["public/index.html", "if(hvCfg().v4)return !!HV4.planFor(serial,todayNY());", "", "History and Home think no thermostat has a schedule", "ui"],
+  ["public/index.html", 'if(p&&p.v4)return p.v4.kind==="sp";', "", "the History week sheet breaks on the new schedules", "ui"],
+  ["public/index.html", '"Until the next change"}\n  if(!hvHasSched(t.serial))return "No schedule here";', '"Until the next change"}\n  if(!hvSchedOf(t.serial))return "No schedule here";', "a thermostat's line says No schedule here", "ui"],
+  ["public/index.html", "sc=hvSchedOf(x.serial)||(hvCfg().v4&&", "sc=hvSchedOf(x.serial)||(0&&", "Setup says No schedule here for every thermostat", "ui"],
   ["public/index.html", ".ptabs{display:flex;gap:22px;margin-top:10px;overflow-x:auto;scrollbar-width:none}", ".ptabs{display:flex;gap:22px;margin-top:10px;scrollbar-width:none}", "tab row no longer scrolls on its own", "ui"],
 ];
 
