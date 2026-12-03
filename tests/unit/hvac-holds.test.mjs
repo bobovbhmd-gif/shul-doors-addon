@@ -26,7 +26,7 @@ function setup(at = "2026-12-02 10:00") {
   const hv = createHvac({ pelican: site.pelican, engine: { info: (d) => e.info(d), addDays: (d, n) => e.addDays(d, n), cond: (n, x, d) => e.cond(n, x, d) },
     getState: () => state, getStore: () => store, save: () => {}, saveState: () => {}, mode: "live", now: () => t,
     nyParts: (ms) => { const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(ms)); const g = (k) => p.find((x) => x.type === k).value; return { d: `${g("year")}-${g("month")}-${g("day")}`, m: +g("hour") * 60 + +g("minute") }; } });
-  return { hv, site, store, setNow: (s) => { t = ny(s); } };
+  return { hv, site, store, state, setNow: (s) => { t = ny(s); } };
 }
 
 test("a hold can lock the keypad, and ending the hold unlocks it", async () => {
@@ -80,4 +80,32 @@ test("a hold set for later starts at its time, ends at its time, and can be canc
   // a start in the past, or an end before the start, is refused
   assert.equal(hv.later(["A1"], { system: "Heat" }, "perm", ny("2026-12-03 07:00"), "Tester").ok, false);
   assert.equal(hv.later(["A1"], { system: "Heat" }, ny("2026-12-03 09:00"), ny("2026-12-03 10:00"), "Tester").ok, false);
+});
+
+test("the keypad can be locked with no hold, and it stays locked through the schedule until unlocked", async () => {
+  const { hv, site, store, state } = setup();
+  const E = (t, h) => ({ at: { a: "clock", t }, system: "Heat", heat: h, cool: 78, fan: "Auto" });
+  const wk = [{ days: [0, 1, 2, 3, 4, 5, 6], list: [E("06:00", 70), E("22:00", 62)] }];
+  state.hvac = { v3: true, areas: [{ id: "a1", name: "Main", tstats: ["A1"] }],
+    v4: { seasons: [{ id: "winter", name: "Winter", mode: "hand", on: true, paused: false, lo: -40, hi: 55, from: "11-15", to: "03-15" }], groups: [{ id: "g1", name: "Main", area: "a1", tstats: ["A1"], week: { winter: wk } }], days: {}, own: [], one: {} } };
+  await hv.poll();
+  assert.deepEqual(hv.plan("A1", "2026-12-03").entries.map((e) => e.keypad), ["On", "On"], "the schedule leaves it open");
+  const r = await hv.keypad(["A1"], true, "Tester");
+  assert.equal(r[0].ok, true);
+  assert.match(site.sets[0].val, /frontKeypad:Off;/, "locked now");
+  assert.doesNotMatch(site.sets[0].val, /schedule:/, "no hold: the schedule keeps running");
+  assert.ok(store.hvLock.A1, "remembered");
+  assert.equal(store.hvHold && store.hvHold.A1, undefined, "not a hold");
+  assert.deepEqual(hv.plan("A1", "2026-12-03").entries.map((e) => e.keypad), ["Off", "Off"], "every change the schedule loads keeps it locked");
+  assert.equal(hv.status().tstats.find((t) => t.serial === "A1").lock.by, "Tester");
+  // a hold that locks and ends doesn't unlock a keypad that is locked on its own
+  await hv.setNow(["A1"], { system: "Heat", heat: 72 }, ny("2026-12-02 12:00"), "Tester", { lock: true });
+  site.sets.length = 0;
+  await hv.resume(["A1"], "Tester");
+  assert.match(site.sets[0].val, /frontKeypad:Off;/, "still locked after the hold");
+  site.sets.length = 0;
+  await hv.keypad(["A1"], false, "Tester");
+  assert.match(site.sets[0].val, /frontKeypad:On;/, "unlocked");
+  assert.equal(store.hvLock.A1, undefined);
+  assert.deepEqual(hv.plan("A1", "2026-12-03").entries.map((e) => e.keypad), ["On", "On"], "the schedule is back to open");
 });

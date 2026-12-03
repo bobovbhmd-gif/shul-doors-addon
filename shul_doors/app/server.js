@@ -936,6 +936,14 @@ async function ctrlApi(req, res, p, u) {
       const r = await hvac.setNow(serials, b, until, who, { lock: !!b.lock });
       return send(res, 200, { ok: r.every((x) => x.ok), results: r, error: (r.find((x) => !x.ok) || {}).error });
     }
+    if (req.method === "POST" && p === "/api/hvac/keypad") {
+      const b = (await readBody(req)) || {}, who = personOf(req), serials = Array.isArray(b.serials) ? b.serials.map(String) : [];
+      if (!serials.length) return send(res, 400, { error: "Pick a thermostat." });
+      const no = serials.filter((k) => !["change", "sched"].includes(hvRole(req, k)));
+      if (no.length) return send(res, 403, { error: "You may not change " + no.map((x) => (hvac.find(x) || { name: x }).name).join(", ") + "." });
+      const r = await hvac.keypad(serials, !!b.lock, who); hvSyncSoon(5000);
+      return send(res, 200, { ok: r.every((x) => x.ok), results: r });
+    }
     if (req.method === "POST" && (p === "/api/hvac/extend" || p === "/api/hvac/later/cancel")) {
       const b = (await readBody(req)) || {}, who = personOf(req);
       if (p.endsWith("cancel")) {

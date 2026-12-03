@@ -148,6 +148,26 @@ test("areas, the thermostat window and a hold with the keypad locked (phone)", a
   const e = pel.sets.find((x) => x.sel.serialNo === "T1");
   assert.equal(e && e.val.frontKeypad, "On", "keypad unlocked when the hold ends");
   assert.equal(store().hvHold.T1, undefined);
+  // the keypad on its own: locked with no hold, stays until unlocked
+  pel.sets.length = 0;
+  if (!(await page.locator('#opSheet [data-hvqt="key"]').isVisible())) {
+    if (!(await page.locator('[data-hvc="T1"]').count())) await page.click('[data-hvaexp="a1"]');
+    await page.click('[data-hvc="T1"]');
+  }
+  await page.waitForSelector('#opSheet [data-hvqt="key"]', { state: "visible" });
+  await page.click('[data-hvqt="key"]');
+  await page.click("[data-hvkey]");
+  await page.waitForTimeout(800);
+  const k = pel.sets.find((x) => x.sel.serialNo === "T1");
+  assert.equal(k && k.val.frontKeypad, "Off", "keypad locked at the thermostat");
+  assert.equal(k.val.schedule, undefined, "not a hold");
+  assert.ok(store().hvLock.T1, "the box remembers the lock");
+  assert.match(await page.locator('#opSheet [data-hvqt="key"]').innerText(), /Locked/);
+  pel.sets.length = 0;
+  await page.click("[data-hvkey]");
+  await page.waitForTimeout(800);
+  assert.equal(pel.sets.find((x) => x.sel.serialNo === "T1").val.frontKeypad, "On", "unlocked");
+  assert.equal(store().hvLock.T1, undefined);
   assert.ok((await wide(page)) <= 1, "no sideways scrolling");
   assert.deepEqual(errors, []);
   await page.close();

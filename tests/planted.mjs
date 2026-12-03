@@ -67,6 +67,8 @@ const BUGS = [
   ["lib/pelican.js", 'if (v.keypad === "On" || v.keypad === "Off") val.frontKeypad = v.keypad;', "", "the keypad setting never reaches Pelican"],
   ["lib/hvac.js", "if ((s.hvHold[serial] || {}).lock) val.keypad", "if (0) val.keypad", "the keypad stays locked after the hold ends"],
   ["lib/hvac.js", "if (x.start <= t) {", "if (true) {", "a hold set for later starts right away"],
+  ["lib/hvac.js", 'return (st().hvLock || {})[serial] ? entries.map((e) => ({ ...e, keypad: "Off" })) : entries;', "return entries;", "a locked keypad comes unlocked at the next schedule change"],
+  ["lib/hvac.js", 'const r = await act(t, what, () => pelican.set(serial, { keypad: val }));', 'const r = await act(t, what, () => pelican.set(serial, { keypad: val, schedule: "Off" }));', "locking the keypad stops the schedule (turns into a hold)"],
 ];
 const UI_BUGS = [
   ["public/index.html", "if(seen){const A=Math.max(t,seen.t),B=Math.min(t+h,seen.b);if(B-A>120){t=A;h=B-A}}", "", "pop-ups placed under Home Assistant's top bar or below the screen again (fixed in 0.4.17)", "ui"],
@@ -86,6 +88,7 @@ const UI_BUGS = [
   ["public/index.html", "sc=hvSchedOf(x.serial)||(hvCfg().v4&&", "sc=hvSchedOf(x.serial)||(0&&", "Setup says No schedule here for every thermostat", "ui"],
   ["public/index.html", '${one?"":`<div class="hv-er"><span class="lb">Fan</span>', '${0?"":`<div class="hv-er"><span class="lb">Fan</span>', "Fan shows twice in one thermostat's window", "ui"],
   ["public/index.html", `const CMI={hold:'<svg class="cm-clk" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7M14 8.5v7"/>`, `const CMI={hold:'<svg class="cm-clk" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`, "holds show the Schedule clock again", "ui"],
+  ["public/index.html", 'body:JSON.stringify({serials:[sr],lock})', 'body:JSON.stringify({serials:[sr],lock:true})', "the Keypad switch can't unlock", "ui"],
   ["public/index.html", ".ptabs{display:flex;gap:22px;margin-top:10px;overflow-x:auto;scrollbar-width:none}", ".ptabs{display:flex;gap:22px;margin-top:10px;scrollbar-width:none}", "tab row no longer scrolls on its own", "ui"],
 ];
 

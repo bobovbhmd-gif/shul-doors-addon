@@ -157,12 +157,14 @@ function createHvac({ pelican, engine, saveState = () => {}, weather = { get: ()
     if (k.startsWith("u:")) return ((h.v4 && h.v4.own || []).find((x) => x.id === k) || { name: "Custom dates" }).name;
     try { return engine.raw(`keyLabel(${JSON.stringify(k)})`); } catch { return k; }
   }
+  // a keypad locked from Shul Manager stays locked: every change the schedule loads keeps it locked
+  function lockIn(serial, entries) { return (st().hvLock || {})[serial] ? entries.map((e) => ({ ...e, keypad: "Off" })) : entries; }
   function plan4(serial, date) {
     const v = cfg().v4, g = HP.groupOf(v, serial), info = engine.info(date);
     if (!g) return { date, w: info.w, src: "No schedule here", rule: null, sched: null, entries: [], over: 0 };
     const season = seasonFor(v, date), r = HP.planGroup({ v, g, serial, date, info, season, nameOf: keyName });
     const { entries, over } = HP.toEntries(r.list, info.z, minOf, +cfg().adj[serial] || 0, MAX_PER_DAY);
-    return { date, w: info.w, src: r.src, rule: r.kind, sched: g.id, season: season.id, entries, over };
+    return { date, w: info.w, src: r.src, rule: r.kind, sched: g.id, season: season.id, entries: lockIn(serial, entries), over };
   }
   function plan(serial, date) {
     if (cfg().v4) return plan4(serial, date);
@@ -176,7 +178,7 @@ function createHvac({ pelican, engine, saveState = () => {}, weather = { get: ()
       seen.set(m, { min: m, system: SYSTEMS.includes(e.system) ? e.system : "Auto", heat: (+e.heat || 68) + adj, cool: (+e.cool || 76) + adj, fan: e.fan === "On" ? "On" : "Auto", keypad: e.keypad === "Off" ? "Off" : "On" });   // keypad Off locks the screen. Two at the same minute: the later one in the list
     });
     const entries = [...seen.values()].sort((a, b) => a.min - b.min);
-    return { date, w: info.w, src: r && sc !== base ? (r.name === sc.name ? r.name : `${r.name} (${sc.name})`) : sc.name, rule: r ? r.id : null, sched: sc.id, entries: entries.slice(0, MAX_PER_DAY), over: Math.max(0, entries.length - MAX_PER_DAY) };
+    return { date, w: info.w, src: r && sc !== base ? (r.name === sc.name ? r.name : `${r.name} (${sc.name})`) : sc.name, rule: r ? r.id : null, sched: sc.id, entries: lockIn(serial, entries.slice(0, MAX_PER_DAY)), over: Math.max(0, entries.length - MAX_PER_DAY) };
   }
   // now and next, from today's plan (before the first change, yesterday's last one is still running)
   function nowNext(serial) {
@@ -231,6 +233,25 @@ function createHvac({ pelican, engine, saveState = () => {}, weather = { get: ()
         event(serial, by, (r.would ? "Would go " : "") + "Back to the schedule" + (why ? " (" + why + ")" : ""));
         delete s.hvHold[serial]; note(by, `${t.name}: back to the schedule${why ? " (" + why + ")" : ""}${r.would ? " (not sent)" : ""}`); out.push({ serial, ok: true, would: !!r.would });
       } catch (e) { out.push({ serial, ok: false, error: e.message }); }
+    }
+    save(); return out;
+  }
+  // lock or unlock a thermostat's keypad, with no hold. A lock stays until someone unlocks it here
+  async function keypad(serials, lock, by) {
+    const s = st(); s.hvLock = s.hvLock || {}; const out = [];
+    for (const serial of serials) {
+      const t = find(serial); if (!t) { out.push({ serial, ok: false, error: "Not found" }); continue; }
+      const prev = s.hvLock[serial];
+      if (lock) s.hvLock[serial] = { by: by || "", at: now() }; else delete s.hvLock[serial];
+      const held = (s.hvHold || {})[serial], cur = nowNext(serial).cur, val = lock ? "Off" : held && held.lock ? "Off" : cur && cur.keypad === "Off" ? "Off" : "On";
+      const what = lock ? "keypad locked" : val === "Off" ? "unlocked here (the hold or the schedule still locks it)" : "keypad unlocked";
+      try {
+        const r = await act(t, what, () => pelican.set(serial, { keypad: val }));
+        if (r.done) t.keypad = val;
+        note(by, `${t.name}: ${what}${r.would ? " (not sent: " + (mode === "read" ? "read only" : "not in the pilot") + ")" : ""}`);
+        event(serial, by, (r.would ? "Would set: " : "") + what[0].toUpperCase() + what.slice(1));
+        out.push({ serial, ok: true, would: !!r.would, keypad: val });
+      } catch (e) { if (prev) s.hvLock[serial] = prev; else delete s.hvLock[serial]; out.push({ serial, ok: false, error: e.message }); }
     }
     save(); return out;
   }
@@ -383,13 +404,13 @@ function createHvac({ pelican, engine, saveState = () => {}, weather = { get: ()
     const s = st(), h = s.hvHold || {};
     return {
       mode, pilot: [...pilotSet], configured: pelican.configured, link: pelican.status(), at: listAt, err: listErr, syncAt: s.hvSyncAt || 0,
-      tstats: list.map((t) => { const nn = (() => { try { return nowNext(t.serial); } catch { return {}; } })(); return { ...t, hold: h[t.serial] || null, next: nn.next ? { at: nn.nextAt, heat: nn.next.heat, cool: nn.next.cool, system: nn.next.system } : null }; }),
+      tstats: list.map((t) => { const nn = (() => { try { return nowNext(t.serial); } catch { return {}; } })(); return { ...t, hold: h[t.serial] || null, lock: (s.hvLock || {})[t.serial] || null, next: nn.next ? { at: nn.nextAt, heat: nn.next.heat, cool: nn.next.cool, system: nn.next.system } : null }; }),
       would: (s.hvWould || []).slice(-60).reverse(),
       later: (s.hvLater || []).slice(),
     };
   }
 
-  return { liveCheck, liveReady, ruleFor, schedOf, history, fromPelican, poll, plan, nowNext, setNow, resume, extend, later, cancelLater, tick, sync, status, find, list: () => list, canWrite, MAX_PER_DAY, ANCHORS, SYSTEMS };
+  return { liveCheck, liveReady, ruleFor, schedOf, history, fromPelican, poll, plan, nowNext, setNow, resume, extend, keypad, later, cancelLater, tick, sync, status, find, list: () => list, canWrite, MAX_PER_DAY, ANCHORS, SYSTEMS };
 }
 
 module.exports = { createHvac, migrate, dayOf, MAX_PER_DAY };

@@ -6884,6 +6884,7 @@ function hvQText(q){const v=q.v||{};return [v.system&&v.system!=="Auto"?v.system
 let HVF="",HVARR=false,HVAOPEN=new Set(),HVQS="";
 const hvOn=t=>!!t.online&&t.system!=="Off";
 const CMI={hold:'<svg class="cm-clk" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7M14 8.5v7"/></svg>',
+  lockB:'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   holdB:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7M14 8.5v7"/></svg>',
   lock:'<svg class="cm-clk lk" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   heat:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>',
@@ -6970,7 +6971,7 @@ function hvSheetDraw0(){const q=HVQ,st=(k,lab)=>`<div class="hv-box"><div class=
   if(one){const [st,cl]=hvState(one),sc=hvSchedOf(one.serial),n=hvNext(one.serial);
     const nx=n?`${n.day===todayNY()?fmt(n.min):WDN[dow(n.day)]+" "+fmt(n.min)} → ${hvTempText(n)}`:"",lockS=`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
     const may=hvMay(one.serial,"change"),mi=q.system==="Cool"?"cool":q.system==="Auto"?"auto":q.system==="Off"?"off":"heat",
-      btns=[...(may?[["mode",q.system,CMI[mi]],["fan","Fan "+q.fan.toLowerCase(),CMI.fan],["now","Hold",CMI.holdB]]:[]),["sched","Schedule",CMI.sched],["hist","History",CMI.hist]];
+      btns=[...(may?[["mode",q.system,CMI[mi]],["fan","Fan "+q.fan.toLowerCase(),CMI.fan],["now","Hold",CMI.holdB],["key",one.keypad==="Off"?"Locked":"Keypad",CMI.lockB]]:[]),["sched","Schedule",CMI.sched],["hist","History",CMI.hist]];
     const head=hvDial(one,st,cl,nx)+`<div class="cm-tabs">${btns.map(([k,l,i])=>k==="back"?`<button type="button" data-hvback><i>${i}</i>${l}</button>`:`<button type="button" class="${q.tab===k?"on":""}" data-hvqt="${k}" aria-pressed="${q.tab===k}"><i>${i}</i>${esc(l)}</button>`).join("")}</div>`,oldHead=`<div class="hv-hd2"><span class="big">${one.temp!=null?Math.round(one.temp)+"°":"--"}</span><div class="inf">
         <div class="l1"><span class="hv-stt"><span class="dot ${cl||"idle"}"></span>${esc(st)}${one.system!=="Off"&&/^(Heat|Cool)/.test(one.run||"")?" to "+(/^Cool/.test(one.run)?one.cool:one.heat)+"°":""}</span>${one.humidity?`<span class="hint">${Math.round(one.humidity)}%</span>`:""}${one.co2?`<span class="hint">CO₂ ${Math.round(one.co2)}</span>`:""}${one.keypad==="Off"?`<span class="hv-lkt">${lockS}Locked</span>`:""}</div>
         <div class="l2">${esc(hvLine(one))}</div>${nx&&!one.hold?`<div class="l3">Then ${esc(nx)}</div>`:""}</div></div>
@@ -6983,6 +6984,8 @@ function hvSheetDraw0(){const q=HVQ,st=(k,lab)=>`<div class="hv-box"><div class=
     if(q.tab==="mode"){$("#opSheet").innerHTML=head+pick("data-hvqm",[["Heat","Heat",CMI.heat],["Cool","Cool",CMI.cool],["Auto","Auto",CMI.auto],["Off","Off",CMI.off]])+apply;return}
     if(q.tab==="fan"){$("#opSheet").innerHTML=head+pick("data-hvqf",[["Auto","Auto","AUTO"],["On","On","ON"]])+apply;return}
     if(q.tab==="now"){$("#opSheet").innerHTML=head+hvSheetNow();return}
+    if(q.tab==="key"){const lk=one.lock,off=one.keypad==="Off";$("#opSheet").innerHTML=head+`<div class="hv-card3 hv-now2"><div class="hv-er"><span class="lb">Keypad</span><div class="hv-ev"><button type="button" class="cm-sw${lk?" on":""}" data-hvkey="${esc(one.serial)}" role="switch" aria-checked="${!!lk}" aria-label="Lock the keypad"></button><span class="hint">${lk?"Locked":off?"Locked by the hold or the schedule":"Not locked"}</span></div></div></div>
+      <p class="gf" style="margin:8px 4px 0">${lk?`Locked by ${esc(lk.by||"someone")} ${esc(whenText(lk.at))}. It stays locked through schedule changes and holds until someone unlocks it here.`:"Locked, nobody can change it at the wall. It stays locked through schedule changes and holds until someone unlocks it here."}</p>`;return}
     $("#opSheet").innerHTML=head+apply;return}
   $("#opSheet").innerHTML=hvSheetNow(ch)}
 /* the dial: what it's set to, the room, the outside, and a ring that glows orange while heating, blue while cooling */
@@ -7365,6 +7368,8 @@ document.addEventListener("click",async ev=>{const t=ev.target,c=x=>t.closest(x)
     if(ch.some(hvOn)){if(HVARM!=="a:"+id){HVARM="a:"+id;toast(`Tap again to turn ${g.a.name} off`);renderHv.force=true;renderHv();clearTimeout(hvStep.arm);hvStep.arm=setTimeout(()=>{HVARM="";renderHv()},5000);return}
       HVARM="";await hvSend(ch.map(t=>t.serial),{system:"Off"},"next",`${g.a.name}: off until the next change`);return}
     const held=ch.filter(t=>t.hold);if(held.length){await hvResume(held.map(t=>t.serial));return}hvSheet(ch.map(t=>t.serial),{system:hvSeasonCool()?"Cool":"Heat"},true);return}
+  if((e=c("[data-hvkey]"))){const sr=e.dataset.hvkey,t=hvT(sr),lock=!(t&&t.lock);let j;try{j=ON_BOX?await (await fetch("api/hvac/keypad",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({serials:[sr],lock})})).json():{ok:true}}catch(x){j={ok:false,error:"Can't reach the box."}}
+    if(j.ok&&t){t.lock=lock?{by:hvWho(),at:Date.now()}:null;t.keypad=lock?"Off":"On"}toast(j.ok?(lock?"Keypad locked":"Keypad unlocked")+(j.results&&j.results.some(x=>x.would)?" (not sent: "+(HV.mode==="read"?"read only":"not in the pilot")+")":""):j.error||"Didn't work");if(HVQ)hvSheetDraw();HV.t=0;hvLoad(true);return}
   if((e=c("[data-hvext]"))){const [ss,m]=e.dataset.hvext.split("|");let j;try{j=ON_BOX?await (await fetch("api/hvac/extend",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({serials:ss.split(","),minutes:+m})})).json():{ok:true}}catch(x){j={ok:false,error:"Can't reach the box."}}
     toast(j.ok?`Hold ${+m>=60?"1 hr":m+" min"} longer`:j.error||"Didn't work");HV.t=0;hvLoad(true);return}
   if((e=c("[data-hvend]"))){await hvResume(e.dataset.hvend.split(","));return}
