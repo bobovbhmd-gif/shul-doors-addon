@@ -6904,10 +6904,10 @@ function hvWhoText(serials){const h=hvCfg(),set=new Set(serials),a=h.areas.find(
   return a?a.name:serials.length<=2?serials.map(hvName).join(" and "):serials.length+" thermostats"}
 /* a thermostat in the list: name, one grey line, a clock while it's held, and on or off */
 function hvRowT(t){const ch=hvMay(t.serial,"change")&&t.online,k=hvSet(t),v=t[k],[st]=hvState(t);
-  const sub=!t.online?"Offline":`${t.temp!=null?Math.round(t.temp)+"° now":"--"}${t.system==="Off"?" · off":v!=null?` · ${t.system==="Auto"?`${t.heat}° to ${t.cool}°`:`set ${v}°`}`:""}${t.hold?" · held":` · ${esc(st.toLowerCase())}`}`;
+  const sub=!t.online?"Offline":`${t.temp!=null?Math.round(t.temp)+"° now":"--"}${t.system==="Off"?" · off":v!=null?` · ${t.system==="Auto"?`${t.heat}° to ${t.cool}°`:`set ${v}°`}`:""}${t.hold?" · held":t.system==="Off"?"":` · ${esc(st.toLowerCase())}`}`;
   return `<div class="cm-r cm-t${HVSEL.has(t.serial)?" sel":""}"><button type="button" class="cm-main" data-hvc="${esc(t.serial)}"><span style="min-width:0"><span class="n">${esc(t.name)}</span><span class="m">${sub}</span></span></button>
     ${t.keypad==="Off"?CMI.lock:""}${t.hold?CMI.clock:""}${ch&&!HVSM?hvSwB(hvOn(t),"data-hvsw",t.serial,`${t.name} on or off`):""}</div>`}
-/* an area: how many are on, the temperature, what it's set to; open it to see each thermostat */
+/* an area: how many are on, off or offline; open it to see each thermostat */
 function hvCountTxt(ts){const on=ts.filter(t=>t.online&&hvOn(t)).length,off=ts.filter(t=>t.online&&!hvOn(t)).length,gone=ts.length-on-off;
   return [on?`${on} on`:"",off?`${off} off`:"",gone?`${gone} offline`:""].filter(Boolean).join(" · ")||"No thermostats"}
 function hvRowA(g,force){const id=g.a.id||"_",ts=g.ts,on=ts.filter(hvOn).length,tp=ts.map(t=>t.temp).filter(x=>x!=null),avg=tp.length?Math.round(tp.reduce((a,b)=>a+b,0)/tp.length)+"°":"--",off=ts.filter(t=>!t.online).length;
