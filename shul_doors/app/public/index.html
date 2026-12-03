@@ -401,6 +401,77 @@ th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu
 .ask form{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
 .ask form textarea{flex:1;min-height:42px;max-height:120px;resize:none;font-family:var(--f-body);font-size:14px}
 .ask .tool{font-size:12px;color:var(--muted);align-self:flex-start}
+
+/* ================= HVAC in the CoolMaster style: its own colors, everything inside follows them ================= */
+.cmx{--bg:#241522;--surface:#3d2a3b;--surface2:#4a3448;--line:#56404f;--fill:rgba(255,255,255,.09);--fill2:rgba(255,255,255,.05);
+  --fg:#f4eef3;--muted:#b8a6b5;--accent:#f2644a;--accent-fg:#fff;--b:#4aa8ff;--o:#ff8a3d;--g:#3ccf7d;--r:#ff6b6b;--p:#b78cff;
+  --ok:#3ccf7d;--ok-soft:#1f3a2b;--warn:#ff8a3d;--warn-soft:#4a2e22;--lock:#ff6b6b;--lock-soft:#4a2228;--brass:#ffcf7a;--brass-soft:#4a3a22;--man:#b78cff;--man-soft:#3a2a4a;
+  --sel:rgba(242,100,74,.18);--shadow:none;--glass:rgba(45,26,43,.85);--cm-top:#4a1d3f;--cm-heat:#ff8a3d;--cm-cool:#4aa8ff;--cm-auto:#b78cff;--cm-go:#3ccf7d;
+  color-scheme:dark;color:var(--fg)}
+#tab-climate.cmx{background:linear-gradient(180deg,#2d1a2b,#241522 60%);border-radius:0;padding:0 14px 18px;margin:0}
+body.hvdark{background:#241522}body.hvdark .main{background:#241522;max-width:none}
+body.hvdark .main>#sdBanner,body.hvdark .main>#navBack,body.hvdark .main>.pagehead{display:none!important}
+@media(min-width:900px){body.hvdark #tab-climate{max-width:1100px;margin:0 auto}}
+@media(max-width:899px){body.hvdark .main{padding-left:0;padding-right:0;padding-top:0}}
+.cm-bar{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;background:linear-gradient(180deg,#4a1d3f,#3a1733);margin:0 -14px 14px;padding:10px 14px;min-height:56px}
+.cm-bar .o{font-size:20px;font-weight:200;color:#e6d9e3}.cm-bar .o sup{font-size:10px}
+.cm-bar .t{text-align:center;line-height:1.2}.cm-bar .t small{display:block;font-size:12.5px;color:#cdb8c8}.cm-bar .t b{font-size:16px;font-weight:600}
+.cm-bar .mn{justify-self:end;background:none;border:0;color:#fff;width:40px;height:40px;cursor:pointer;display:grid;place-items:center}.cm-bar .mn svg{width:22px;height:22px;stroke:#fff;stroke-width:1.8;fill:none;stroke-linecap:round}
+.cm-warn{display:flex;align-items:center;gap:6px;font-size:13px;color:#ffcf7a;margin:-4px 2px 12px}
+.cm-go{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}.cm-go button{border:0;border-radius:8px;background:var(--surface2);color:var(--muted);font:inherit;font-size:13.5px;padding:9px 4px;cursor:pointer}.cm-go button.on{background:var(--accent);color:#fff}
+#mOpen.cmx .mhead [data-close]{font-size:0;color:#fff}#mOpen.cmx .mhead [data-close] svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round}
+#mOpen.cmx .mhead .cm-hm{background:none;border:0;color:#fff;cursor:pointer;justify-self:end}#mOpen.cmx .mhead .cm-hm svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round}
+.cm-more{background:var(--surface);border-radius:8px;padding:8px 12px;margin:0 0 14px}.cm-more .lnk{font-size:14.5px}
+.cmx select,.cmx input:not([type=checkbox]):not([type=radio]),.cmx textarea{background:var(--surface2);color:var(--fg);border-color:var(--line)}
+.cmx .btn{background:var(--surface2);color:var(--fg);border-color:var(--line)}.cmx .btn.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+.cmx .lnk{color:#ffb3a5}
+#mOpen.cmx .mbox{background:linear-gradient(180deg,#2d1a2b,#241522 70%)}#mOpen.cmx .mhead{background:linear-gradient(180deg,#4a1d3f,#3a1733);border-color:#56404f}
+/* areas and thermostats: CoolMaster's list. Flat rows, one line of grey text, a thin switch */
+.cmx .hv-nav{margin-bottom:12px}.cmx .hv-nav button{background:none;color:var(--muted);border-radius:8px}.cmx .hv-nav button.on{background:var(--surface);color:#fff;box-shadow:none}
+.cm-top{display:flex;gap:8px;margin-bottom:12px;align-items:stretch}
+.cm-sbox{flex:1;min-width:0;position:relative}.cm-sbox svg{position:absolute;left:10px;top:50%;width:16px;height:16px;margin-top:-8px;stroke:var(--muted);fill:none;stroke-width:2}
+.cm-search{width:100%;border-radius:8px!important;padding:9px 10px 9px 32px!important;background:var(--surface)!important;border:0!important;font-size:15px}
+.cm-alloff{border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;font-size:14px;font-weight:600;padding:0 12px;white-space:nowrap;cursor:pointer}.cm-alloff.arm{background:#b3261e}
+.cm-menu{border:0;border-radius:8px;background:var(--surface);color:var(--fg);width:40px;font-size:18px;cursor:pointer}.cm-menu.on{background:var(--surface2)}
+.cm-panel{background:var(--surface);border-radius:10px;padding:10px;margin-bottom:12px}.cm-panel .hv-sum{background:none;margin-bottom:8px}.cm-panel .hv-qa{margin:0;flex-wrap:wrap;overflow:visible}
+.cm-panel .cm-pb{display:block;width:100%;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;font-weight:600;padding:10px;margin-top:8px;cursor:pointer}
+.cm-r{display:flex;align-items:center;gap:10px;background:var(--surface);border-radius:6px;padding:6px 12px 6px 8px;margin-bottom:6px;min-height:52px}
+.cm-main{flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:2px 0;cursor:pointer}
+.cm-main .n{display:block;font-weight:500;font-size:15px}.cm-main .m{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-chev{color:var(--muted);font-size:17px;width:14px;text-align:center;transition:transform .15s}.cm-area.open>.cm-r .cm-chev{transform:rotate(90deg)}
+.cm-sub{margin:0 0 8px 22px}.cm-sub .cm-r{background:var(--fill2)}
+.cm-r.sel{box-shadow:inset 0 0 0 2px var(--accent)}
+.cm-clk{width:17px;height:17px;stroke:var(--muted);fill:none;stroke-width:1.8;flex:0 0 auto}.cm-clk.lk{stroke:#ffb3a5}
+.cm-sw{width:36px;height:18px;border-radius:999px;background:#6b5868;border:0;position:relative;flex:0 0 auto;cursor:pointer;padding:0}.cm-sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#cdbfca;transition:left .15s}
+.cm-sw.on{background:var(--cm-go)}.cm-sw.on::after{left:20px;background:#fff}.cm-sw.arm{background:#b3261e}.cm-sw:disabled{opacity:.4}
+/* holds: one quiet row; open it for +30 min, +1 hr, End hold */
+.cm-hrow{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:6px;background:var(--surface);color:var(--fg);font:inherit;font-size:14px;padding:10px 12px;margin-bottom:10px;cursor:pointer;text-align:left}.cm-hrow .sp{flex:1}
+.cm-hold{background:var(--surface);border-radius:6px;margin-bottom:6px;padding:10px 12px}.cm-ht{display:flex;align-items:baseline;gap:8px}.cm-ht .g{flex:1;min-width:0}.cm-ht b{font-size:15px;font-weight:500}.cm-ht .m{font-size:12.5px;color:var(--muted)}
+.cm-chip{font-size:14px;font-weight:300;white-space:nowrap}.cm-chip.h{color:#ffb38a}.cm-chip.c{color:#9fd0ff}.cm-chip.a{color:#d6c2ff}.cm-chip.o{color:var(--muted)}
+.cm-acts{display:flex;gap:6px;margin-top:8px}.cm-acts button{flex:1;border:0;border-radius:6px;background:var(--surface2);color:var(--fg);font:inherit;font-size:13.5px;padding:7px 0;cursor:pointer}.cm-acts .d{color:#ff9d9d}
+.cmx .hv-sum .hv-tile{background:transparent;border-color:transparent}.cmx .hv-sum .t-h b{color:var(--cm-heat)}.cmx .hv-sum .t-c b{color:var(--cm-cool)}
+.cmx .hv-qa button{background:var(--surface2);border:0;color:var(--fg)}.cmx .hv-qa button small{color:var(--muted)}
+/* one thermostat: the dial, then a row of round buttons, like CoolMaster */
+#mOpen.cmx .mbox{background:linear-gradient(180deg,#2a1628,#3a1f36 55%,#2a1628)}
+.cm-dialw{position:relative;display:grid;place-items:center;height:310px;margin:0 0 4px}.cm-dial{position:absolute;inset:0;margin:auto;width:300px;height:300px}
+.cm-dt{position:relative;text-align:center}.cm-dt .v{font-size:64px;font-weight:200;line-height:1.05;letter-spacing:-1px}.cm-dt .v sup{font-size:17px;vertical-align:top;margin-left:2px;letter-spacing:0}.cm-dt .cur{color:var(--muted);font-size:16px;margin-top:2px}
+.cm-arr{background:none;border:0;color:#e9dfe7;padding:2px 18px;cursor:pointer;line-height:0}.cm-arr svg{width:26px;height:14px;stroke:currentColor;fill:none;stroke-width:2}
+.cm-out{position:absolute;left:2px;top:2px;font-size:22px;font-weight:200;color:#cbbdc8}.cm-out sup{font-size:11px}
+.cm-pow{position:absolute;right:2px;top:2px;width:44px;height:44px;border-radius:50%;border:0;background:#8a7487;color:#fff;cursor:pointer;display:grid;place-items:center}.cm-pow svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round}.cm-pow.on{background:var(--cm-go)}
+.cm-info{text-align:center;color:var(--muted);font-size:13px;margin:0 0 14px}
+.cm-tabs{display:flex;justify-content:space-between;max-width:330px;margin:0 auto 16px}.cm-tabs button{background:none;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--muted);font:inherit;font-size:11px}
+.cm-tabs i{width:50px;height:50px;border-radius:50%;background:#4b3448;display:grid;place-items:center;font-style:normal}.cm-tabs i svg{width:22px;height:22px;stroke:#d9cbd6;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cm-tabs .on{color:#fff}.cm-tabs .on i{background:#6b3346}.cm-tabs .on i svg{stroke:#ff8a6e}
+.cm-pick{display:flex;justify-content:center;gap:14px;margin:0 0 16px}.cm-pick button{background:none;border:0;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--muted);font:inherit;font-size:12px}
+.cm-pick i{width:54px;height:54px;border-radius:12px;background:var(--surface);display:grid;place-items:center;font-style:normal;font-size:15px;font-weight:600;color:#e9dfe7}.cm-pick i svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8}
+.cm-pick .on{color:#fff}.cm-pick .on i{background:#fff;color:var(--accent)}
+.cm-apply{display:flex;gap:8px;align-items:center;background:var(--surface);border-radius:10px;padding:8px;margin:0 0 14px}.cm-apply select{flex:1;min-width:0}.cm-apply .btn{white-space:nowrap}
+/* the hold form: one row per setting, like CoolMaster's Edit Schedule */
+.cmx .hv-card3.hv-now2,#mOpen.cmx .hv-card3.hv-now2{background:none;border:0;box-shadow:none;padding:0}
+#mOpen.cmx .hv-now2 .hv-er{background:var(--surface);border:0;border-radius:6px;margin-bottom:6px;padding:8px 12px;min-height:48px}
+#mOpen.cmx .hv-now2 .hv-er .lb{color:#fff;font-weight:500}
+#mOpen.cmx .hv-seg.hv-sm{background:var(--bg)}#mOpen.cmx .hv-seg.hv-sm button.on{background:var(--accent);color:#fff}
+#mOpen.cmx .hv-act .btn{border-radius:8px}#mOpen.cmx .hv-act .btn:not(.pri){background:none;border:1px solid #cfc2cc;color:#fff}
 /* ================= Apple-style layer ================= */
 :root{
   --bg:#f2f2f7; --surface:#ffffff; --surface2:#f2f2f7; --line:#e5e5ea; --fill:rgba(118,118,128,.12); --fill2:rgba(118,118,128,.08);
@@ -2453,7 +2524,7 @@ button.hv-tile{cursor:pointer}button.hv-tile:hover{background:color-mix(in srgb,
   <section id="tab-parking" hidden><div id="pkBody"></div></section>
   <section id="tab-mikvah" hidden><div id="mkBody"></div></section>
   <section id="tab-mtemp" hidden><div id="mtBody"></div></section>
-  <section id="tab-climate" hidden><div id="hvBody"></div></section>
+  <section id="tab-climate" class="cmx" hidden><div id="hvBody"></div></section>
   <section id="tab-lights" hidden><div id="ltBody"></div></section>
   <section id="tab-lockdown" hidden>
     <div id="opLock"></div>
@@ -3618,6 +3689,7 @@ function openModal(id){try{window.vvPlace&&window.vvPlace();window.vvMeasure&&wi
   const touch=window.matchMedia&&matchMedia("(pointer:coarse)").matches;if(touch||(id==="mRule"&&E&&!E.isNew))return;
   const f=m.querySelector(".mbody input:not([type=checkbox]):not([type=file]):not([type=search]),.mbody select,.mbody textarea");if(f)setTimeout(()=>f.focus({preventScroll:true}),80)}
 function closeModal(id){const list=id?[$("#"+id)]:[...document.querySelectorAll(".modal:not([hidden])")];
+  list.forEach(m=>{if(m&&m.id==="mOpen"&&m.classList.contains("cmx")){m.classList.remove("cmx");const h=m.querySelector(".mhead");h.querySelector("[data-close]").textContent="Cancel";h.querySelector("[data-close]").removeAttribute("aria-label");h.lastElementChild.outerHTML=`<span class="mbtn" aria-hidden="true"></span>`}});
   list.forEach(m=>{if(!m||m.hidden)return;m.classList.remove("show");m.hidden=true});
   if(!document.querySelector(".modal:not([hidden])"))document.body.classList.remove("modal-open");
   if(LAST_FOCUS&&LAST_FOCUS.isConnected&&LAST_FOCUS.focus)LAST_FOCUS.focus({preventScroll:true})}
@@ -6319,13 +6391,19 @@ function hvStatusLine(){const w=HV.wx||{},d=(w.days||{})[todayNY()]||{},m=HV.mod
 function hvLinkPill(){if(HV.err)return `<span class="hv-pill bad">${esc(HV.err)}</span>`;return `<span class="hv-pill ok">Pelican connected${HV.at?" · "+esc(agoText(HV.at)):""}</span>`}
 function agoText(ms){const m=Math.round((Date.now()-ms)/60000);return m<1?"just now":m===1?"1 min ago":m<60?m+" min ago":whenText(ms)}
 
+document.addEventListener("input",ev=>{if(ev.target.id!=="hvSearch")return;HVQS=ev.target.value;const pos=ev.target.selectionStart;renderHv.force=true;renderHv();const n=$("#hvSearch");if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}});
 function renderHv(){const b=$("#hvBody");if(!b)return;const ae=document.activeElement;if(ae&&b.contains(ae)&&/SELECT|INPUT/.test(ae.tagName)&&!renderHv.force){renderHv.later=true;return}renderHv.force=false;hvLoad();
   const v4=!!hvCfg().v4;if(v4&&HVT==="rules")HVT="sched";
   const tabs=[["now","Dashboard"],["sched","Schedules"]].concat(v4?[]:[["rules","Special days"]],[["hist","History"]]).concat(isAdmin()?[["setup","⚙︎ Setup"]]:[]),cur=HVT==="cal"||HVT==="log"?"hist":HVT;
   const seg=`<div class="hv-nav hv-noprint" role="tablist">${tabs.map(([k,l])=>`<button type="button" role="tab" class="${cur===k?"on":""}" data-hvt="${k==="hist"?(HVT==="log"?"log":"cal"):k}">${l}</button>`).join("")}</div>`;
   const hist=cur==="hist"?`<div class="hv-seg2 hv-noprint"><button type="button" class="${HVT==="cal"?"on":""}" data-hvt="cal">Calendar</button><button type="button" class="${HVT==="log"?"on":""}" data-hvt="log">Log</button></div>`:"";
-  if(v4&&HVT==="sched"){b.innerHTML=`<div class="hv-status hv-noprint">${hvStatusLine()}</div>${seg}`;HV4.mount(b);return}
-  b.innerHTML=`<div class="hv-status hv-noprint">${hvStatusLine()}</div>${seg}${hist}`+({now:hvNowHtml,cal:hvCalHtml,sched:hvSchedsHtml,rules:hvSpecialHtml,log:hvLogHtml,setup:hvSetupHtml}[HVT]||hvNowHtml)();b.querySelectorAll(".hvbox").forEach(x=>hpFilter(x,x.dataset.hvbox))}
+  const w=HV.wx||{},tn={now:"Dashboard",sched:"Schedules",rules:"Special days",hist:"History",setup:"Setup"}[cur]||"Dashboard";
+  const bar=`<div class="cm-bar hv-noprint"><span class="o">${w.now!=null?Math.round(w.now)+"<sup>°F</sup>":""}</span><span class="t"><small>HVAC</small><b>${esc(tn)}</b></span><button type="button" class="mn" data-hvmenu aria-label="Menu" aria-expanded="${HVMENU}"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>`;
+  const warn=HV.err?`<div class="cm-warn">● ${esc(HV.err)}</div>`:HV.mode!=="live"?`<div class="cm-warn">● ${HV.mode==="pilot"?"Pilot: only the pilot thermostats get changes":"Read only: nothing is sent"}</div>`:"";
+  const menu=HVMENU||HVSM||HVARR?`<div class="cm-panel"><div class="cm-go">${tabs.map(([k,l])=>`<button type="button" class="${cur===k?"on":""}" data-hvt="${k==="hist"?(HVT==="log"?"log":"cal"):k}">${esc(l.replace("⚙︎ ",""))}</button>`).join("")}</div>${cur==="now"?hvMenuNow():""}</div>`:"";
+  void seg;
+  if(v4&&HVT==="sched"){b.innerHTML=bar+warn+menu;HV4.mount(b);return}
+  b.innerHTML=bar+warn+menu+hist+({now:hvNowHtml,cal:hvCalHtml,sched:hvSchedsHtml,rules:hvSpecialHtml,log:hvLogHtml,setup:hvSetupHtml}[HVT]||hvNowHtml)();b.querySelectorAll(".hvbox").forEach(x=>hpFilter(x,x.dataset.hvbox))}
 
 
 /* ---------- HVAC schedules (v4): seasons, special days, the regular week. Drawn in its own shadow root so its look stays its own ---------- */
@@ -6788,58 +6866,140 @@ function hvSummary(){const ts=HV.tstats,n=k=>ts.filter(t=>hvKind(t)===k).length,
   return `<div class="hv-sum">${w.now!=null||d.hi!=null?tile("Outside",w.now!=null?Math.round(w.now)+"°":"--","t-o",""):""}${tile("Heating",n("h"),"t-h","h")}${n("c")||hvSeasonCool()?tile("Cooling",n("c"),"t-c","c"):""}${tile("Held",held,"t-held","held")}${n("x")?tile("Offline",n("x"),"t-x","x"):""}</div>`}
 function hvSeasonCool(){const m=+todayNY().slice(5,7);return m>=5&&m<=9}
 function hvQuick(){const h=hvCfg(),mine=h.quick.filter(q=>(q.serials||[]).some(s=>hvMay(s,"change")));
-  const qa=[["back","All back to schedule","Ends every hold"],["warm","Warm up now","Pick thermostats and how long"],["night","Night setback","60° until the next change"],["event","Event tonight","72° until a time"],["off",HVARM==="off"?"Tap again to turn off":"All off",HVARM==="off"?"Every thermostat you can change":"Asks first"]];
+  const qa=[["back","All back to schedule","Ends every hold"],["warm","Warm up now","Pick thermostats and how long"],["night","Night setback","60° until the next change"],["event","Event tonight","72° until a time"]];   // All off is next to the search
   return `<div class="hv-qa">${qa.map(([k,l,s])=>`<button type="button" data-hvqa="${k}"${HVARM===k?' class="arm"':""}><b>${esc(l)}</b><small>${esc(s)}</small></button>`).join("")}${mine.map(q=>`<button type="button" data-hvqc="${esc(q.id)}"><b>${esc(q.name)}</b><small>${esc(hvQText(q))}</small></button>`).join("")}${HVSM?"":`<button type="button" class="hv-selb" data-hvsm><b>Select…</b></button>`}${!HVSM?`<button type="button" class="hv-selb" data-hvarr><b>${HVARR?"Done arranging":"Arrange"}</b></button>`:""}</div>`}
 function hvQText(q){const v=q.v||{};return [v.system&&v.system!=="Auto"?v.system:"",v.heat!=null?v.heat+"° heat":"",v.cool!=null?v.cool+"° cool":""].filter(Boolean).join(", ")+" · "+(q.until==="perm"?"no end":q.until==="next"?"until next change":q.mins?durText(q.mins):"")}
-let HVF="",HVARR=false;
+let HVF="",HVARR=false,HVAOPEN=new Set(),HVQS="";
+const hvOn=t=>!!t.online&&t.system!=="Off";
+const CMI={clock:'<svg class="cm-clk" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  lock:'<svg class="cm-clk lk" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  heat:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>',
+  cool:'<svg viewBox="0 0 24 24"><path d="M12 2v20M3.5 7l17 10M3.5 17l17-10M9 4l3 2 3-2M9 20l3-2 3 2"/></svg>',
+  auto:'<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>',
+  off:'<svg viewBox="0 0 24 24"><path d="M12 3v8M7 6.3a7.5 7.5 0 1 0 10 0"/></svg>',
+  fan:'<svg viewBox="0 0 24 24"><path d="M5 20v-4M10 20v-8M15 20v-11M20 20V5"/></svg>',
+  timer:'<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>',
+  sched:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  hist:'<svg viewBox="0 0 24 24"><path d="M4 20h16M7 16v-4M11 16V8M15 16v-6M19 16V5"/></svg>',
+  back:'<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4h4"/></svg>',
+  up:'<svg viewBox="0 0 26 14"><path d="M2 12 13 2l11 10"/></svg>',dn:'<svg viewBox="0 0 26 14"><path d="M2 2l11 10L24 2"/></svg>',
+  search:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>'};
+let HVMENU=false,HVHOPEN=false;
+function hvSwB(on,attr,id,label,arm){return `<button type="button" class="cm-sw${on?" on":""}${arm?" arm":""}" ${attr}="${esc(id)}" role="switch" aria-checked="${on}" aria-label="${esc(label)}"></button>`}
+const hvChipK=v=>v.system==="Off"?"o":v.system==="Cool"?"c":v.system==="Auto"?"a":"h";
+function hvEndText(h){if(h.kind==="perm")return "no end";if(!h.until)return "until the next change";return "until "+(nyDate(h.until)===todayNY()?fmt(nyMinutes(h.until)):whenText(h.until))}
+function hvWhoText(serials){const h=hvCfg(),set=new Set(serials),a=h.areas.find(x=>(x.tstats||[]).length&&(x.tstats||[]).every(s=>set.has(s))&&serials.every(s=>(x.tstats||[]).includes(s)));
+  return a?a.name:serials.length<=2?serials.map(hvName).join(" and "):serials.length+" thermostats"}
+/* a thermostat in the list: name, one grey line, a clock while it's held, and on or off */
+function hvRowT(t){const ch=hvMay(t.serial,"change")&&t.online,k=hvSet(t),v=t[k],[st]=hvState(t);
+  const sub=!t.online?"Offline":`${t.temp!=null?Math.round(t.temp)+"° now":"--"}${t.system==="Off"?" · off":v!=null?` · ${t.system==="Auto"?`${t.heat}° to ${t.cool}°`:`set ${v}°`}`:""}${t.hold?" · held":` · ${esc(st.toLowerCase())}`}`;
+  return `<div class="cm-r cm-t${HVSEL.has(t.serial)?" sel":""}"><button type="button" class="cm-main" data-hvc="${esc(t.serial)}"><span style="min-width:0"><span class="n">${esc(t.name)}</span><span class="m">${sub}</span></span></button>
+    ${t.keypad==="Off"?CMI.lock:""}${t.hold?CMI.clock:""}${ch&&!HVSM?hvSwB(hvOn(t),"data-hvsw",t.serial,`${t.name} on or off`):""}</div>`}
+/* an area: how many are on, the temperature, what it's set to; open it to see each thermostat */
+function hvRowA(g,force){const id=g.a.id||"_",ts=g.ts,on=ts.filter(hvOn).length,tp=ts.map(t=>t.temp).filter(x=>x!=null),avg=tp.length?Math.round(tp.reduce((a,b)=>a+b,0)/tp.length)+"°":"--",off=ts.filter(t=>!t.online).length;
+  const ch=ts.filter(t=>hvMay(t.serial,"change")&&t.online),open=force||HVAOPEN.has(id);
+  const sets={};ts.filter(hvOn).forEach(t=>{const x=t.system==="Auto"?`auto ${t.heat}° to ${t.cool}°`:`${t.system==="Cool"?"cool":"heat"} ${t.system==="Cool"?t.cool:t.heat}°`;sets[x]=(sets[x]||0)+1});
+  const top=Object.keys(sets).sort((a,b)=>sets[b]-sets[a])[0]||"",ends=ts.map(t=>t.hold).filter(h=>h&&h.kind==="until"&&h.until).map(h=>h.until),soon=ends.length?Math.min(...ends):0,held=ts.some(t=>t.hold);
+  return `<div class="cm-area${open?" open":""}"><div class="cm-r cm-a"><button type="button" class="cm-main" data-hvaexp="${esc(id)}" aria-expanded="${open}"><span class="cm-chev">›</span><span style="min-width:0"><span class="n">${esc(g.a.name)}</span><span class="m">${on}/${ts.length} on · ${avg}${top?" · "+esc(top):""}${off?` · ${off} offline`:""}</span></span></button>
+    ${held?`<span title="${esc(soon?"Held until "+(nyDate(soon)===todayNY()?fmt(nyMinutes(soon)):whenText(soon)):"Held")}">${CMI.clock}</span>`:""}
+    ${HVSM?`<button class="lnk" type="button" data-hvall="${esc(g.a.id)}">Select all</button>`:ch.length?hvSwB(on>0,"data-hvasw",id,`${g.a.name} on or off`,HVARM==="a:"+id):""}</div>
+    ${open?`<div class="cm-sub">${ts.map(hvRowT).join("")}</div>`:""}</div>`}
+/* holds: running now, and ones set for later, with +30 min, +1 hr and End hold */
+function hvHoldsHtml(){const gs=new Map();HV.tstats.filter(t=>t.hold&&hvMay(t.serial)).forEach(t=>{const k=t.hold.grp||"s"+t.serial;if(!gs.has(k))gs.set(k,[]);gs.get(k).push(t)});
+  const lat=(HV.later||[]).slice().sort((a,b)=>a.start-b.start);if(!gs.size&&!lat.length)return "";
+  const chip=v=>`<span class="cm-chip ${hvChipK(v)}">${esc(v.system==="Off"?"Off":hvTempText(v).replace(/^(\d+)° heat$/,"Heat $1°").replace(/^(\d+)° cool$/,"Cool $1°"))}</span>`;
+  let h="";
+  gs.forEach(ts=>{const x=ts[0].hold,v={system:ts[0].system,heat:ts[0].heat,cool:ts[0].cool,...(x.v||{})},ss=ts.map(t=>t.serial),may=ss.every(s=>hvMay(s,"change"));
+    h+=`<div class="cm-hold"><div class="cm-ht"><div class="g"><b>${esc(hvWhoText(ss))}</b><div class="m">${ts.length>1?ts.length+" thermostats · ":""}${v.fan?"fan "+esc(v.fan.toLowerCase())+" · ":""}${esc(hvEndText(x))}${x.by?" · by "+esc(x.by):""}${x.lock?" · keypad locked":""}${x.would?" · not sent ("+(HV.mode==="read"?"read only":"pilot")+")":""}</div></div>${chip(v)}</div>
+      ${may?`<div class="cm-acts">${x.kind==="until"?`<button type="button" data-hvext="${esc(ss.join(","))}|30">+30 min</button><button type="button" data-hvext="${esc(ss.join(","))}|60">+1 hr</button>`:""}<button type="button" class="d" data-hvend="${esc(ss.join(","))}">End hold</button></div>`:""}</div>`});
+  lat.forEach(x=>{const v=x.v||{},may=x.serials.every(s=>hvMay(s,"change")),end=x.until==="perm"?"no end":"until "+(nyDate(+x.until)===nyDate(x.start)?fmt(nyMinutes(+x.until)):whenText(+x.until));
+    h+=`<div class="cm-hold"><div class="cm-ht"><div class="g"><b>${esc(hvWhoText(x.serials))}</b><div class="m">Starts ${esc(nyDate(x.start)===todayNY()?fmt(nyMinutes(x.start)):whenText(x.start))} · ${esc(end)}${x.by?" · by "+esc(x.by):""}${x.lock?" · keypad locked":""}</div></div>${chip(v)}</div>
+      ${may?`<div class="cm-acts"><button type="button" class="d" data-hvlcan="${esc(x.id)}">Cancel</button></div>`:""}</div>`});
+  return h}
+function hvMenuNow(){const anyCh=HV.tstats.some(t=>hvMay(t.serial,"change"));return hvSummary()+(anyCh?hvQuick():"")+(anyCh&&!HVSM&&!HVARR?`<button type="button" class="cm-pb" data-hvhold>+ Hold several thermostats</button>`:"")}
 function hvNowHtml(){if(!HV.tstats.length)return `<p class="none">${esc(HV.err||"Reading the thermostats…")}</p>`;
   const anyCh=HV.tstats.some(t=>hvMay(t.serial,"change"));
-  let h=hvSummary()+(anyCh?hvQuick():"");
+  const nh=new Set(HV.tstats.filter(t=>t.hold&&hvMay(t.serial)).map(t=>t.hold.grp||t.serial)).size,nl=(HV.later||[]).length;
+  let h=`<div class="cm-top"><span class="cm-sbox">${CMI.search}<input type="search" class="cm-search" id="hvSearch" placeholder="Search…" value="${esc(HVQS)}" aria-label="Search thermostats" data-keepkb></span>${anyCh?`<button type="button" class="cm-alloff${HVARM==="off"?" arm":""}" data-hvqa="off">${HVARM==="off"?"Tap again":"All off ⏻"}</button>`:""}</div>`;
+  if(!HVSM&&!HVARR&&(nh||nl)){h+=`<button type="button" class="cm-hrow" data-hvhopen aria-expanded="${HVHOPEN}">${CMI.clock}<span class="sp">${[nh?nh+(nh>1?" holds":" hold")+" running":"",nl?nl+" set for later":""].filter(Boolean).join(" · ")}</span><span class="cm-chev" style="${HVHOPEN?"transform:rotate(90deg)":""}">›</span></button>`;if(HVHOPEN)h+=hvHoldsHtml()}
   if(HVSM)h+=`<div class="hv-top" style="margin-top:-4px"><span class="hint">Tap thermostats to pick them</span><button class="btn sm" type="button" data-hvsm>Done</button></div>`;
-  const fl=t=>!HVF||(HVF==="held"?!!t.hold:hvKind(t)===HVF);
+  const q=HVQS.trim().toLowerCase(),fl=t=>(!HVF||(HVF==="held"?!!t.hold:hvKind(t)===HVF))&&(!q||t.name.toLowerCase().includes(q));
   if(HVF)h+=`<div class="hv-top" style="margin:-4px 0 8px"><span class="hint">Showing ${esc({h:"heating",c:"cooling",held:"held",x:"offline"}[HVF])} only</span><button class="lnk" type="button" data-hvf="">Show all</button></div>`;
   if(HVARR)h+=`<div class="hv-arrbar"><span>Your own order: move areas up or down, and thermostats left or right. Others keep theirs.</span><span style="display:flex;gap:6px">${hvLay().a||hvLay().t?`<button class="btn sm" type="button" data-hvarrreset>Reset</button>`:""}<button class="btn sm pri" type="button" data-hvarr>Done</button></span></div>`;
   const gs=hvGroups().map(g=>({...g,ts:g.ts.filter(fl)})).filter(g=>g.ts.length),gi=gs.filter(g=>g.a.id).map(g=>g.a.id),ai=id=>gi.indexOf(id),na=gi.length;
+  if(!HVARR){h+=(gs.map(g=>hvRowA(g,!!(q||HVF||HVSM))).join("")||`<p class="none">No thermostat matches.</p>`);
+    if(HVSM&&HVSEL.size)h+=`<div class="hv-bar"><b>${HVSEL.size} selected</b><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm pri" type="button" data-hvbulk="set">Hold</button><button class="btn sm" type="button" data-hvbulk="back">Back to schedule</button>${[...HVSEL].every(s=>hvMay(s,"sched"))?`<button class="btn sm" type="button" data-hvbulk="sched">Edit schedule</button>`:""}</span></div>`;
+    return h}
   h+=gs.map(g=>`<div class="hv-area${HVARR?" arr":""}"><h3><span>${esc(g.a.name)}</span>${HVSM?`<button class="lnk" type="button" data-hvall="${esc(g.a.id)}">Select all</button>`:""}${HVARR&&g.a.id?`<span class="hv-mv"><button type="button" data-hvamv="${esc(g.a.id)}" data-d="-1" aria-label="Move ${esc(g.a.name)} up"${ai(g.a.id)===0?" disabled":""}>↑</button><button type="button" data-hvamv="${esc(g.a.id)}" data-d="1" aria-label="Move ${esc(g.a.name)} down"${ai(g.a.id)===na-1?" disabled":""}>↓</button></span>`:""}</h3><div class="hv-grid">${g.ts.map((t,i)=>HVARR&&g.a.id?`<div class="hv-arrc"><b>${esc(t.name)}</b><span class="hv-mv"><button type="button" data-hvtmv="${esc(g.a.id)}|${esc(t.serial)}" data-d="-1" aria-label="Move ${esc(t.name)} earlier"${i===0?" disabled":""}>←</button><button type="button" data-hvtmv="${esc(g.a.id)}|${esc(t.serial)}" data-d="1" aria-label="Move ${esc(t.name)} later"${i===g.ts.length-1?" disabled":""}>→</button></span></div>`:hvCard(t)).join("")}</div></div>`).join("");
   if(HVARR&&gs.some(g=>!g.a.id))h+=`<p class="gf">Thermostats not in an area always show last. Put them in an area under ⚙︎ Setup, Areas.</p>`;
   if(HVSM&&HVSEL.size)h+=`<div class="hv-bar"><b>${HVSEL.size} selected</b><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm pri" type="button" data-hvbulk="set">Set temperature</button><button class="btn sm" type="button" data-hvbulk="back">Back to schedule</button>${[...HVSEL].every(s=>hvMay(s,"sched"))?`<button class="btn sm" type="button" data-hvbulk="sched">Edit schedule</button>`:""}</span></div>`;
   return h+`<p class="gf">Changes here last until the next scheduled change. Pelican may take a minute to show them.</p>`}
 
 /* ---- quick change sheet ---- */
-function hvSheet(serials,preset,pick){const t0=hvT(serials[0])||{};HVQ=Object.assign({tab:"now",serials:[...serials],pick:!!pick,system:t0.system&&t0.system!=="Off"?t0.system:"Auto",heat:t0.heat!=null?t0.heat:70,cool:t0.cool!=null?t0.cool:76,fan:t0.fan||"Auto",until:"next",at:"",save:false},preset||{});
-  $("#opT").textContent=serials.length===1&&!pick?hvName(serials[0]):"Change thermostats";hvSheetDraw();openModal("mOpen")}
+function hvSheet(serials,preset,pick){const t0=hvT(serials[0])||{};HVQ=Object.assign({tab:serials.length===1&&!pick?"":"now",serials:[...serials],pick:!!pick,system:t0.system&&t0.system!=="Off"?t0.system:"Auto",heat:t0.heat!=null?t0.heat:70,cool:t0.cool!=null?t0.cool:76,fan:t0.fan||"Auto",until:"next",at:"",save:false},preset||{});
+  $("#opT").textContent=serials.length===1&&!pick?hvName(serials[0]):"Hold";const hd=$("#mOpen .mhead");hd.querySelector("[data-close]").innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>Back`;hd.querySelector("[data-close]").setAttribute("aria-label","Back");
+  hd.lastElementChild.outerHTML=`<button type="button" class="mbtn cm-hm" data-hvmore aria-label="More"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>`;
+  hvSheetDraw();$("#mOpen").classList.add("cmx");openModal("mOpen")}
 function hvUntilChips(){const now=Date.now(),hrs=[];let t=new Date(Math.ceil((now+30*60e3)/3600e3)*3600e3).getTime();for(let i=0;i<3;i++){hrs.push(t);t+=3600e3}
   const nx=HVQ.serials.map(s=>hvNext(s)).filter(Boolean)[0];
   return [["next","Until next change"+(nx?" · "+(nx.at?whenText(nx.at):fmt(nx.min)):"")],["m30","30 min"],["m60","1 hr"],["m120","2 hr"],...hrs.map(x=>["t"+x,"Until "+fmt(nyMinutes(x))]),["pick","Pick a time"],["perm","Permanent"]]}
-function hvUntil(){const u=HVQ.until;if(u==="next"||u==="perm")return u;if(u[0]==="m")return Date.now()+(+u.slice(1))*60e3;if(u[0]==="t")return +u.slice(1);
+function hvStartMs(){const m=String(HVQ.startAt||"17:00").match(/^(\d{1,2}):(\d{2})$/);if(!m)return null;let d=todayNY();const min=+m[1]*60+ +m[2];if(min<=mkNowMin())d=addDays(d,1);return hvAt(d,min)}
+function hvUntil(){const u=HVQ.until;if(HVQ.later){const st=hvStartMs();if(u==="next"||st==null)return null;if(u==="perm")return u;if(u[0]==="m")return st+(+u.slice(1))*60e3;
+    if(u==="pick"){const m=String(HVQ.at||"").match(/^(\d{1,2}):(\d{2})$/);if(!m)return null;let d=nyDate(st);const min=+m[1]*60+ +m[2];if(min<=nyMinutes(st))d=addDays(d,1);return hvAt(d,min)}return null}
+  if(u==="next"||u==="perm")return u;if(u[0]==="m")return Date.now()+(+u.slice(1))*60e3;if(u[0]==="t")return +u.slice(1);
   if(u==="pick"){const m=String(HVQ.at||"").match(/^(\d{1,2}):(\d{2})$/);if(!m)return null;let d=todayNY();const min=+m[1]*60+ +m[2];if(min<=mkNowMin())d=addDays(d,1);return hvAt(d,min)}return null}
 function hvAt(d,min){let t=Date.parse(d+"T00:00:00Z")+min*60e3+5*3600e3;for(let i=0;i<2;i++){const dd=nyDate(t),mm=nyMinutes(t);t+=((dd===d?0:dd<d?1440:-1440)+min-mm)*60e3}return t}
 function hvUntilText(){const u=hvUntil();return u==="next"?"until the next scheduled change. Then back to the schedule":u==="perm"?"with no end. It stays until someone taps Back to schedule":u?`until ${whenText(u)}. Then back to the schedule`:"until the time you pick"}
-function hvSheetDraw(){const q=HVQ,st=(k,lab)=>`<div class="hv-box"><div class="hint">${lab}</div><div class="hv-st"><button type="button" data-hvq="${k}" data-d="-1" aria-label="Lower ${lab}">−</button><span><b>${q[k]}°</b></span><button type="button" data-hvq="${k}" data-d="1" aria-label="Raise ${lab}">+</button></div></div>`;
+function hvSheetDraw(){hvSheetDraw0();const m=hvMoreHtml();if(m)$("#opSheet").insertAdjacentHTML("afterbegin",m)}
+function hvSheetDraw0(){const q=HVQ,st=(k,lab)=>`<div class="hv-box"><div class="hint">${lab}</div><div class="hv-st"><button type="button" data-hvq="${k}" data-d="-1" aria-label="Lower ${lab}">−</button><span><b>${q[k]}°</b></span><button type="button" data-hvq="${k}" data-d="1" aria-label="Raise ${lab}">+</button></div></div>`;
   const ch=HV.tstats.filter(t=>hvMay(t.serial,"change")),one=!q.pick&&q.serials.length===1?hvT(q.serials[0]):null;
   if(one){const [st,cl]=hvState(one),sc=hvSchedOf(one.serial),n=hvNext(one.serial);
     const nx=n?`${n.day===todayNY()?fmt(n.min):WDN[dow(n.day)]+" "+fmt(n.min)} → ${hvTempText(n)}`:"",lockS=`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
-    const head=`<div class="hv-hd2"><span class="big">${one.temp!=null?Math.round(one.temp)+"°":"--"}</span><div class="inf">
+    const may=hvMay(one.serial,"change"),mi=q.system==="Cool"?"cool":q.system==="Auto"?"auto":q.system==="Off"?"off":"heat",
+      btns=[...(may?[["mode",q.system,CMI[mi]],["fan","Fan "+q.fan.toLowerCase(),CMI.fan],["now","Hold",CMI.timer]]:[]),["sched","Schedule",CMI.sched],["hist","History",CMI.hist]];
+    const head=hvDial(one,st,cl,nx)+`<div class="cm-tabs">${btns.map(([k,l,i])=>k==="back"?`<button type="button" data-hvback><i>${i}</i>${l}</button>`:`<button type="button" class="${q.tab===k?"on":""}" data-hvqt="${k}" aria-pressed="${q.tab===k}"><i>${i}</i>${esc(l)}</button>`).join("")}</div>`,oldHead=`<div class="hv-hd2"><span class="big">${one.temp!=null?Math.round(one.temp)+"°":"--"}</span><div class="inf">
         <div class="l1"><span class="hv-stt"><span class="dot ${cl||"idle"}"></span>${esc(st)}${one.system!=="Off"&&/^(Heat|Cool)/.test(one.run||"")?" to "+(/^Cool/.test(one.run)?one.cool:one.heat)+"°":""}</span>${one.humidity?`<span class="hint">${Math.round(one.humidity)}%</span>`:""}${one.co2?`<span class="hint">CO₂ ${Math.round(one.co2)}</span>`:""}${one.keypad==="Off"?`<span class="hv-lkt">${lockS}Locked</span>`:""}</div>
         <div class="l2">${esc(hvLine(one))}</div>${nx&&!one.hold?`<div class="l3">Then ${esc(nx)}</div>`:""}</div></div>
-      <div class="hv-seg2 hv-tabs3">${[["now","Change now"],["sched","Schedule"],["hist","History"]].map(([k,l])=>`<button type="button" class="${q.tab===k?"on":""}" data-hvqt="${k}">${l}</button>`).join("")}</div>`;
+      <div class="hv-seg2 hv-tabs3"></div>`;void oldHead;
     if(q.tab==="sched"){$("#opSheet").innerHTML=head+hvSheetSched(one.serial);return}
     if(q.tab==="hist"){$("#opSheet").innerHTML=head+hvSheetHist(one.serial);return}
-    $("#opSheet").innerHTML=head+hvSheetNow();return}
+    const dirty=q.system!==one.system||q.fan!==(one.fan||"Auto")||(q.system!=="Off"&&((q.system!=="Cool"&&q.heat!==one.heat)||(q.system!=="Heat"&&q.cool!==one.cool)));
+    const pick=(attr,opts)=>`<div class="cm-pick">${opts.map(([v,l,i])=>`<button type="button" class="${(attr==="data-hvqm"?q.system:q.fan)===v?"on":""}" ${attr}="${v}"><i>${i}</i>${l}</button>`).join("")}</div>`;
+    const apply=dirty&&q.tab!=="now"?`<div class="cm-apply"><select id="hvUntil" aria-label="For how long">${hvUntilChips().map(([k,l])=>`<option value="${esc(k)}"${q.until===k?" selected":""}>${esc(l)}</option>`).join("")}</select><button type="button" class="btn pri" data-hvgo>Set</button></div>`:"";
+    if(q.tab==="mode"){$("#opSheet").innerHTML=head+pick("data-hvqm",[["Heat","Heat",CMI.heat],["Cool","Cool",CMI.cool],["Auto","Auto",CMI.auto],["Off","Off",CMI.off]])+apply;return}
+    if(q.tab==="fan"){$("#opSheet").innerHTML=head+pick("data-hvqf",[["Auto","Auto","AUTO"],["On","On","ON"]])+apply;return}
+    if(q.tab==="now"){$("#opSheet").innerHTML=head+hvSheetNow();return}
+    $("#opSheet").innerHTML=head+apply;return}
   $("#opSheet").innerHTML=hvSheetNow(ch)}
+/* the dial: what it's set to, the room, the outside, and a ring that glows orange while heating, blue while cooling */
+function hvDial(t,st,cl,nx){const q=HVQ,sys=q.system,k=sys==="Cool"?"cool":"heat",val=q[k],run=/^Heat/.test(t.run||"")?"h":/^Cool/.test(t.run||"")?"c":"",col=run==="h"?"#ff7a45":run==="c"?"#4aa8ff":"#cfc3cc";
+  const C=150,N=96,R1=146,R2=124,RA=108,ang=v=>(-225+((Math.max(50,Math.min(90,v))-50)/40)*270)*Math.PI/180,P=(a,r)=>`${(C+Math.cos(a)*r).toFixed(1)} ${(C+Math.sin(a)*r).toFixed(1)}`;let ticks="";
+  for(let i=0;i<N;i++){const a=(i/N)*2*Math.PI-Math.PI/2,[x1,y1]=P(a,R2).split(" "),[x2,y2]=P(a,R1).split(" ");ticks+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`}
+  const knob=sys==="Off"||val==null?"":`<circle cx="${P(ang(val),RA).split(" ")[0]}" cy="${P(ang(val),RA).split(" ")[1]}" r="7" fill="#fff"/>`;
+  const big=sys==="Off"?"Off":sys==="Auto"?`${q.heat}<small style="font-size:30px;margin:0 4px">to</small>${q.cool}`:val,may=hvMay(t.serial,"change")&&t.online,w=HV.wx||{},arr=may&&sys!=="Off"&&sys!=="Auto";
+  const info=[st,t.humidity?`${Math.round(t.humidity)}% humidity`:"",t.co2?`CO₂ ${Math.round(t.co2)}`:"",t.keypad==="Off"?"keypad locked":""].filter(Boolean).join(" · ");
+  return `<div class="cm-dialw">${w.now!=null?`<span class="cm-out">${Math.round(w.now)}<sup>°F</sup></span>`:""}${may?`<button type="button" class="cm-pow${hvOn(t)?" on":""}" data-hvpow="${esc(t.serial)}" aria-label="${hvOn(t)?"Turn off":"Turn on"}">${CMI.off}</button>`:""}
+    <svg class="cm-dial" viewBox="0 0 300 300" aria-hidden="true"><g stroke="${col}" stroke-width="3" stroke-linecap="round" opacity="${run?1:.75}">${ticks}</g><path d="M ${P(ang(50),RA)} A ${RA} ${RA} 0 1 1 ${P(ang(90),RA)}" stroke="#b08aa6" stroke-width="1.5" fill="none" opacity=".8"/>${knob}</svg>
+    <div class="cm-dt">${arr?`<button type="button" class="cm-arr" data-hvq="${k}" data-d="1" aria-label="Warmer">${CMI.up}</button>`:"<div style='height:18px'></div>"}
+      <div class="v">${big}${sys==="Off"?"":"<sup>°F</sup>"}</div><div class="cur">🌡︎${t.temp!=null?Math.round(t.temp)+"<sup style='font-size:10px'>°F</sup>":"--"}</div>
+      ${arr?`<button type="button" class="cm-arr" data-hvq="${k}" data-d="-1" aria-label="Cooler">${CMI.dn}</button>`:"<div style='height:18px'></div>"}</div></div>
+    <div class="cm-info">${esc(info)}${t.hold?"":nx?` · then ${esc(nx)}`:""}</div>`}
 function hvSheetNow(ch){const q=HVQ,step=(k,lab)=>`<span class="hv-ms"><small>${lab}</small><button type="button" data-hvq="${k}" data-d="-1" aria-label="Lower ${lab}">−</button><b>${q[k]}°</b><button type="button" data-hvq="${k}" data-d="1" aria-label="Raise ${lab}">+</button></span>`;
-  ch=ch||HV.tstats.filter(t=>hvMay(t.serial,"change"));
+  ch=ch||HV.tstats.filter(t=>hvMay(t.serial,"change"));const one=!q.pick&&q.serials.length===1?hvT(q.serials[0]):null;
   const mini=(attr,opts,cur)=>`<div class="hv-seg hv-sm">${opts.map(v=>`<button type="button" class="${cur===v?"on":""}" ${attr}="${v}">${v}</button>`).join("")}</div>`;
   return `${q.pick?`<div class="glist form box" style="margin-bottom:10px">${hvMulti("q",q.serials,ch,"Thermostats")}</div>`:q.serials.length>1?`<p class="gf">${esc(q.serials.map(hvName).join(", "))}</p>`:""}
     <div class="hv-card3 hv-now2">
-      <div class="hv-er"><span class="lb">Mode</span><div class="hv-ev">${mini("data-hvqm",HV_SYS,q.system)}</div></div>
-      ${q.system==="Off"?"":`<div class="hv-er"><span class="lb">Set to</span><div class="hv-ev">${q.system!=="Cool"?step("heat","Heat"):""}${q.system!=="Heat"?step("cool","Cool"):""}</div></div>`}
+      ${one?"":`<div class="hv-er"><span class="lb">Mode</span><div class="hv-ev">${mini("data-hvqm",HV_SYS,q.system)}</div></div>
+      ${q.system==="Off"?"":`<div class="hv-er"><span class="lb">Set to</span><div class="hv-ev">${q.system!=="Cool"?step("heat","Heat"):""}${q.system!=="Heat"?step("cool","Cool"):""}</div></div>`}`}
       <div class="hv-er"><span class="lb">Fan</span><div class="hv-ev">${mini("data-hvqf",["Auto","On"],q.fan)}</div></div>
-      <div class="hv-er"><span class="lb">Until</span><div class="hv-ev"><select id="hvUntil" aria-label="For how long" style="flex:1;min-width:0">${hvUntilChips().map(([k,l])=>`<option value="${esc(k)}"${q.until===k?" selected":""}>${esc(l)}</option>`).join("")}</select>${q.until==="pick"?tpick("hvAt",q.at||"23:00","Until"):""}</div></div>
+      <div class="hv-er"><span class="lb">Until</span><div class="hv-ev"><select id="hvUntil" aria-label="For how long" style="flex:1;min-width:0">${hvUntilChips().filter(([k])=>!(q.later&&(k==="next"||k[0]==="t"))).map(([k,l])=>`<option value="${esc(k)}"${q.until===k?" selected":""}>${esc(l)}</option>`).join("")}</select>${q.until==="pick"?tpick("hvAt",q.at||"23:00","Until"):""}</div></div>
+      <div class="hv-er"><span class="lb">Start</span><div class="hv-ev">${mini("data-hvqstart",["Now","Later"],q.later?"Later":"Now")}${q.later?tpick("hvStart",q.startAt||"17:00","Starts at"):""}</div></div>
+      <div class="hv-er"><span class="lb">Keypad</span><div class="hv-ev"><button type="button" class="cm-sw${q.lock?" on":""}" data-hvqlock role="switch" aria-checked="${!!q.lock}" aria-label="Lock the keypad while it's held"></button><span class="hint">${q.lock?"Locked while it's held":"Not locked"}</span></div></div>
     </div>
-    <div class="hv-act"><button class="btn pri" type="button" data-hvgo>Apply</button>${q.pick?"":`<button class="btn" type="button" data-hvback>Back to schedule</button>`}</div>
-    <div class="op-foot hv-foot2"><span class="hint">${HV.mode==="live"?"":esc(HV.mode==="pilot"?"Pilot: only thermostats in the pilot get it.":"Read only: nothing is sent yet.")}</span><button type="button" class="lnk" data-hvsave>Save as a button</button></div>
-    <div class="op-custom" id="hvSaveRow" ${q.save?"":"hidden"}><label class="op-n" style="flex:1"><input id="hvSaveName" maxlength="28" placeholder="Shiur in the beis medrash" aria-label="Button name" style="width:100%" data-keepkb></label><button type="button" class="btn pri" data-hvsavego>Save</button></div>`}
+    <div class="hv-act"><button class="btn pri" type="button" data-hvgo>${q.later?"Set hold for later":"Start hold"}</button>${one&&one.hold?`<button class="btn" type="button" data-hvback>Back to schedule</button>`:""}</div>
+    ${HV.mode==="live"?"":`<p class="hint" style="text-align:center">${esc(HV.mode==="pilot"?"Pilot: only thermostats in the pilot get it.":"Read only: nothing is sent yet.")}</p>`}`}
+function hvMoreHtml(){const q=HVQ;if(!q||!q.more)return "";return `<div class="cm-more"><button type="button" class="lnk" data-hvsave>Save these settings as a button</button>
+    <div class="op-custom" id="hvSaveRow" ${q.save?"":"hidden"}><label class="op-n" style="flex:1"><input id="hvSaveName" maxlength="28" placeholder="Shiur in the beis medrash" aria-label="Button name" style="width:100%" data-keepkb></label><button type="button" class="btn pri" data-hvsavego>Save</button></div></div>`}
 /* the Schedule tab of a thermostat: today as a bar with hours and now, each change, what's coming up */
 function hvSheetSched4(serial){const d=todayNY(),p=HV4.planFor(serial,d),nm=mkNowMin();
   if(!p)return `<div class="glist"><div class="row"><span class="hint">Not on a schedule here. It runs what's on the thermostat.</span></div></div>`;
@@ -6882,9 +7042,9 @@ function hvSheetHist(serial){const q=HVQ,r=q.hr||"1",[f,to]=hvRange(q),key=seria
     return top+(out||`<div class="glist"><div class="row"><span class="hint">No changes in these days.</span></div></div>`)+(ev.length>40&&!q.hall?`<button type="button" class="btn" data-hvqhall style="width:100%;margin-top:10px">Show all ${ev.length}</button>`:"")+
       `<div class="hv-leg" style="margin-top:10px"><span><i style="background:var(--b)"></i>Shul Manager</span><span><i style="background:var(--o)"></i>At the thermostat</span><span><i style="background:var(--muted)"></i>Schedule</span><span><i style="background:var(--r)"></i>Offline</span></div>`}
   const temps=pts.map(p=>p.temp).filter(v=>v!=null),hums=pts.map(p=>p.hum).filter(v=>v!=null);
-  let heat=0;for(let k=1;k<pts.length;k++){if(/^Heat/.test(pts[k-1].run)){const g=(hvAt(pts[k].d,pts[k].m)-hvAt(pts[k-1].d,pts[k-1].m))/60000;if(g<=45)heat+=g}}
-  const stat=(l,v)=>`<div class="hv-tile"><b>${v}</b><small>${l}</small></div>`,hm=Math.round(heat),dur=hm>=60?`${Math.floor(hm/60)}h${hm%60?" "+(hm%60)+"m":""}`:hm+"m",avg=temps.length?Math.round(temps.reduce((a,b)=>a+b,0)/temps.length):null;
-  return top+(temps.length?`<div class="hv-sum hv-sum2">${stat("Low",Math.round(Math.min(...temps))+"°")}${stat("Average",avg+"°")}${stat("High",Math.round(Math.max(...temps))+"°")}${stat("Heating ran",dur)}</div>`:"")+
+  let heat=0,cool=0;for(let k=1;k<pts.length;k++){const r=pts[k-1].run||"";if(/^(Heat|Cool)/.test(r)){const g=(hvAt(pts[k].d,pts[k].m)-hvAt(pts[k-1].d,pts[k-1].m))/60000;if(g<=45){if(/^Heat/.test(r))heat+=g;else cool+=g}}}
+  const stat=(l,v)=>`<div class="hv-tile"><b>${v}</b><small>${l}</small></div>`,durOf=x=>{const hm=Math.round(x);return hm>=60?`${Math.floor(hm/60)}h${hm%60?" "+(hm%60)+"m":""}`:hm+"m"},dur=durOf(heat),avg=temps.length?Math.round(temps.reduce((a,b)=>a+b,0)/temps.length):null;
+  return top+(temps.length?`<div class="hv-sum hv-sum2">${stat("Low",Math.round(Math.min(...temps))+"°")}${stat("Average",avg+"°")}${stat("High",Math.round(Math.max(...temps))+"°")}${stat("Heating ran",dur)}${cool>0||/Cool|Auto/.test(pts.map(p=>p.system).join())?stat("Cooling ran",durOf(cool)):""}</div>`:"")+
     `<div class="glist hv-chartbox">${hvChart(pts,f,to,520,260)}</div>${hvMini(pts,f,to,"hum","%","Humidity",520,110)}${hvMini(pts,f,to,"co2","ppm","CO₂",520,110)}
     <button class="btn" type="button" data-hvqhist="${esc(serial)}" style="width:100%;margin-top:12px">Open in the History tab</button>`}
 /* in a thermostat's sheet: its schedule, today's changes, and the special days it's in */
@@ -6899,9 +7059,10 @@ function hvSheetRules(serial){if(!hvMay(serial,"sched"))return "";const h=hvCfg(
     <h3 class="op-sh">Special days</h3><div class="glist">${sp.map(r=>{const x=hvSchedById(r.sched);return `<button type="button" class="row tap" data-hvqsp="${esc(r.id)}" style="width:100%;text-align:left"><span class="rt"><b>${esc(r.name)}${r.on===false?" (off)":""}</b><span>${esc(hvSpText(r))}${hvHasWx(r)?", "+esc(hvWxText(r)):""}${x?" · uses "+esc(x.name):""}</span></span><span class="chev"></span></button>`}).join("")||`<div class="row"><span class="hint">None. It runs its schedule every day.</span></div>`}
       <button type="button" class="row tap" data-hvqspnew="${esc(serial)}" style="width:100%;text-align:left"><b style="color:var(--b)">+ Add a special day</b></button></div>`}
 function hvSumText(){const q=HVQ;const v=q.system==="Off"?"Off":[q.system!=="Cool"?q.heat+"° heat":"",q.system!=="Heat"?q.cool+"° cool":""].filter(Boolean).join(", ")+(q.system==="Auto"?"":" ("+q.system+")");return `${v}, fan ${q.fan}, ${hvUntilText()}.`}
-async function hvSend(serials,v,until,label){
-  if(ON_BOX){let j;try{j=await (await fetch("api/hvac/set",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({serials,...v,until})})).json()}catch(e){j={ok:false,error:"Can't reach the box."}}
+async function hvSend(serials,v,until,label,extra={}){
+  if(ON_BOX){let j;try{j=await (await fetch("api/hvac/set",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({serials,...v,until,...extra})})).json()}catch(e){j={ok:false,error:"Can't reach the box."}}
     if(!j.ok&&!(j.results||[]).some(r=>r.ok)){toast(j.error||"Didn't work");return false}
+    if(j.later){toast("Hold set for "+whenText(extra.start));HV.t=0;hvLoad(true);return true}
     toast((j.results||[]).some(r=>r.would)?"Saved. Not sent to the thermostat: "+(HV.mode==="read"?"read only.":"not in the pilot."):label||"Sent to Pelican");HV.t=0;hvLoad(true);return true}
   serials.forEach(s=>{const t=hvT(s);if(!t)return;Object.assign(t,v);t.hold={kind:until==="next"?"next":until==="perm"?"perm":"until",until:until==="next"||until==="perm"?0:until,by:S.me,would:true}});
   toast("Demo: not sent to a thermostat");renderHv();return true}
@@ -7164,8 +7325,8 @@ function hvAreasHtml(){const h=hvCfg(),inA=new Set(h.areas.flatMap(a=>a.tstats||
 
 
 /* ---- clicks and changes ---- */
-document.addEventListener("click",async ev=>{const t=ev.target,c=x=>t.closest(x);if(!c("#hvBody")&&!c("#ltBody")&&!c("#opSheet"))return;let e;
-  if((e=c("[data-hvt]"))){HVT=e.dataset.hvt;HVS=null;HVSE=null;HVSU=null;renderHv();return}
+document.addEventListener("click",async ev=>{const t=ev.target,c=x=>t.closest(x);if(!c("#hvBody")&&!c("#ltBody")&&!c("#opSheet")&&!c("[data-hvmore]"))return;let e;
+  if((e=c("[data-hvt]"))){HVT=e.dataset.hvt;HVMENU=false;HVS=null;HVSE=null;HVSU=null;renderHv();return}
   if((e=c("[data-hvstep]"))){ev.stopPropagation();hvStep(e.dataset.hvstep,+e.dataset.d);return}
   if(c("[data-hvsm]")){HVSM=!HVSM;HVSEL.clear();renderHv();return}
   if((e=c("[data-hvall]"))){const g=hvGroups().find(x=>x.a.id===e.dataset.hvall);(g?g.ts:[]).filter(x=>hvMay(x.serial,"change")).forEach(x=>HVSEL.add(x.serial));renderHv();return}
@@ -7181,6 +7342,20 @@ document.addEventListener("click",async ev=>{const t=ev.target,c=x=>t.closest(x)
     const i=l.indexOf(ser),j=l.indexOf(other);[l[i],l[j]]=[l[j],l[i]];const L=hvLay();hvSetLay({...L,t:{...(L.t||{}),[aid]:l}});renderHv.force=true;renderHv();return}
   if((e=c("[data-hvf]"))){HVF=HVF===e.dataset.hvf?"":e.dataset.hvf;renderHv.force=true;renderHv();return}
   if((e=c("[data-hvres]"))){ev.stopPropagation();hvResume([e.dataset.hvres]);return}
+  if((e=c("[data-hvaexp]"))){const id=e.dataset.hvaexp;HVAOPEN.has(id)?HVAOPEN.delete(id):HVAOPEN.add(id);renderHv.force=true;renderHv();return}
+  if(c("[data-hvhold]")){HVMENU=false;hvSheet([],{},true);return}
+  if(c("[data-hvmenu]")){HVMENU=!(HVMENU||HVSM||HVARR);if(!HVMENU){HVSM=false;HVARR=false;HVSEL.clear()}renderHv.force=true;renderHv();return}
+  if(c("[data-hvhopen]")){HVHOPEN=!HVHOPEN;renderHv.force=true;renderHv();return}
+  if((e=c("[data-hvsw]"))){const t=hvT(e.dataset.hvsw);if(!t||!hvMay(t.serial,"change"))return;if(hvOn(t)){await hvSend([t.serial],{system:"Off"},"next",`${t.name}: off until the next change`)}else if(t.hold){await hvResume([t.serial])}else{hvSheet([t.serial],{system:hvSeasonCool()?"Cool":"Heat"})}return}
+  if((e=c("[data-hvasw]"))){const id=e.dataset.hvasw,g=hvGroups().find(x=>(x.a.id||"_")===id);if(!g)return;const ch=g.ts.filter(t=>hvMay(t.serial,"change")&&t.online);if(!ch.length)return;
+    if(ch.some(hvOn)){if(HVARM!=="a:"+id){HVARM="a:"+id;toast(`Tap again to turn ${g.a.name} off`);renderHv.force=true;renderHv();clearTimeout(hvStep.arm);hvStep.arm=setTimeout(()=>{HVARM="";renderHv()},5000);return}
+      HVARM="";await hvSend(ch.map(t=>t.serial),{system:"Off"},"next",`${g.a.name}: off until the next change`);return}
+    const held=ch.filter(t=>t.hold);if(held.length){await hvResume(held.map(t=>t.serial));return}hvSheet(ch.map(t=>t.serial),{system:hvSeasonCool()?"Cool":"Heat"},true);return}
+  if((e=c("[data-hvext]"))){const [ss,m]=e.dataset.hvext.split("|");let j;try{j=ON_BOX?await (await fetch("api/hvac/extend",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({serials:ss.split(","),minutes:+m})})).json():{ok:true}}catch(x){j={ok:false,error:"Can't reach the box."}}
+    toast(j.ok?`Hold ${+m>=60?"1 hr":m+" min"} longer`:j.error||"Didn't work");HV.t=0;hvLoad(true);return}
+  if((e=c("[data-hvend]"))){await hvResume(e.dataset.hvend.split(","));return}
+  if((e=c("[data-hvlcan]"))){let j;try{j=ON_BOX?await (await fetch("api/hvac/later/cancel",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:e.dataset.hvlcan})})).json():{ok:true}}catch(x){j={ok:false,error:"Can't reach the box."}}
+    toast(j.ok?"Canceled":j.error||"Didn't work");HV.t=0;hvLoad(true);return}
   if((e=c("[data-hvc]"))){const s=e.dataset.hvc;if(HVSM){if(hvMay(s,"change")){HVSEL.has(s)?HVSEL.delete(s):HVSEL.add(s)}renderHv();return}if(hvMay(s,"change")&&(hvT(s)||{}).online)hvSheet([s]);return}
   if((e=c("[data-hvbulk]"))){const k=e.dataset.hvbulk,ss=[...HVSEL];if(k==="set")hvSheet(ss);if(k==="back")await hvResume(ss);if(k==="sched"){HVT="sched";HVS=null;HVSE={id:"s"+Date.now(),name:"",repeat:"weekly",days:{},tstats:ss.filter(x=>hvMay(x,"sched")),isNew:true};HVSM=false;HVSEL.clear();renderHv()}return}
   if((e=c("[data-hvqa]"))){const k=e.dataset.hvqa,mine=HV.tstats.filter(x=>hvMay(x.serial,"change"));
@@ -7194,6 +7369,7 @@ document.addEventListener("click",async ev=>{const t=ev.target,c=x=>t.closest(x)
     if(all)ids.forEach(x=>{const k=ref.indexOf(x);if(k>=0)ref.splice(k,1)});else ids.forEach(x=>{if(!ref.includes(x))ref.push(x)});HOPEN.add("ms|"+key);hvMsDone(key);return}
   if((e=c("#opSheet [data-tpap]"))){hvTp(e.closest(".tpick"));return}
   /* sheet */
+  if(HVQ&&c("[data-hvmore]")){HVQ.more=!HVQ.more;hvSheetDraw();return}
   if(HVQ&&c("#opSheet")){
     if((e=c("[data-hvqm]"))){HVQ.system=e.dataset.hvqm;hvSheetDraw();return}
     if((e=c("[data-hvqf]"))){HVQ.fan=e.dataset.hvqf;hvSheetDraw();return}
@@ -7204,8 +7380,12 @@ document.addEventListener("click",async ev=>{const t=ev.target,c=x=>t.closest(x)
       const u=HVQ.until;if(u==="pick"||u[0]==="t"){toast("A button can be until the next change, for a while, or permanent.");return}
       hvCfg().quick.push({id:"q"+Date.now(),name:n,serials:[...HVQ.serials],v:hvVals(),until:u==="next"||u==="perm"?u:"mins",mins:u[0]==="m"?+u.slice(1):0});save();toast(`Added "${n}"`);closeModal("mOpen");renderHv();return}
     if(c("[data-hvback]")){closeModal("mOpen");await hvResume(HVQ.serials);return}
-    if(c("[data-hvgo]")){if(!HVQ.serials.length){toast("Pick a thermostat.");return}const u=hvUntil();if(!u){toast("Pick the time.");return}closeModal("mOpen");await hvSend(HVQ.serials,hvVals(),u);return}}
-  if((e=c("[data-hvqt]"))&&HVQ){HVQ.tab=e.dataset.hvqt;hvSheetDraw();return}
+    if(c("[data-hvgo]")){if(!HVQ.serials.length){toast("Pick a thermostat.");return}const u=hvUntil();if(!u){toast(HVQ.later&&HVQ.until==="next"?"A hold that starts later needs an end time, or no end.":"Pick the time.");return}
+      const extra={lock:!!HVQ.lock};if(HVQ.later)extra.start=hvStartMs();closeModal("mOpen");await hvSend(HVQ.serials,hvVals(),u,"",extra);return}
+    if((e=c("[data-hvqstart]"))){HVQ.later=e.dataset.hvqstart==="Later";if(HVQ.later&&!HVQ.startAt)HVQ.startAt=String((Math.floor(mkNowMin()/60)+1)%24).padStart(2,"0")+":00";if(HVQ.later&&(HVQ.until==="next"||HVQ.until[0]==="t"))HVQ.until="m120";hvSheetDraw();return}
+    if(c("[data-hvqlock]")){HVQ.lock=!HVQ.lock;hvSheetDraw();return}
+    if((e=c("[data-hvpow]"))){const t=hvT(e.dataset.hvpow);if(!t)return;closeModal("mOpen");if(hvOn(t)){await hvSend([t.serial],{system:"Off"},"next",`${t.name}: off until the next change`)}else if(t.hold){await hvResume([t.serial])}else{hvSheet([t.serial],{system:hvSeasonCool()?"Cool":"Heat"})}return}}
+  if((e=c("[data-hvqt]"))&&HVQ){const k=e.dataset.hvqt;HVQ.tab=HVQ.tab===k&&!HVQ.pick&&HVQ.serials.length===1?"":k;hvSheetDraw();return}
   if((e=c("[data-hvqed]"))&&HVQ){hvEditDay(HVQ.serials[0],e.dataset.hvqed);return}
   if((e=c("[data-hvqgrp]"))&&HVQ){const [x,ks,lab]=e.dataset.hvqgrp.split("|");hvEditDay(HVQ.serials[0],x,true,ks.split(",").map(Number),lab);return}
   if((e=c("[data-hvqs]"))&&HVQ){HVQ.hs=e.dataset.hvqs;HVQ.hall=false;hvSheetDraw();return}
@@ -7295,7 +7475,7 @@ document.addEventListener("click",async ev=>{const t=ev.target,c=x=>t.closest(x)
   if((e=c("[data-hvsu]"))){HVSU=e.dataset.hvsu||null;renderHv.force=true;renderHv();window.scrollTo(0,0);return}
   if(c("[data-hvsync]")){if(!ON_BOX){toast("Demo: nothing to load");return}toast("Loading the week…");let j;try{j=await (await fetch("api/hvac/sync",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"})).json()}catch(x){j={ok:false}}
     toast(j.ok?(j.errors&&j.errors.length?j.errors[0]:`Loaded ${j.written} day${j.written===1?"":"s"}${j.would?`, ${j.would} not sent (${HV.mode==="read"?"read only":"not in the pilot"})`:""}`):"Didn't work");HV.t=0;hvLoad(true);return}});
-function hvTp(w){const h=w.querySelector("input[type=hidden]");if(!h)return;if(h.id==="hvAt"&&HVQ){HVQ.at=h.value;const x=$("#hvSum");if(x)x.textContent=hvSumText()}
+function hvTp(w){const h=w.querySelector("input[type=hidden]");if(!h)return;if(h.id==="hvStart"&&HVQ){HVQ.startAt=h.value;return}if(h.id==="hvAt"&&HVQ){HVQ.at=h.value;const x=$("#hvSum");if(x)x.textContent=hvSumText()}
   if(h.id==="hvdT"&&HVD&&HVD.edit!=null){HVD.rows[HVD.edit].at={a:"clock",t:h.value};const s=hvSampleDate(),p=$("#opSheet .gf");if(p)p.textContent=""}}
 function hvMulti(key,sel,list,label,flat){const n=sel.length,h=hvCfg(),seen=new Set();
   const groups=flat?[[label||"Thermostats",list]]:h.areas.map(a=>[a.name,list.filter(t=>(a.tstats||[]).includes(t.serial)&&!seen.has(t.serial)&&seen.add(t.serial))]).filter(g=>g[1].length);
@@ -7855,7 +8035,7 @@ function showTab(t){if(t!==CUR_TAB)navPush();if((t==="mikvah"||t==="mtemp")&&!is
   $("#pageTitle").textContent=TITLES[t]||"";$("#pageSub").textContent=SUBS[t]||"";$("#pageSub").hidden=!SUBS[t];
   document.querySelectorAll("#pageAct [data-for]").forEach(b=>b.hidden=b.dataset.for!==t||(b.dataset.tcv&&b.dataset.tcv!==TCV)||(b.id==="gdNew"&&(sched()==="none"||!visDoors().some(d=>perm(d.id)==="edit"))));
   setDrawer(false);hideTip();
-  ["home","board","open","parking","mikvah","mtemp","climate","lights","lockdown","doors","live","people","preview","rules","events","special","codes","sheet","reports","msgs","activity","setup"].forEach(k=>$("#tab-"+k).hidden=k!==t);if(t==="home")renderHome();liveRun(t==="live");if(t==="open")renderOpen();if(t==="mikvah")renderMk();if(t==="parking")renderPk();if(t==="mtemp")renderMt();if(t==="climate")renderHv();if(t==="lights"){LTS=null;LTSE=null;renderLt()}if(t==="lockdown")renderLockBits();if(t==="doors")renderBoard();if(t==="codes"&&ON_BOX)renderCodes();if(t==="people")ppFetch(false);
+  ["home","board","open","parking","mikvah","mtemp","climate","lights","lockdown","doors","live","people","preview","rules","events","special","codes","sheet","reports","msgs","activity","setup"].forEach(k=>$("#tab-"+k).hidden=k!==t);if(t==="home")renderHome();liveRun(t==="live");if(t==="open")renderOpen();if(t==="mikvah")renderMk();if(t==="parking")renderPk();if(t==="mtemp")renderMt();document.body.classList.toggle("hvdark",t==="climate");if(t==="climate")renderHv();if(t==="lights"){LTS=null;LTSE=null;renderLt()}if(t==="lockdown")renderLockBits();if(t==="doors")renderBoard();if(t==="codes"&&ON_BOX)renderCodes();if(t==="people")ppFetch(false);
   if(t==="codes")setTCV(TCV);if(t==="reports")renderReports();if(t==="activity")renderLog();if(t==="setup"){$("#split").classList.remove("detail");renderSetupIndex()}
   scrollTo({top:0})}
 let SP=null;
