@@ -62,12 +62,21 @@ const BUGS = [
   ["lib/mtemp.js", "if (!sc) throw new Error(", "if (!sc) return 10; if (0) throw new Error(", "a schedule written when the scale isn't known"],
   ["lib/mtemp.js", "if (x.sched !== true) return;   // set by hand right now", "return;   // set by hand right now", "a wrong schedule write goes unnoticed"],
   ["lib/time.js", "const exact = cands.filter((c) => wallKey(c) === wallKeyNaive(naive)).sort((p, q) => p - q);", "const exact = cands.filter((c) => wallKey(c) === wallKeyNaive(naive)).sort((p, q) => q - p);", "fall back day uses the second 1 AM"],
+  // HVAC holds (0.5.0)
+  ["lib/hvac.js", 'if (opt.lock) val.keypad = "Off";', "", "a hold with Lock keypad leaves the keypad open"],
+  ["lib/pelican.js", 'if (v.keypad === "On" || v.keypad === "Off") val.frontKeypad = v.keypad;', "", "the keypad setting never reaches Pelican"],
+  ["lib/hvac.js", "if ((s.hvHold[serial] || {}).lock) val.keypad", "if (0) val.keypad", "the keypad stays locked after the hold ends"],
+  ["lib/hvac.js", "if (x.start <= t) {", "if (true) {", "a hold set for later starts right away"],
 ];
 const UI_BUGS = [
   ["public/index.html", "if(seen){const A=Math.max(t,seen.t),B=Math.min(t+h,seen.b);if(B-A>120){t=A;h=B-A}}", "", "pop-ups placed under Home Assistant's top bar or below the screen again (fixed in 0.4.17)", "ui"],
   ["public/index.html", "const measure=()=>{try{if(!sent", "const measure=()=>{return;try{if(!sent", "the visible part never measured afresh (only when the amount on screen changes)", "ui"],
   ["public/index.html", ".ph-txt{min-width:0;max-width:100%}", "", "phone pages scroll sideways again (fixed in 0.4.15)", "ui"],
   ["public/index.html", 'if(t==="activity")renderLog();', 'if(t==="activity"){renderLog();null.x}', "a script error on the Activity screen", "ui"],
+  ["public/index.html", 'const n=$("#hvSearch");if(n){n.focus();', 'const n=$("#hvSearch");if(0){n.focus();', "typing in the HVAC search loses the box after each letter", "ui"],
+  ["public/index.html", "const extra={lock:!!HVQ.lock};", "const extra={};", "Lock keypad in the Hold window does nothing", "ui"],
+  ["public/index.html", 'if(HVARM!=="a:"+id){', 'if(0){', "one tap on an area switch turns the whole area off with no second tap", "ui"],
+  ["server.js", "const v = { system: b.system, heat: b.heat, cool: b.cool, fan: b.fan };", "const v = b;", "a hold for later keeps the whole request", "ui"],
   ["public/index.html", ".ptabs{display:flex;gap:22px;margin-top:10px;overflow-x:auto;scrollbar-width:none}", ".ptabs{display:flex;gap:22px;margin-top:10px;scrollbar-width:none}", "tab row no longer scrolls on its own", "ui"],
 ];
 

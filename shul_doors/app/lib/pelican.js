@@ -70,6 +70,7 @@ function createPelican({ site, username, password, log = () => {}, fetchImpl = (
     if (v.cool != null) val.coolSetting = Math.round(v.cool);
     if (v.fan) val.fan = v.fan;
     if (v.schedule) val.schedule = v.schedule;
+    if (v.keypad === "On" || v.keypad === "Off") val.frontKeypad = v.keypad;   // Off locks the thermostat's screen
     await call("set", "Thermostat", pairs({ serialNo: serial }), pairs(val));
   }
   async function schedule(serial) {

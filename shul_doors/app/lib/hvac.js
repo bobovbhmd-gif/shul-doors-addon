@@ -198,18 +198,20 @@ function createHvac({ pelican, engine, saveState = () => {}, weather = { get: ()
 
   // ---- quick changes ----
   // until: "next" (until the next scheduled change), "perm" (until someone puts it back), or a time stamp
-  async function setNow(serials, v, until, by) {
-    const s = st(); s.hvHold = s.hvHold || {}; const out = [];
+  // opt.lock: lock the thermostat's keypad while it's held; opt.grp: holds made together show as one
+  async function setNow(serials, v, until, by, opt = {}) {
+    const s = st(); s.hvHold = s.hvHold || {}; const out = [], grp = opt.grp || "g" + now().toString(36) + Math.random().toString(36).slice(2, 6);
     for (const serial of serials) {
       const t = find(serial); if (!t) { out.push({ serial, ok: false, error: "Not found" }); continue; }
       const val = {}; if (SYSTEMS.includes(v.system)) val.system = v.system; if (v.heat != null) val.heat = +v.heat; if (v.cool != null) val.cool = +v.cool; if (v.fan === "On" || v.fan === "Auto") val.fan = v.fan;
+      if (opt.lock) val.keypad = "Off";
       const nn = nowNext(serial), kind = until === "next" ? "next" : until === "perm" ? "perm" : "until";
       const end = kind === "next" ? nn.nextAt || now() + 12 * 3600e3 : kind === "perm" ? 0 : +until;   // no schedule here: Pelican's own next change isn't known, so it shows for 12 hours at most
       if (kind === "until" && !(end > now())) { out.push({ serial, ok: false, error: "Pick a time later than now." }); continue; }
-      const what = `${desc(val)} ${kind === "next" ? "until the next change" : kind === "perm" ? "with no end" : "until " + clock(end)}`;
+      const what = `${desc(val)}${opt.lock ? ", keypad locked" : ""} ${kind === "next" ? "until the next change" : kind === "perm" ? "with no end" : "until " + clock(end)}`;
       try {
         const r = await act(t, what, () => pelican.set(serial, kind === "next" ? val : { ...val, schedule: "Off" }));
-        s.hvHold[serial] = { kind, until: end, by, at: now(), v: val, would: !!r.would };
+        s.hvHold[serial] = { kind, until: end, by, at: now(), v: val, would: !!r.would, grp, lock: !!opt.lock };
         if (r.done) Object.assign(t, val.heat != null ? { heat: val.heat } : {}, val.cool != null ? { cool: val.cool } : {}, val.system ? { system: val.system } : {}, val.fan ? { fan: val.fan } : {});
         note(by, `${t.name}: ${what}${r.would ? " (not sent: " + (mode === "read" ? "read only" : "not in the pilot") + ")" : ""}`);
         event(serial, by, (r.would ? "Would set " : "Set ") + what);
@@ -223,6 +225,7 @@ function createHvac({ pelican, engine, saveState = () => {}, weather = { get: ()
     for (const serial of serials) {
       const t = find(serial); if (!t) { delete s.hvHold[serial]; continue; }
       const cur = nowNext(serial).cur, val = cur ? { system: cur.system, heat: cur.heat, cool: cur.cool, fan: cur.fan } : {};
+      if ((s.hvHold[serial] || {}).lock) val.keypad = cur && cur.keypad === "Off" ? "Off" : "On";   // the hold locked the keypad: back to what the schedule says
       try {
         const r = await act(t, "back to the schedule" + (cur ? ` (${desc(val)})` : ""), () => pelican.set(serial, { ...val, schedule: "On" }));
         event(serial, by, (r.would ? "Would go " : "") + "Back to the schedule" + (why ? " (" + why + ")" : ""));
@@ -231,9 +234,40 @@ function createHvac({ pelican, engine, saveState = () => {}, weather = { get: ()
     }
     save(); return out;
   }
+  // a hold that ends at a time: make it longer (holds until the next change, or with no end, have nothing to stretch)
+  function extend(serials, minutes, by) {
+    const s = st(), h = s.hvHold || {}, add = Math.round(+minutes) * 60e3, out = [];
+    if (!(add > 0 && add <= 24 * 3600e3)) return [{ ok: false, error: "Pick how much longer." }];
+    for (const serial of serials) {
+      const x = h[serial], t = find(serial);
+      if (!x || x.kind !== "until") { out.push({ serial, ok: false, error: "That hold has no end time to move." }); continue; }
+      x.until = Math.min(Math.max(x.until, now()) + add, now() + 14 * 864e5);
+      note(by, `${t ? t.name : serial}: hold now until ${clock(x.until)}`); event(serial, by, `Hold now until ${clock(x.until)}`); out.push({ serial, ok: true, until: x.until });
+    }
+    save(); return out;
+  }
+  // a hold that starts later: kept here, and started by tick() at its time
+  function later(serials, v, until, start, by, opt = {}) {
+    const s = st(); s.hvLater = s.hvLater || [];
+    if (!(start > now())) return { ok: false, error: "Pick a start time later than now." };
+    if (until !== "next" && until !== "perm" && !(+until > start)) return { ok: false, error: "The hold has to end after it starts." };
+    const x = { id: "l" + now().toString(36) + Math.random().toString(36).slice(2, 6), serials: [...serials], v: { ...v }, until, start, by, lock: !!opt.lock, at: now() };
+    s.hvLater.push(x); note(by, `Hold set for later: ${serials.map((k) => (find(k) || { name: k }).name).join(", ")} ${desc(v)} from ${clock(start)}`); save();
+    return { ok: true, id: x.id };
+  }
+  function cancelLater(id, by) {
+    const s = st(), x = (s.hvLater || []).find((y) => y.id === id); if (!x) return { ok: false, error: "That hold isn't waiting any more." };
+    s.hvLater = s.hvLater.filter((y) => y.id !== id); note(by, `Canceled a hold set for ${clock(x.start)}`); save(); return { ok: true };
+  }
   // every minute: holds that ran out
   async function tick() {
     const s = st(), h = s.hvHold || {}, t = now(); let dirty = false;
+    for (const x of [...(s.hvLater || [])]) if (x.start <= t) {
+      s.hvLater = s.hvLater.filter((y) => y.id !== x.id); dirty = true;
+      const until = x.until === "next" || x.until === "perm" ? x.until : +x.until;
+      if (until !== "next" && until !== "perm" && !(until > t)) continue;   // it would already be over
+      await setNow(x.serials, x.v, until, x.by, { grp: x.id, lock: x.lock });
+    }
     for (const [serial, x] of Object.entries(h)) {
       if (x.kind === "next" && ((x.until && x.until <= t) || (!x.until && t - (x.at || 0) > 12 * 3600e3))) { delete h[serial]; dirty = true; }   // Pelican went back by itself
       else if (x.kind === "until" && x.until <= t) await resume([serial], "Shul Manager", "the time ran out");
@@ -351,10 +385,11 @@ function createHvac({ pelican, engine, saveState = () => {}, weather = { get: ()
       mode, pilot: [...pilotSet], configured: pelican.configured, link: pelican.status(), at: listAt, err: listErr, syncAt: s.hvSyncAt || 0,
       tstats: list.map((t) => { const nn = (() => { try { return nowNext(t.serial); } catch { return {}; } })(); return { ...t, hold: h[t.serial] || null, next: nn.next ? { at: nn.nextAt, heat: nn.next.heat, cool: nn.next.cool, system: nn.next.system } : null }; }),
       would: (s.hvWould || []).slice(-60).reverse(),
+      later: (s.hvLater || []).slice(),
     };
   }
 
-  return { liveCheck, liveReady, ruleFor, schedOf, history, fromPelican, poll, plan, nowNext, setNow, resume, tick, sync, status, find, list: () => list, canWrite, MAX_PER_DAY, ANCHORS, SYSTEMS };
+  return { liveCheck, liveReady, ruleFor, schedOf, history, fromPelican, poll, plan, nowNext, setNow, resume, extend, later, cancelLater, tick, sync, status, find, list: () => list, canWrite, MAX_PER_DAY, ANCHORS, SYSTEMS };
 }
 
 module.exports = { createHvac, migrate, dayOf, MAX_PER_DAY };

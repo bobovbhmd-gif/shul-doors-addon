@@ -905,6 +905,7 @@ async function ctrlApi(req, res, p, u) {
       if (pelican.configured && Date.now() - (hvac.status().at || 0) > 60000) await hvac.poll();
       const s = hvac.status(), admin = meAdmin(req);
       const tstats = s.tstats.map((t) => ({ ...t, role: hvRole(req, t.serial) })).filter((t) => t.role);
+      s.later = (s.later || []).filter((x) => x.serials.every((k) => hvRole(req, k)));   // holds set for later: only ones on thermostats this person can see
       const plans = {}; const days = Math.max(1, Math.min(14, +u.searchParams.get("days") || 7));
       if (u.searchParams.get("plans")) for (const t of tstats) { plans[t.serial] = []; for (let i = 0; i < days; i++) { try { plans[t.serial].push(hvac.plan(t.serial, engine.addDays(engine.today(), i))); } catch { /* skip */ } } }
       const wx = weather.get(), t0 = engine.today();
@@ -924,7 +925,28 @@ async function ctrlApi(req, res, p, u) {
       if (p.endsWith("resume")) return send(res, 200, { ok: true, results: await hvac.resume(serials, who) });
       let until = b.until; if (!(until === "next" || until === "perm" || +until > Date.now())) return send(res, 400, { error: "Pick how long." });
       if (until !== "next" && until !== "perm") until = Math.min(+until, Date.now() + 14 * 864e5);
-      const r = await hvac.setNow(serials, b, until, who);
+      const start = +b.start || 0;
+      if (start > Date.now()) {
+        if (start > Date.now() + 14 * 864e5) return send(res, 400, { error: "Pick a start within the next 14 days." });
+        if (until === "next") return send(res, 400, { error: "A hold that starts later needs an end time, or no end." });
+        const v = { system: b.system, heat: b.heat, cool: b.cool, fan: b.fan };
+        const r = hvac.later(serials, v, until, start, who, { lock: !!b.lock });
+        return send(res, 200, r.ok ? { ok: true, later: r.id } : { ok: false, error: r.error });
+      }
+      const r = await hvac.setNow(serials, b, until, who, { lock: !!b.lock });
+      return send(res, 200, { ok: r.every((x) => x.ok), results: r, error: (r.find((x) => !x.ok) || {}).error });
+    }
+    if (req.method === "POST" && (p === "/api/hvac/extend" || p === "/api/hvac/later/cancel")) {
+      const b = (await readBody(req)) || {}, who = personOf(req);
+      if (p.endsWith("cancel")) {
+        const x = ((store && store.hvLater) || []).find((y) => y.id === String(b.id || ""));
+        if (x && x.serials.some((k) => !["change", "sched"].includes(hvRole(req, k)))) return send(res, 403, { error: "You may not change those thermostats." });
+        return send(res, 200, hvac.cancelLater(String(b.id || ""), who));
+      }
+      const serials = (Array.isArray(b.serials) ? b.serials : []).map(String).slice(0, 60);
+      const no = serials.filter((x) => !["change", "sched"].includes(hvRole(req, x)));
+      if (!serials.length || no.length) return send(res, 403, { error: "You may not change those thermostats." });
+      const r = hvac.extend(serials, +b.minutes, who);
       return send(res, 200, { ok: r.every((x) => x.ok), results: r, error: (r.find((x) => !x.ok) || {}).error });
     }
     if (req.method === "GET" && p === "/api/hvac/log") {
