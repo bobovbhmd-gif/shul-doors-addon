@@ -118,6 +118,8 @@ test("areas, the thermostat window and a hold with the keypad locked (phone)", a
   await page.click('[data-hvq="heat"][data-d="1"]');
   assert.ok(await page.locator(".cm-apply [data-hvgo]").count(), "a change on the dial shows Set");
   await page.click('[data-hvqt="now"]');
+  assert.equal(await page.locator("#opSheet [data-hvqf]").count(), 0, "Fan is its own button, not repeated in Hold");
+  assert.match(await page.locator("#hvUntil option").first().innerText(), /next change/);
   await page.selectOption("#hvUntil", { index: 2 });
   await page.click("[data-hvqlock]");
   assert.match(await page.locator("#opSheet").innerText(), /Locked while it's held/);

@@ -84,6 +84,7 @@ const UI_BUGS = [
   ["public/index.html", 'if(p&&p.v4)return p.v4.kind==="sp";', "", "the History week sheet breaks on the new schedules", "ui"],
   ["public/index.html", '"Until the next change"}\n  if(!hvHasSched(t.serial))return "No schedule here";', '"Until the next change"}\n  if(!hvSchedOf(t.serial))return "No schedule here";', "a thermostat's line says No schedule here", "ui"],
   ["public/index.html", "sc=hvSchedOf(x.serial)||(hvCfg().v4&&", "sc=hvSchedOf(x.serial)||(0&&", "Setup says No schedule here for every thermostat", "ui"],
+  ["public/index.html", '${one?"":`<div class="hv-er"><span class="lb">Fan</span>', '${0?"":`<div class="hv-er"><span class="lb">Fan</span>', "Fan shows twice in one thermostat's window", "ui"],
   ["public/index.html", ".ptabs{display:flex;gap:22px;margin-top:10px;overflow-x:auto;scrollbar-width:none}", ".ptabs{display:flex;gap:22px;margin-top:10px;scrollbar-width:none}", "tab row no longer scrolls on its own", "ui"],
 ];
 

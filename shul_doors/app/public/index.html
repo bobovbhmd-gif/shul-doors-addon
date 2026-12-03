@@ -6956,7 +6956,7 @@ function hvSheet(serials,preset,pick){const t0=hvT(serials[0])||{};HVQ=Object.as
   hvSheetDraw();$("#mOpen").classList.add("cmx");openModal("mOpen")}
 function hvUntilChips(){const now=Date.now(),hrs=[];let t=new Date(Math.ceil((now+30*60e3)/3600e3)*3600e3).getTime();for(let i=0;i<3;i++){hrs.push(t);t+=3600e3}
   const nx=HVQ.serials.map(s=>hvNext(s)).filter(Boolean)[0];
-  return [["next","Until next change"+(nx?" · "+(nx.at?whenText(nx.at):fmt(nx.min)):"")],["m30","30 min"],["m60","1 hr"],["m120","2 hr"],...hrs.map(x=>["t"+x,"Until "+fmt(nyMinutes(x))]),["pick","Pick a time"],["perm","Permanent"]]}
+  return [["next",nx&&nx.day?"Until "+fmt(nx.min)+(nx.day===todayNY()?"":nx.day===addDays(todayNY(),1)?" tomorrow":" "+WDN[dow(nx.day)])+" (next change)":"Until the next change"],["m30","30 min"],["m60","1 hr"],["m120","2 hr"],...hrs.map(x=>["t"+x,"Until "+fmt(nyMinutes(x))]),["pick","Pick a time"],["perm","Permanent"]]}
 function hvStartMs(){const m=String(HVQ.startAt||"17:00").match(/^(\d{1,2}):(\d{2})$/);if(!m)return null;let d=todayNY();const min=+m[1]*60+ +m[2];if(min<=mkNowMin())d=addDays(d,1);return hvAt(d,min)}
 function hvUntil(){const u=HVQ.until;if(HVQ.later){const st=hvStartMs();if(u==="next"||st==null)return null;if(u==="perm")return u;if(u[0]==="m")return st+(+u.slice(1))*60e3;
     if(u==="pick"){const m=String(HVQ.at||"").match(/^(\d{1,2}):(\d{2})$/);if(!m)return null;let d=nyDate(st);const min=+m[1]*60+ +m[2];if(min<=nyMinutes(st))d=addDays(d,1);return hvAt(d,min)}return null}
@@ -7005,8 +7005,8 @@ function hvSheetNow(ch){const q=HVQ,step=(k,lab)=>`<span class="hv-ms"><small>${
     <div class="hv-card3 hv-now2">
       ${one?"":`<div class="hv-er"><span class="lb">Mode</span><div class="hv-ev">${mini("data-hvqm",HV_SYS,q.system)}</div></div>
       ${q.system==="Off"?"":`<div class="hv-er"><span class="lb">Set to</span><div class="hv-ev">${q.system!=="Cool"?step("heat","Heat"):""}${q.system!=="Heat"?step("cool","Cool"):""}</div></div>`}`}
-      <div class="hv-er"><span class="lb">Fan</span><div class="hv-ev">${mini("data-hvqf",["Auto","On"],q.fan)}</div></div>
-      <div class="hv-er"><span class="lb">Until</span><div class="hv-ev"><select id="hvUntil" aria-label="For how long" style="flex:1;min-width:0">${hvUntilChips().filter(([k])=>!(q.later&&(k==="next"||k[0]==="t"))).map(([k,l])=>`<option value="${esc(k)}"${q.until===k?" selected":""}>${esc(l)}</option>`).join("")}</select>${q.until==="pick"?tpick("hvAt",q.at||"23:00","Until"):""}</div></div>
+      ${one?"":`<div class="hv-er"><span class="lb">Fan</span><div class="hv-ev">${mini("data-hvqf",["Auto","On"],q.fan)}</div></div>`}
+      <div class="hv-er"><span class="lb">How long</span><div class="hv-ev"><select id="hvUntil" aria-label="For how long" style="flex:1;min-width:0">${hvUntilChips().filter(([k])=>!(q.later&&(k==="next"||k[0]==="t"))).map(([k,l])=>`<option value="${esc(k)}"${q.until===k?" selected":""}>${esc(l)}</option>`).join("")}</select>${q.until==="pick"?tpick("hvAt",q.at||"23:00","Until"):""}</div></div>
       <div class="hv-er"><span class="lb">Start</span><div class="hv-ev">${mini("data-hvqstart",["Now","Later"],q.later?"Later":"Now")}${q.later?tpick("hvStart",q.startAt||"17:00","Starts at"):""}</div></div>
       <div class="hv-er"><span class="lb">Keypad</span><div class="hv-ev"><button type="button" class="cm-sw${q.lock?" on":""}" data-hvqlock role="switch" aria-checked="${!!q.lock}" aria-label="Lock the keypad while it's held"></button><span class="hint">${q.lock?"Locked while it's held":"Not locked"}</span></div></div>
     </div>
