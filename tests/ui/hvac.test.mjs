@@ -125,6 +125,11 @@ test("areas, the thermostat window and a hold with the keypad locked (phone)", a
   assert.match(await page.locator("#opSheet").innerText(), /Locked while it's held/);
   await page.click("[data-hvgo]");
   await page.waitForFunction(() => document.querySelector("[data-hvhopen]"), null, { timeout: 8000 });
+  // a hold has one sign everywhere (pause), and it is not the Schedule clock
+  const pause = (sel) => page.evaluate((q) => { const x = document.querySelector(q + " svg path"); return x ? x.getAttribute("d") : ""; }, sel);
+  assert.match(await pause("[data-hvhopen]"), /M10 8\.5v7/, "the holds line has the pause sign");
+  assert.match(await pause('#opSheet [data-hvqt="now"]'), /M10 8\.5v7/, "the Hold button has the pause sign");
+  assert.doesNotMatch(await pause('#opSheet [data-hvqt="sched"]'), /M10 8\.5v7/, "Schedule keeps its clock");
   await page.click("[data-hvhopen]");
   await page.waitForSelector("[data-hvext]");
   const s = pel.sets.find((x) => x.sel.serialNo === "T1");

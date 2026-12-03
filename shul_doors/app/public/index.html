@@ -6883,14 +6883,14 @@ function hvQuick(){const h=hvCfg(),mine=h.quick.filter(q=>(q.serials||[]).some(s
 function hvQText(q){const v=q.v||{};return [v.system&&v.system!=="Auto"?v.system:"",v.heat!=null?v.heat+"° heat":"",v.cool!=null?v.cool+"° cool":""].filter(Boolean).join(", ")+" · "+(q.until==="perm"?"no end":q.until==="next"?"until next change":q.mins?durText(q.mins):"")}
 let HVF="",HVARR=false,HVAOPEN=new Set(),HVQS="";
 const hvOn=t=>!!t.online&&t.system!=="Off";
-const CMI={clock:'<svg class="cm-clk" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+const CMI={hold:'<svg class="cm-clk" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7M14 8.5v7"/></svg>',
+  holdB:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7M14 8.5v7"/></svg>',
   lock:'<svg class="cm-clk lk" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   heat:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>',
   cool:'<svg viewBox="0 0 24 24"><path d="M12 2v20M3.5 7l17 10M3.5 17l17-10M9 4l3 2 3-2M9 20l3-2 3 2"/></svg>',
   auto:'<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>',
   off:'<svg viewBox="0 0 24 24"><path d="M12 3v8M7 6.3a7.5 7.5 0 1 0 10 0"/></svg>',
   fan:'<svg viewBox="0 0 24 24"><path d="M5 20v-4M10 20v-8M15 20v-11M20 20V5"/></svg>',
-  timer:'<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>',
   sched:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   hist:'<svg viewBox="0 0 24 24"><path d="M4 20h16M7 16v-4M11 16V8M15 16v-6M19 16V5"/></svg>',
   back:'<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4h4"/></svg>',
@@ -6902,11 +6902,11 @@ const hvChipK=v=>v.system==="Off"?"o":v.system==="Cool"?"c":v.system==="Auto"?"a
 function hvEndText(h){if(h.kind==="perm")return "no end";if(!h.until)return "until the next change";return "until "+(nyDate(h.until)===todayNY()?fmt(nyMinutes(h.until)):whenText(h.until))}
 function hvWhoText(serials){const h=hvCfg(),set=new Set(serials),a=h.areas.find(x=>(x.tstats||[]).length&&(x.tstats||[]).every(s=>set.has(s))&&serials.every(s=>(x.tstats||[]).includes(s)));
   return a?a.name:serials.length<=2?serials.map(hvName).join(" and "):serials.length+" thermostats"}
-/* a thermostat in the list: name, one grey line, a clock while it's held, and on or off */
+/* a thermostat in the list: name, one grey line, the pause sign while it's held, and on or off */
 function hvRowT(t){const ch=hvMay(t.serial,"change")&&t.online,k=hvSet(t),v=t[k],[st]=hvState(t);
   const sub=!t.online?"Offline":`${t.temp!=null?Math.round(t.temp)+"° now":"--"}${t.system==="Off"?" · off":v!=null?` · ${t.system==="Auto"?`${t.heat}° to ${t.cool}°`:`set ${v}°`}`:""}${t.hold?" · held":t.system==="Off"?"":` · ${esc(st.toLowerCase())}`}`;
   return `<div class="cm-r cm-t${HVSEL.has(t.serial)?" sel":""}"><button type="button" class="cm-main" data-hvc="${esc(t.serial)}"><span style="min-width:0"><span class="n">${esc(t.name)}</span><span class="m">${sub}</span></span></button>
-    ${t.keypad==="Off"?CMI.lock:""}${t.hold?CMI.clock:""}${ch&&!HVSM?hvSwB(hvOn(t),"data-hvsw",t.serial,`${t.name} on or off`):""}</div>`}
+    ${t.keypad==="Off"?CMI.lock:""}${t.hold?CMI.hold:""}${ch&&!HVSM?hvSwB(hvOn(t),"data-hvsw",t.serial,`${t.name} on or off`):""}</div>`}
 /* an area: how many are on, off or offline; open it to see each thermostat */
 function hvCountTxt(ts){const on=ts.filter(t=>t.online&&hvOn(t)).length,off=ts.filter(t=>t.online&&!hvOn(t)).length,gone=ts.length-on-off;
   return [on?`${on} on`:"",off?`${off} off`:"",gone?`${gone} offline`:""].filter(Boolean).join(" · ")||"No thermostats"}
@@ -6915,7 +6915,7 @@ function hvRowA(g,force){const id=g.a.id||"_",ts=g.ts,on=ts.filter(hvOn).length,
   const sets={};ts.filter(hvOn).forEach(t=>{const x=t.system==="Auto"?`auto ${t.heat}° to ${t.cool}°`:`${t.system==="Cool"?"cool":"heat"} ${t.system==="Cool"?t.cool:t.heat}°`;sets[x]=(sets[x]||0)+1});
   const top=Object.keys(sets).sort((a,b)=>sets[b]-sets[a])[0]||"",ends=ts.map(t=>t.hold).filter(h=>h&&h.kind==="until"&&h.until).map(h=>h.until),soon=ends.length?Math.min(...ends):0,held=ts.some(t=>t.hold);
   return `<div class="cm-area${open?" open":""}"><div class="cm-r cm-a"><button type="button" class="cm-main" data-hvaexp="${esc(id)}" aria-expanded="${open}"><span class="cm-chev">›</span><span style="min-width:0"><span class="n">${esc(g.a.name)}</span><span class="m">${hvCountTxt(ts)}</span></span></button>
-    ${held?`<span title="${esc(soon?"Held until "+(nyDate(soon)===todayNY()?fmt(nyMinutes(soon)):whenText(soon)):"Held")}">${CMI.clock}</span>`:""}
+    ${held?`<span title="${esc(soon?"Held until "+(nyDate(soon)===todayNY()?fmt(nyMinutes(soon)):whenText(soon)):"Held")}">${CMI.hold}</span>`:""}
     ${HVSM?`<button class="lnk" type="button" data-hvall="${esc(g.a.id)}">Select all</button>`:ch.length?hvSwB(on>0,"data-hvasw",id,`${g.a.name} on or off`,HVARM==="a:"+id):""}</div>
     ${open?`<div class="cm-sub">${ts.map(hvRowT).join("")}</div>`:""}</div>`}
 /* holds: running now, and ones set for later, with +30 min, +1 hr and End hold */
@@ -6935,7 +6935,7 @@ function hvNowHtml(){if(!HV.tstats.length)return `<p class="none">${esc(HV.err||
   const anyCh=HV.tstats.some(t=>hvMay(t.serial,"change"));
   const nh=new Set(HV.tstats.filter(t=>t.hold&&hvMay(t.serial)).map(t=>t.hold.grp||t.serial)).size,nl=(HV.later||[]).length;
   let h=`<div class="cm-top"><span class="cm-sbox">${CMI.search}<input type="search" class="cm-search" id="hvSearch" placeholder="Search…" value="${esc(HVQS)}" aria-label="Search thermostats" data-keepkb></span>${anyCh?`<button type="button" class="cm-alloff${HVARM==="off"?" arm":""}" data-hvqa="off">${HVARM==="off"?"Tap again":"All off ⏻"}</button>`:""}</div>`;
-  if(!HVSM&&!HVARR&&(nh||nl)){h+=`<button type="button" class="cm-hrow" data-hvhopen aria-expanded="${HVHOPEN}">${CMI.clock}<span class="sp">${[nh?nh+(nh>1?" holds":" hold")+" running":"",nl?nl+" set for later":""].filter(Boolean).join(" · ")}</span><span class="cm-chev" style="${HVHOPEN?"transform:rotate(90deg)":""}">›</span></button>`;if(HVHOPEN)h+=hvHoldsHtml()}
+  if(!HVSM&&!HVARR&&(nh||nl)){h+=`<button type="button" class="cm-hrow" data-hvhopen aria-expanded="${HVHOPEN}">${CMI.hold}<span class="sp">${[nh?nh+(nh>1?" holds":" hold")+" running":"",nl?nl+" set for later":""].filter(Boolean).join(" · ")}</span><span class="cm-chev" style="${HVHOPEN?"transform:rotate(90deg)":""}">›</span></button>`;if(HVHOPEN)h+=hvHoldsHtml()}
   if(HVSM)h+=`<div class="hv-top" style="margin-top:-4px"><span class="hint">Tap thermostats to pick them</span><button class="btn sm" type="button" data-hvsm>Done</button></div>`;
   const q=HVQS.trim().toLowerCase(),fl=t=>(!HVF||(HVF==="held"?!!t.hold:hvKind(t)===HVF))&&(!q||t.name.toLowerCase().includes(q));
   if(HVF)h+=`<div class="hv-top" style="margin:-4px 0 8px"><span class="hint">Showing ${esc({h:"heating",c:"cooling",held:"held",x:"offline"}[HVF])} only</span><button class="lnk" type="button" data-hvf="">Show all</button></div>`;
@@ -6970,7 +6970,7 @@ function hvSheetDraw0(){const q=HVQ,st=(k,lab)=>`<div class="hv-box"><div class=
   if(one){const [st,cl]=hvState(one),sc=hvSchedOf(one.serial),n=hvNext(one.serial);
     const nx=n?`${n.day===todayNY()?fmt(n.min):WDN[dow(n.day)]+" "+fmt(n.min)} → ${hvTempText(n)}`:"",lockS=`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
     const may=hvMay(one.serial,"change"),mi=q.system==="Cool"?"cool":q.system==="Auto"?"auto":q.system==="Off"?"off":"heat",
-      btns=[...(may?[["mode",q.system,CMI[mi]],["fan","Fan "+q.fan.toLowerCase(),CMI.fan],["now","Hold",CMI.timer]]:[]),["sched","Schedule",CMI.sched],["hist","History",CMI.hist]];
+      btns=[...(may?[["mode",q.system,CMI[mi]],["fan","Fan "+q.fan.toLowerCase(),CMI.fan],["now","Hold",CMI.holdB]]:[]),["sched","Schedule",CMI.sched],["hist","History",CMI.hist]];
     const head=hvDial(one,st,cl,nx)+`<div class="cm-tabs">${btns.map(([k,l,i])=>k==="back"?`<button type="button" data-hvback><i>${i}</i>${l}</button>`:`<button type="button" class="${q.tab===k?"on":""}" data-hvqt="${k}" aria-pressed="${q.tab===k}"><i>${i}</i>${esc(l)}</button>`).join("")}</div>`,oldHead=`<div class="hv-hd2"><span class="big">${one.temp!=null?Math.round(one.temp)+"°":"--"}</span><div class="inf">
         <div class="l1"><span class="hv-stt"><span class="dot ${cl||"idle"}"></span>${esc(st)}${one.system!=="Off"&&/^(Heat|Cool)/.test(one.run||"")?" to "+(/^Cool/.test(one.run)?one.cool:one.heat)+"°":""}</span>${one.humidity?`<span class="hint">${Math.round(one.humidity)}%</span>`:""}${one.co2?`<span class="hint">CO₂ ${Math.round(one.co2)}</span>`:""}${one.keypad==="Off"?`<span class="hv-lkt">${lockS}Locked</span>`:""}</div>
         <div class="l2">${esc(hvLine(one))}</div>${nx&&!one.hold?`<div class="l3">Then ${esc(nx)}</div>`:""}</div></div>
