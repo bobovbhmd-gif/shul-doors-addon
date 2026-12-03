@@ -176,7 +176,10 @@ test("areas, the thermostat window and a hold with the keypad locked (phone)", a
 test("a hold that starts later waits in the list and can be canceled; search finds a thermostat", async () => {
   const { page, errors } = await open(390, 844);
   assert.equal(await page.locator("[data-hvhold]").count(), 0, "the extras stay in the menu");
+  // the ☰ menu has only the pages; the extras are in Setup
   await page.click("[data-hvmenu]");
+  assert.equal(await page.locator(".cm-panel [data-hvqa], .cm-panel [data-hvhold]").count(), 0, "nothing but the pages in the menu");
+  await page.click('[data-hvt="setup"]');
   await page.click("[data-hvhold]");
   await page.waitForSelector("[data-hvqstart]");
   await page.evaluate(() => { HVQ.serials = ["T3", "T4"]; HVQ.system = "Heat"; HVQ.heat = 68; hvSheetDraw(); });
@@ -185,6 +188,8 @@ test("a hold that starts later waits in the list and can be canceled; search fin
   assert.match(await page.locator("[data-hvgo]").innerText(), /later/i);
   pel.sets.length = 0;
   await page.click("[data-hvgo]");
+  await page.waitForTimeout(800);
+  await page.evaluate(() => { HVT = "now"; renderHv.force = true; renderHv(); });
   await page.waitForFunction(() => document.querySelector("[data-hvhopen]"), null, { timeout: 8000 });
   if (!(await page.locator("[data-hvlcan]").count())) await page.click("[data-hvhopen]");
   await page.waitForSelector("[data-hvlcan]");
@@ -202,6 +207,39 @@ test("a hold that starts later waits in the list and can be canceled; search fin
   assert.equal(await page.evaluate(() => document.activeElement.id), "hvSearch", "typing doesn't lose the box");
   assert.equal(await page.inputValue("#hvSearch"), "stud");
   assert.equal(await page.locator("[data-hvasw]").count(), 1, "only the matching area");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("scenes live in Setup: make one, run it, delete it; the thermostat window has no menu", async () => {
+  const { page, errors } = await open(390, 844);
+  await page.evaluate(() => { HVT = "setup"; HVSU = null; renderHv.force = true; renderHv(); });
+  await page.click('[data-hvsu="scenes"]');
+  await page.click("[data-hvqnew]");
+  await page.waitForSelector("#hvSaveName");
+  assert.equal(await page.locator("#opSheet [data-hvgo]").count(), 0, "a new scene is saved, not started");
+  assert.equal(await page.locator("#opSheet [data-hvqlock]").count(), 0);
+  await page.evaluate(() => { HVQ.serials = ["T3", "T4"]; HVQ.system = "Heat"; HVQ.heat = 72; HVQ.until = "m120"; hvSheetDraw(); });
+  await page.fill("#hvSaveName", "Shiur");
+  await page.click("[data-hvsavego]");
+  await page.waitForSelector("[data-hvqc]");
+  const q = await page.evaluate(() => hvCfg().quick.map((x) => ({ name: x.name, serials: x.serials, until: x.until, mins: x.mins })));
+  assert.deepEqual(q, [{ name: "Shiur", serials: ["T3", "T4"], until: "mins", mins: 120 }]);
+  pel.sets.length = 0;
+  await page.click("[data-hvqc]");
+  await page.waitForTimeout(1200);
+  assert.ok(pel.sets.some((x) => x.sel.serialNo === "T3"), "running a scene changes its thermostats");
+  await page.evaluate(() => hvResume(["T3", "T4"]));
+  await page.waitForTimeout(800);
+  await page.click("[data-hvqdel]");
+  assert.equal(await page.evaluate(() => hvCfg().quick.length), 1, "first tap only asks");
+  await page.click("[data-hvqdel]");
+  assert.equal(await page.evaluate(() => hvCfg().quick.length), 0, "deleted");
+  await page.evaluate(() => { HVT = "now"; renderHv.force = true; renderHv(); });
+  await page.click('[data-hvaexp="a1"]');
+  await page.click('[data-hvc="T1"]');
+  await page.waitForSelector(".cm-dial");
+  assert.equal(await page.locator("#mOpen [data-hvmore]").count(), 0, "no menu in the thermostat window");
   assert.deepEqual(errors, []);
   await page.close();
 });

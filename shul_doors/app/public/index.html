@@ -6406,13 +6406,13 @@ function agoText(ms){const m=Math.round((Date.now()-ms)/60000);return m<1?"just 
 document.addEventListener("input",ev=>{if(ev.target.id!=="hvSearch")return;HVQS=ev.target.value;const pos=ev.target.selectionStart;renderHv.force=true;renderHv();const n=$("#hvSearch");if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}});
 function renderHv(){const b=$("#hvBody");if(!b)return;const ae=document.activeElement;if(ae&&b.contains(ae)&&/SELECT|INPUT/.test(ae.tagName)&&!renderHv.force){renderHv.later=true;return}renderHv.force=false;hvLoad();
   const v4=!!hvCfg().v4;if(v4&&HVT==="rules")HVT="sched";
-  const tabs=[["now","Dashboard"],["sched","Schedules"]].concat(v4?[]:[["rules","Special days"]],[["hist","History"]]).concat(isAdmin()?[["setup","⚙︎ Setup"]]:[]),cur=HVT==="cal"||HVT==="log"?"hist":HVT;
+  const tabs=[["now","Dashboard"],["sched","Schedules"]].concat(v4?[]:[["rules","Special days"]],[["hist","History"]]).concat(isAdmin()||HV.tstats.some(t=>hvMay(t.serial,"change"))?[["setup","⚙︎ Setup"]]:[]),cur=HVT==="cal"||HVT==="log"?"hist":HVT;
   const seg=`<div class="hv-nav hv-noprint" role="tablist">${tabs.map(([k,l])=>`<button type="button" role="tab" class="${cur===k?"on":""}" data-hvt="${k==="hist"?(HVT==="log"?"log":"cal"):k}">${l}</button>`).join("")}</div>`;
   const hist=cur==="hist"?`<div class="hv-seg2 hv-noprint"><button type="button" class="${HVT==="cal"?"on":""}" data-hvt="cal">Calendar</button><button type="button" class="${HVT==="log"?"on":""}" data-hvt="log">Log</button></div>`:"";
   const w=HV.wx||{},tn={now:"Dashboard",sched:"Schedules",rules:"Special days",hist:"History",setup:"Setup"}[cur]||"Dashboard";
   const bar=`<div class="cm-bar hv-noprint"><span class="o">${w.now!=null?Math.round(w.now)+"<sup>°F</sup>":""}</span><span class="t"><small>HVAC</small><b>${esc(tn)}</b></span><button type="button" class="mn" data-hvmenu aria-label="Menu" aria-expanded="${HVMENU}"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>`;
   const warn=HV.err?`<div class="cm-warn">● ${esc(HV.err)}</div>`:HV.mode!=="live"?`<div class="cm-warn">● ${HV.mode==="pilot"?"Pilot: only the pilot thermostats get changes":"Read only: nothing is sent"}</div>`:"";
-  const menu=HVMENU||HVSM||HVARR?`<div class="cm-panel"><div class="cm-go">${tabs.map(([k,l])=>`<button type="button" class="${cur===k?"on":""}" data-hvt="${k==="hist"?(HVT==="log"?"log":"cal"):k}">${esc(l.replace("⚙︎ ",""))}</button>`).join("")}</div>${cur==="now"?hvMenuNow():""}</div>`:"";
+  const menu=HVMENU||HVSM||HVARR?`<div class="cm-panel"><div class="cm-go">${tabs.map(([k,l])=>`<button type="button" class="${cur===k?"on":""}" data-hvt="${k==="hist"?(HVT==="log"?"log":"cal"):k}">${esc(l.replace("⚙︎ ",""))}</button>`).join("")}</div></div>`:"";
   void seg;
   if(v4&&HVT==="sched"){b.innerHTML=bar+warn+menu;HV4.mount(b);return}
   b.innerHTML=bar+warn+menu+hist+({now:hvNowHtml,cal:hvCalHtml,sched:hvSchedsHtml,rules:hvSpecialHtml,log:hvLogHtml,setup:hvSetupHtml}[HVT]||hvNowHtml)();b.querySelectorAll(".hvbox").forEach(x=>hpFilter(x,x.dataset.hvbox))}
@@ -6952,8 +6952,8 @@ function hvNowHtml(){if(!HV.tstats.length)return `<p class="none">${esc(HV.err||
 
 /* ---- quick change sheet ---- */
 function hvSheet(serials,preset,pick){const t0=hvT(serials[0])||{};HVQ=Object.assign({tab:serials.length===1&&!pick?"":"now",serials:[...serials],pick:!!pick,system:t0.system&&t0.system!=="Off"?t0.system:"Auto",heat:t0.heat!=null?t0.heat:70,cool:t0.cool!=null?t0.cool:76,fan:t0.fan||"Auto",until:"next",at:"",save:false},preset||{});
-  $("#opT").textContent=serials.length===1&&!pick?hvName(serials[0]):"Hold";const hd=$("#mOpen .mhead");hd.querySelector("[data-close]").innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>Back`;hd.querySelector("[data-close]").setAttribute("aria-label","Back");
-  hd.lastElementChild.outerHTML=`<button type="button" class="mbtn cm-hm" data-hvmore aria-label="More"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>`;
+  $("#opT").textContent=preset&&preset.scene?"New scene":serials.length===1&&!pick?hvName(serials[0]):"Hold";const hd=$("#mOpen .mhead");hd.querySelector("[data-close]").innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg>Back`;hd.querySelector("[data-close]").setAttribute("aria-label","Back");
+  hd.lastElementChild.outerHTML=`<span class="mbtn" aria-hidden="true"></span>`;
   hvSheetDraw();$("#mOpen").classList.add("cmx");openModal("mOpen")}
 function hvUntilChips(){const now=Date.now(),hrs=[];let t=new Date(Math.ceil((now+30*60e3)/3600e3)*3600e3).getTime();for(let i=0;i<3;i++){hrs.push(t);t+=3600e3}
   const nx=HVQ.serials.map(s=>hvNext(s)).filter(Boolean)[0];
@@ -6965,7 +6965,7 @@ function hvUntil(){const u=HVQ.until;if(HVQ.later){const st=hvStartMs();if(u==="
   if(u==="pick"){const m=String(HVQ.at||"").match(/^(\d{1,2}):(\d{2})$/);if(!m)return null;let d=todayNY();const min=+m[1]*60+ +m[2];if(min<=mkNowMin())d=addDays(d,1);return hvAt(d,min)}return null}
 function hvAt(d,min){let t=Date.parse(d+"T00:00:00Z")+min*60e3+5*3600e3;for(let i=0;i<2;i++){const dd=nyDate(t),mm=nyMinutes(t);t+=((dd===d?0:dd<d?1440:-1440)+min-mm)*60e3}return t}
 function hvUntilText(){const u=hvUntil();return u==="next"?"until the next scheduled change. Then back to the schedule":u==="perm"?"with no end. It stays until someone taps Back to schedule":u?`until ${whenText(u)}. Then back to the schedule`:"until the time you pick"}
-function hvSheetDraw(){hvSheetDraw0();const m=hvMoreHtml();if(m)$("#opSheet").insertAdjacentHTML("afterbegin",m)}
+function hvSheetDraw(){hvSheetDraw0()}
 function hvSheetDraw0(){const q=HVQ,st=(k,lab)=>`<div class="hv-box"><div class="hint">${lab}</div><div class="hv-st"><button type="button" data-hvq="${k}" data-d="-1" aria-label="Lower ${lab}">−</button><span><b>${q[k]}°</b></span><button type="button" data-hvq="${k}" data-d="1" aria-label="Raise ${lab}">+</button></div></div>`;
   const ch=HV.tstats.filter(t=>hvMay(t.serial,"change")),one=!q.pick&&q.serials.length===1?hvT(q.serials[0]):null;
   if(one){const [st,cl]=hvState(one),sc=hvSchedOf(one.serial),n=hvNext(one.serial);
@@ -7009,14 +7009,12 @@ function hvSheetNow(ch){const q=HVQ,step=(k,lab)=>`<span class="hv-ms"><small>${
       ${one?"":`<div class="hv-er"><span class="lb">Mode</span><div class="hv-ev">${mini("data-hvqm",HV_SYS,q.system)}</div></div>
       ${q.system==="Off"?"":`<div class="hv-er"><span class="lb">Set to</span><div class="hv-ev">${q.system!=="Cool"?step("heat","Heat"):""}${q.system!=="Heat"?step("cool","Cool"):""}</div></div>`}`}
       ${one?"":`<div class="hv-er"><span class="lb">Fan</span><div class="hv-ev">${mini("data-hvqf",["Auto","On"],q.fan)}</div></div>`}
-      <div class="hv-er"><span class="lb">How long</span><div class="hv-ev"><select id="hvUntil" aria-label="For how long" style="flex:1;min-width:0">${hvUntilChips().filter(([k])=>!(q.later&&(k==="next"||k[0]==="t"))).map(([k,l])=>`<option value="${esc(k)}"${q.until===k?" selected":""}>${esc(l)}</option>`).join("")}</select>${q.until==="pick"?tpick("hvAt",q.at||"23:00","Until"):""}</div></div>
-      <div class="hv-er"><span class="lb">Start</span><div class="hv-ev">${mini("data-hvqstart",["Now","Later"],q.later?"Later":"Now")}${q.later?tpick("hvStart",q.startAt||"17:00","Starts at"):""}</div></div>
-      <div class="hv-er"><span class="lb">Keypad</span><div class="hv-ev"><button type="button" class="cm-sw${q.lock?" on":""}" data-hvqlock role="switch" aria-checked="${!!q.lock}" aria-label="Lock the keypad while it's held"></button><span class="hint">${q.lock?"Locked while it's held":"Not locked"}</span></div></div>
+      <div class="hv-er"><span class="lb">How long</span><div class="hv-ev"><select id="hvUntil" aria-label="For how long" style="flex:1;min-width:0">${hvUntilChips().filter(([k])=>!(q.later&&(k==="next"||k[0]==="t"))&&!(q.scene&&(k==="pick"||k[0]==="t"))).map(([k,l])=>`<option value="${esc(k)}"${q.until===k?" selected":""}>${esc(l)}</option>`).join("")}</select>${q.until==="pick"?tpick("hvAt",q.at||"23:00","Until"):""}</div></div>
+      ${q.scene?`<div class="hv-er"><span class="lb">Name</span><div class="hv-ev"><input id="hvSaveName" maxlength="28" placeholder="Shiur in the beis medrash" aria-label="Scene name" style="flex:1;min-width:0" data-keepkb oninput="HVQ.name=this.value" value="${esc(q.name||"")}"></div></div>`:`<div class="hv-er"><span class="lb">Start</span><div class="hv-ev">${mini("data-hvqstart",["Now","Later"],q.later?"Later":"Now")}${q.later?tpick("hvStart",q.startAt||"17:00","Starts at"):""}</div></div>`}
+${q.scene?"":`      <div class="hv-er"><span class="lb">Keypad</span><div class="hv-ev"><button type="button" class="cm-sw${q.lock?" on":""}" data-hvqlock role="switch" aria-checked="${!!q.lock}" aria-label="Lock the keypad while it's held"></button><span class="hint">${q.lock?"Locked while it's held":"Not locked"}</span></div></div>`}
     </div>
-    <div class="hv-act"><button class="btn pri" type="button" data-hvgo>${q.later?"Set hold for later":"Start hold"}</button>${one&&one.hold?`<button class="btn" type="button" data-hvback>Back to schedule</button>`:""}</div>
+    <div class="hv-act">${q.scene?`<button class="btn pri" type="button" data-hvsavego>Save scene</button>`:`<button class="btn pri" type="button" data-hvgo>${q.later?"Set hold for later":"Start hold"}</button>`}${one&&one.hold?`<button class="btn" type="button" data-hvback>Back to schedule</button>`:""}</div>
     ${HV.mode==="live"?"":`<p class="hint" style="text-align:center">${esc(HV.mode==="pilot"?"Pilot: only thermostats in the pilot get it.":"Read only: nothing is sent yet.")}</p>`}`}
-function hvMoreHtml(){const q=HVQ;if(!q||!q.more)return "";return `<div class="cm-more"><button type="button" class="lnk" data-hvsave>Save these settings as a button</button>
-    <div class="op-custom" id="hvSaveRow" ${q.save?"":"hidden"}><label class="op-n" style="flex:1"><input id="hvSaveName" maxlength="28" placeholder="Shiur in the beis medrash" aria-label="Button name" style="width:100%" data-keepkb></label><button type="button" class="btn pri" data-hvsavego>Save</button></div></div>`}
 /* the Schedule tab of a thermostat: today as a bar with hours and now, each change, what's coming up */
 function hvSheetSched4(serial){const d=todayNY(),p=HV4.planFor(serial,d),nm=mkNowMin();
   if(!p)return `<div class="glist"><div class="row"><span class="hint">Not on a schedule here. It runs what's on the thermostat.</span></div></div>`;
@@ -7325,15 +7323,25 @@ function hvSetupHtml(){const h=hvCfg(),w=h.wx,inA=new Set(h.areas.flatMap(a=>a.t
     ["tstats","Thermostats",`${HV.tstats.length}${adj?` · ${adj} run warmer or cooler`:""}`],
     ["weather","Outdoor temperature",`${w.src==="nws"?"Weather Service":"Home Assistant"}${wx.now!=null?` · now ${Math.round(wx.now)}°`:""}${wx.err?" · not reading":""}`],
     ["switch","Switching during the day",ready?`On · ${every}, up to ${w.max==="none"?"no limit":w.max+" a day"}`:"Off"]].concat(would?[["would","Not sent yet",`${would} change${would===1?"":"s"} held back`]]:[]);
+  if(!isAdmin()&&HVSU!=="scenes")return tools;
+  if(HVSU==="scenes")return `<div class="hv-top" style="margin-bottom:6px"><button type="button" class="lnk" data-hvsu="">‹ Setup</button></div><h3 class="gh" style="margin-top:4px">Scenes</h3>${hvScenesHtml()}`;
   if(HVSU){const sc=secs.find(x=>x[0]===HVSU)||secs[0];
     const body=HVSU==="areas"?hvAreasHtml():HVSU==="tstats"?hvSwitchHtml("tstats"):HVSU==="weather"?hvSwitchHtml("weather"):HVSU==="switch"?hvSwitchHtml("switch"):
       `<div class="glist">${(HV.would||[]).slice(0,40).map(x=>`<div class="row"><span class="rt"><b>${esc(x.name)}</b><span>${esc(x.what)} · ${esc(whenText(x.at))}</span></span></div>`).join("")}</div><p class="gf">${HV.mode==="read"?"Read only: nothing is sent.":"Only the pilot thermostats get changes. These are the rest."}</p>`;
     return `<div class="hv-top" style="margin-bottom:6px"><button type="button" class="lnk" data-hvsu="">‹ Setup</button></div><h3 class="gh" style="margin-top:4px">${esc(sc[1])}</h3>${body}`}
+  const anyCh=HV.tstats.some(t=>hvMay(t.serial,"change")),mine=hvCfg().quick.filter(q=>(q.serials||[]).some(x=>hvMay(x,"change"))).length;
+  const tools=anyCh?`<h3 class="gh" style="margin-top:18px">Shortcuts</h3><div class="glist">${[["data-hvsu=\"scenes\"","Scenes",mine?mine+" of your own":""],["data-hvhold","Hold several thermostats",""],["data-hvarrgo","Arrange areas","Your own order"]].map(([a,l,sub])=>`<button type="button" class="row tap" ${a} style="width:100%;text-align:left"><span class="rt"><b>${l}</b></span><span class="hint" style="margin-left:auto">${esc(sub)}</span><span class="chev"></span></button>`).join("")}</div>`:"";
   const mode=HV.mode==="live"?["Live","Changes go to every thermostat.","ok"]:HV.mode==="pilot"?["Pilot",`Only ${(HV.pilot||[]).join(", ")||"the pilot thermostats"} ${(HV.pilot||[]).length===1?"gets":"get"} changes. The rest show what would happen.`,"warn"]:["Read only","Nothing is sent to the thermostats.","warn"];
   return `<div class="glist">
       <div class="row"><span class="rt"><b>${mode[0]}</b><span>${esc(mode[1])} Set in the add-on settings.</span></span><span class="hv-pill ${HV.err?"bad":"ok"}">${HV.err?"Pelican not connected":"Pelican connected"}</span></div>
       <div class="row"><span class="rt"><b>${HV.syncAt?"Week loaded "+esc(whenText(HV.syncAt)):"Week not loaded yet"}</b><span>Every night at 12:15 AM, and a few seconds after a schedule is saved.</span></span><button class="btn sm" type="button" data-hvsync>Load now</button></div></div>
-    <div class="glist" style="margin-top:14px">${secs.map(([k,l,sub])=>`<button type="button" class="row tap" data-hvsu="${k}" style="width:100%;text-align:left"><span class="rt"><b>${l}</b></span><span class="hint" style="margin-left:auto">${esc(sub)}</span><span class="chev"></span></button>`).join("")}</div>`}
+    <div class="glist" style="margin-top:14px">${secs.map(([k,l,sub])=>`<button type="button" class="row tap" data-hvsu="${k}" style="width:100%;text-align:left"><span class="rt"><b>${l}</b></span><span class="hint" style="margin-left:auto">${esc(sub)}</span><span class="chev"></span></button>`).join("")}</div>${tools}`}
+function hvScenesHtml(){const h=hvCfg(),mine=h.quick.filter(q=>(q.serials||[]).some(x=>hvMay(x,"change")));
+  const row=(attr,name,sub,end)=>`<div class="row"><button type="button" class="rt" ${attr} style="flex:1;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer"><b>${esc(name)}</b><span>${esc(sub)}</span></button>${end||""}</div>`;
+  return `<p class="gf" style="margin-top:0">Tap a scene to run it. It works like a hold.</p>
+    <h3 class="gh">Built in</h3><div class="glist">${[["back","All back to schedule","Ends every hold"],["warm","Warm up now","Pick thermostats and how long"],["night","Night setback","60° until the next change"],["event","Event tonight","72° until a time"]].map(([k,l,sub])=>row(`data-hvqa="${k}"`,l,sub)).join("")}</div>
+    <h3 class="gh">Yours</h3><div class="glist">${mine.map(q=>row(`data-hvqc="${esc(q.id)}"`,q.name,(q.serials||[]).length+" thermostat"+((q.serials||[]).length===1?"":"s")+" · "+hvQText(q),`<button type="button" class="btn sm${HVARM==="qdel:"+q.id?" pri":""}" data-hvqdel="${esc(q.id)}">${HVARM==="qdel:"+q.id?"Tap again":"Delete"}</button>`)).join("")||`<div class="row"><span class="hint">None yet.</span></div>`}</div>
+    <button type="button" class="btn" data-hvqnew style="width:100%;margin-top:8px">+ New scene</button>`}
 function hvAreasHtml(){const h=hvCfg(),inA=new Set(h.areas.flatMap(a=>a.tstats||[]));
   return `<p class="gf" style="margin-top:0">This is the order everyone starts with. Each person can change their own order on the dashboard with Arrange.</p><div class="glist hv-arealist">${h.areas.map((a,i)=>`<div class="row" style="flex-wrap:wrap"><input data-hvan="${i}" value="${esc(a.name)}" maxlength="30" aria-label="Area name" style="flex:1;min-width:140px"><span class="hv-mv"><button type="button" data-hvamv="${esc(a.id)}" data-d="-1" aria-label="Move up"${i===0?" disabled":""}>↑</button><button type="button" data-hvamv="${esc(a.id)}" data-d="1" aria-label="Move down"${i===h.areas.length-1?" disabled":""}>↓</button></span><button class="lnk danger" type="button" data-hvadel="${i}">Remove</button><div class="glist form box" style="flex-basis:100%;margin-top:8px">${hvMulti("a:"+i,a.tstats||[],HV.tstats,"Thermostats in this area",true)}</div></div>`).join("")||`<div class="row"><span class="hint">No areas yet.</span></div>`}</div>
     <div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="btn" type="button" data-hvaadd>+ Add area</button>${HV.tstats.some(t=>t.group)?`<button class="btn" type="button" data-hvagrp>Use the groups from Pelican</button>`:""}</div>
@@ -7361,6 +7369,10 @@ document.addEventListener("click",async ev=>{const t=ev.target,c=x=>t.closest(x)
   if((e=c("[data-hvres]"))){ev.stopPropagation();hvResume([e.dataset.hvres]);return}
   if((e=c("[data-hvaexp]"))){const id=e.dataset.hvaexp;HVAOPEN.has(id)?HVAOPEN.delete(id):HVAOPEN.add(id);renderHv.force=true;renderHv();return}
   if(c("[data-hvhold]")){HVMENU=false;hvSheet([],{},true);return}
+  if(c("[data-hvarrgo]")){HVARR=true;HVSM=false;HVT="now";HVSU=null;renderHv.force=true;renderHv();window.scrollTo(0,0);return}
+  if(c("[data-hvqnew]")){hvSheet([],{scene:true,until:"m60"},true);return}
+  if((e=c("[data-hvqdel]"))){const id=e.dataset.hvqdel;if(HVARM!=="qdel:"+id){HVARM="qdel:"+id;renderHv.force=true;renderHv();clearTimeout(hvStep.arm);hvStep.arm=setTimeout(()=>{HVARM="";renderHv.force=true;renderHv()},5000);return}
+    HVARM="";const h=hvCfg(),q=h.quick.find(x=>x.id===id);h.quick=h.quick.filter(x=>x.id!==id);save();toast(q?`Deleted "${q.name}"`:"Deleted");renderHv.force=true;renderHv();return}
   if(c("[data-hvmenu]")){HVMENU=!(HVMENU||HVSM||HVARR);if(!HVMENU){HVSM=false;HVARR=false;HVSEL.clear()}renderHv.force=true;renderHv();return}
   if(c("[data-hvhopen]")){HVHOPEN=!HVHOPEN;renderHv.force=true;renderHv();return}
   if((e=c("[data-hvsw]"))){const t=hvT(e.dataset.hvsw);if(!t||!hvMay(t.serial,"change"))return;if(hvOn(t)){await hvSend([t.serial],{system:"Off"},"next",`${t.name}: off until the next change`)}else if(t.hold){await hvResume([t.serial])}else{hvSheet([t.serial],{system:hvSeasonCool()?"Cool":"Heat"})}return}
@@ -7394,10 +7406,9 @@ document.addEventListener("click",async ev=>{const t=ev.target,c=x=>t.closest(x)
     if((e=c("[data-hvqf]"))){HVQ.fan=e.dataset.hvqf;hvSheetDraw();return}
     if((e=c("[data-hvqu]"))){HVQ.until=e.dataset.hvqu;hvSheetDraw();if(HVQ.until==="pick"&&!HVQ.at){HVQ.at="23:00";hvSheetDraw()}return}
     if((e=c("[data-hvq]"))){const k=e.dataset.hvq;HVQ[k]+=+e.dataset.d;if(HVQ.system==="Auto"&&HVQ.cool-HVQ.heat<3){if(k==="heat")HVQ.cool=HVQ.heat+3;else HVQ.heat=HVQ.cool-3}hvSheetDraw();return}
-    if(c("[data-hvsave]")){HVQ.save=!HVQ.save;hvSheetDraw();if(HVQ.save)$("#hvSaveName").focus();return}
-    if(c("[data-hvsavego]")){const n=($("#hvSaveName").value||"").trim();if(!n){toast("Name the button first.");return}if(!HVQ.serials.length){toast("Pick a thermostat first.");return}
-      const u=HVQ.until;if(u==="pick"||u[0]==="t"){toast("A button can be until the next change, for a while, or permanent.");return}
-      hvCfg().quick.push({id:"q"+Date.now(),name:n,serials:[...HVQ.serials],v:hvVals(),until:u==="next"||u==="perm"?u:"mins",mins:u[0]==="m"?+u.slice(1):0});save();toast(`Added "${n}"`);closeModal("mOpen");renderHv();return}
+    if(c("[data-hvsavego]")){const n=($("#hvSaveName").value||"").trim();if(!n){toast("Name the scene first.");return}if(!HVQ.serials.length){toast("Pick a thermostat first.");return}
+      const u=HVQ.until;if(u==="pick"||u[0]==="t"){toast("A scene can last until the next change, for a while, or with no end.");return}
+      hvCfg().quick.push({id:"q"+Date.now(),name:n,serials:[...HVQ.serials],v:hvVals(),until:u==="next"||u==="perm"?u:"mins",mins:u[0]==="m"?+u.slice(1):0});save();toast(`Added "${n}"`);closeModal("mOpen");HVT="setup";HVSU="scenes";renderHv.force=true;renderHv();return}
     if(c("[data-hvback]")){closeModal("mOpen");await hvResume(HVQ.serials);return}
     if(c("[data-hvgo]")){if(!HVQ.serials.length){toast("Pick a thermostat.");return}const u=hvUntil();if(!u){toast(HVQ.later&&HVQ.until==="next"?"A hold that starts later needs an end time, or no end.":"Pick the time.");return}
       const extra={lock:!!HVQ.lock};if(HVQ.later)extra.start=hvStartMs();closeModal("mOpen");await hvSend(HVQ.serials,hvVals(),u,"",extra);return}

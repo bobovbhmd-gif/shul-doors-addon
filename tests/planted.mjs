@@ -89,6 +89,10 @@ const UI_BUGS = [
   ["public/index.html", '${one?"":`<div class="hv-er"><span class="lb">Fan</span>', '${0?"":`<div class="hv-er"><span class="lb">Fan</span>', "Fan shows twice in one thermostat's window", "ui"],
   ["public/index.html", `const CMI={hold:'<svg class="cm-clk" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7M14 8.5v7"/>`, `const CMI={hold:'<svg class="cm-clk" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`, "holds show the Schedule clock again", "ui"],
   ["public/index.html", 'body:JSON.stringify({serials:[sr],lock})', 'body:JSON.stringify({serials:[sr],lock:true})', "the Keypad switch can't unlock", "ui"],
+  ["public/index.html", '<div class="cm-panel"><div class="cm-go">${tabs', '<div class="cm-panel"><div class="cm-go"><button type="button" data-hvhold>Hold several</button>${tabs', "the extras are back in the menu", "ui"],
+  ["public/index.html", '<button class="btn pri" type="button" data-hvsavego>Save scene</button>', '<button class="btn pri" type="button" data-hvgo>Save scene</button>', "a new scene starts instead of being saved", "ui"],
+  ["public/index.html", 'if(HVARM!=="qdel:"+id){', 'if(false){', "a scene is deleted on the first tap", "ui"],
+  ["public/index.html", '${q.scene?"":`      <div class="hv-er"><span class="lb">Keypad', '${false?"":`      <div class="hv-er"><span class="lb">Keypad', "a scene shows the keypad lock", "ui"],
   ["public/index.html", ".ptabs{display:flex;gap:22px;margin-top:10px;overflow-x:auto;scrollbar-width:none}", ".ptabs{display:flex;gap:22px;margin-top:10px;scrollbar-width:none}", "tab row no longer scrolls on its own", "ui"],
 ];
 
