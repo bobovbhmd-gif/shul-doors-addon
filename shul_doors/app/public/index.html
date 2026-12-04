@@ -3575,7 +3575,9 @@ function trial(change,doors,from,days){
   return {pairs,clashes:pairs.map(clashLine)};
 }
 // the days the two rules really clash: the first few dates, then how many more
-function clashDays(p){const d=[...(p.days||[])].sort(),t=x=>`${WDN[dow(x)]}, ${shortDate(x)}`;if(!d.length)return "the days they overlap";
+// where and when two rules clash, for the chooser: door, dates, and the first one's times
+function clashWhen(p){return `${p.doors.length>3?p.doors.length+" doors":p.doors.map(doorName).join(", ")}: ${clashDays(p)}`}
+function clashDays(p){const d=[...(p.days||[])].sort(),t=x=>`${WDN[dow(x)]}, ${shortDate(x)}${x===d[0]&&p.st!=null?` (${fmt(p.st)} to ${fmt(p.en)})`:""}`;if(!d.length)return "the days they overlap";
   const sh=d.slice(0,3).map(t),more=d.length-sh.length;return (more?sh.join(", ")+` and ${more} more day${more>1?"s":""}`:sh.length>1?sh.slice(0,-1).join(", ")+" and "+sh[sh.length-1]:sh[0])}
 function clashLine(p){return `${rn(p.a)} and ${rn(p.b)} both control ${p.doors.length>3?p.doors.length+" doors":p.doors.map(doorName).join(", ")} at the same time, ${p.n===1?"1 day":"up to "+p.n+" days"} a year. First time: ${WDN[dow(p.first)]}, ${shortDate(p.first)}, ${fmt(p.st)} to ${fmt(p.en)}`}
 // how the losing rule steps aside when the other one runs: it gives way to that rule
@@ -3636,11 +3638,11 @@ function overridesFor(door,s){
 function clashChooser(el,pairs,onDone,onCancel){
   const pick={};
   const mayEdit=r=>typeof canEditRule!=="function"||canEditRule(S.rules.find(x=>String(x.id)===String(r.id))||r);
-  el.innerHTML=`<div class="warnbox clashbox"><b>These rules overlap. A door can follow only one rule at a time. Which one should it follow?</b>
+  el.innerHTML=`<div class="warnbox clashbox"><b>Two rules clash. Which one should the door follow?</b>
     ${pairs.map((p,i)=>{const xa=exceptionFor(p.b,p.a,p.doors),xb=exceptionFor(p.a,p.b,p.doors);
-      const opt=(w,l,x,k)=>x&&mayEdit(l)?`<label class="cpick"><input type="radio" name="cp${i}" value="${k}"> <span><b>Follow ${esc(rn(w))}</b><br>On ${esc(clashDays(p))}${x.where?` at ${esc(x.where)}`:""}, the door follows ${esc(rn(w))}. ${esc(rn(l))} still runs at all other times.</span></label>`:`<div class="cpick off"><span><b>"${esc(w.name)}" can't be chosen here</b>${x?`: you may not change "${esc(l.name)}"`:""}.</span></div>`;
-      return `<div class="cpair"><p>${esc(clashLine(p))}.</p>${opt(p.a,p.b,xa,"a")}${opt(p.b,p.a,xb,"b")}</div>`}).join("")}
-    <p class="hint" style="margin:6px 0">${pairs.length>1?`Choose for all ${pairs.length}, then save.`:"Choose one, then save."} Or cancel and change the times or doors so they don't overlap.</p>
+      const opt=(w,l,x,k)=>x&&mayEdit(l)?`<label class="cpick"><input type="radio" name="cp${i}" value="${k}"> <span><b>${esc(rn(w))}</b>${w.mode?`<br>${esc(modeLabel(w.mode))}`:""}</span></label>`:`<div class="cpick off"><span><b>"${esc(w.name)}" can't be chosen here</b>${x?`: you may not change "${esc(l.name)}"`:""}.</span></div>`;
+      return `<div class="cpair"><p>${esc(clashWhen(p))}</p>${opt(p.a,p.b,xa,"a")}${opt(p.b,p.a,xb,"b")}</div>`}).join("")}
+    <p class="hint" style="margin:6px 0">${pairs.length>1?`Choose for all ${pairs.length}, then save.`:"Choose one, then save."} This only changes those times. Both rules stay the same at all other times.</p>
     <div class="tline"><button class="btn sm pri" type="button" data-cgo disabled>Save with these choices</button><button class="btn sm" type="button" data-cno>Cancel</button></div></div>`;
   el.hidden=false;
   const go=el.querySelector("[data-cgo]");

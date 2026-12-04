@@ -93,7 +93,7 @@ const UI_BUGS = [
   ["public/index.html", '<button class="btn pri" type="button" data-hvsavego>Save scene</button>', '<button class="btn pri" type="button" data-hvgo>Save scene</button>', "a new scene starts instead of being saved", "ui"],
   ["public/index.html", 'if(HVARM!=="qdel:"+id){', 'if(false){', "a scene is deleted on the first tap", "ui"],
   ["public/index.html", '${q.scene?"":`      <div class="hv-er"><span class="lb">Keypad', '${false?"":`      <div class="hv-er"><span class="lb">Keypad', "a scene shows the keypad lock", "ui"],
-  ["public/index.html", "On ${esc(clashDays(p))}", "On ${esc(x.days)}", "the clash box lists every day the rule is set for", "ui"],
+  ["public/index.html", "${p.doors.length>3?p.doors.length+\" doors\":p.doors.map(doorName).join(\", \")}: ${clashDays(p)}", "${p.doors.length>3?p.doors.length+\" doors\":p.doors.map(doorName).join(\", \")}: ${condText(p.a.inc)}", "the clash box lists every day the rule is set for", "ui"],
   ["public/index.html", ".ptabs{display:flex;gap:22px;margin-top:10px;overflow-x:auto;scrollbar-width:none}", ".ptabs{display:flex;gap:22px;margin-top:10px;scrollbar-width:none}", "tab row no longer scrolls on its own", "ui"],
 ];
 

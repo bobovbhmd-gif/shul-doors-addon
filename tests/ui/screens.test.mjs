@@ -192,10 +192,12 @@ test("the clash box names the real clash dates, not every day the rule is set fo
     clashChooser(el, tr.pairs, () => {}, () => {});
     return { two, many: el.innerText };
   });
-  assert.match(t.two, /On Fri, Dec 4, 2026 and Fri, Dec 11, 2026, the door follows #1 "Shacharis"\./);
-  assert.match(t.two, /"Wedding" still runs at all other times/);
-  assert.doesNotMatch(t.two, /everywhere else|Mon to Fri/);
-  assert.match(t.many, /On Sun, Dec 6, 2026, Mon, Dec 7, 2026, Tue, Dec 8, 2026 and \d+ more days, the door follows/);
+  assert.match(t.two, /Two rules clash\. Which one should the door follow\?/);
+  assert.match(t.two, /: Fri, Dec 4, 2026 \(5:14 PM to 11:59 PM\) and Fri, Dec 11, 2026/);
+  assert.match(t.two, /#1 "Shacharis"\nOpen/);
+  assert.match(t.two, /"Wedding"\nCard only/);
+  assert.doesNotMatch(t.two, /everywhere else|Mon to Fri|overrides/i);
+  assert.match(t.many, /Sun, Dec 6, 2026 \([^)]*\), Mon, Dec 7, 2026, Tue, Dec 8, 2026 and \d+ more days/);
   assert.deepEqual(errors, []);
   await page.close();
 });
