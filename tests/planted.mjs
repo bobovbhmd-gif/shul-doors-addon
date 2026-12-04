@@ -71,6 +71,9 @@ const BUGS = [
   ["lib/hvac.js", 'const r = await act(t, what, () => pelican.set(serial, { keypad: val }));', 'const r = await act(t, what, () => pelican.set(serial, { keypad: val, schedule: "Off" }));', "locking the keypad stops the schedule (turns into a hold)"],
   ["lib/planner.js", "list.filter((x) => x.stop - x.start >= 2 * 60000)", "list", "a 1 minute override at 11:59 PM is sent"],
   ["lib/sync.js", "if (run && run.n >= 2)", "if (run && run.n >= 1)", "a lone minute counts as a door that differs"],
+  ["engine/core.js", "if(!S.yieldWhile&&givesWay(r,info,door,seen)) return null;", "if(givesWay(r,info,door,seen)) return null;", "an override still turns the other rule off all day after the switch"],
+  ["engine/core.js", "+(lv&&c.r?lv.get(c.r)*1000:0)", "", "the list order decides instead of the choice"],
+  ["engine/core.js", "if(S.yieldWhile&&(yieldsTo(A.x.r,B.x.r,door)||yieldsTo(B.x.r,A.x.r,door))) continue;", "", "a choice made still shows as a clash"],
   // mikva magnet controller
   ["lib/mikva.js", "\\|([^|\\r\\n]*)\\|", "\\|([^|\\s]*)\\|", "a custom schedule name with a space in it is lost"],
   ["lib/mikva.js", "if (isLoginPage(t) && !signed)", "if (false && !signed)", "Shul Manager doesn't sign in to the controller"],
@@ -81,6 +84,8 @@ const BUGS = [
   ["lib/mikva.js", "/\\/([\\w.-]+\\.html?)?$/i", "/\\/(index\\.html?)?$/i", "a page name after the controller address breaks it"],
 ];
 const UI_BUGS = [
+  ["public/index.html", "if(S.yieldWhile||!isAdmin()||", "if(!isAdmin()||", "the override switch card stays after switching", "ui"],
+  ["public/index.html", "if(A[m].r.mode===B[m].r.mode){m++;continue}", "if(true){m++;continue}", "the override switch list shows nothing", "ui"],
   ["public/index.html", "if(seen){const A=Math.max(t,seen.t),B=Math.min(t+h,seen.b);if(B-A>120){t=A;h=B-A}}", "", "pop-ups placed under Home Assistant's top bar or below the screen again (fixed in 0.4.17)", "ui"],
   ["public/index.html", "const measure=()=>{try{if(!sent", "const measure=()=>{return;try{if(!sent", "the visible part never measured afresh (only when the amount on screen changes)", "ui"],
   ["public/index.html", ".ph-txt{min-width:0;max-width:100%}", "", "phone pages scroll sideways again (fixed in 0.4.15)", "ui"],

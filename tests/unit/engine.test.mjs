@@ -283,3 +283,36 @@ test("a day plan always covers every minute exactly once", () => {
     for (let k = 1; k < segs.length; k++) { assert.equal(segs[k].a, segs[k - 1].b, d); assert.ok(segs[k].a < segs[k].b); }
   }
 });
+
+// Every evening 5 PM to 12 AM card only; on Chanuka open 4 PM to 7:59 PM, and the evening
+// rule was chosen to give way to it (a clash choice).
+const CH = ["chanuka1", "chanuka2", "chanuka3", "chanuka4", "chanuka5", "chanuka6", "chanuka7", "zos_chanuka"];
+function overrideState(yieldWhile) {
+  return baseState({ yieldWhile, rules: [
+    rule({ id: 1, name: "Evening lock", doors: ["T101"], inc: { wd: [0, 1, 2, 3, 4, 5, 6] }, start: clock("17:00"), end: clock("00:00"), mode: "Card", yields: [{ id: 2, doors: [] }] }),
+    rule({ id: 2, name: "Chanuka open", doors: ["T101"], inc: { fest: CH }, start: clock("16:00"), end: clock("19:59"), mode: "Unlock" }),
+  ] });
+}
+const CH2 = "2026-12-06";   // Sunday, Chanuka day 2
+
+test("overrides, old way: the evening rule is off all day on Chanuka", () => {
+  const e = engine(overrideState(false));
+  assert.equal(ruleAt(e, "T101", CH2, "17:30"), "Chanuka open");
+  assert.equal(ruleAt(e, "T101", CH2, "20:30"), "Default", "nothing locks at 8 PM");
+});
+
+test("overrides only while the winning rule runs: the evening rule comes back at 7:59 PM", () => {
+  const e = engine(overrideState(true));
+  assert.equal(ruleAt(e, "T101", CH2, "16:30"), "Chanuka open");
+  assert.equal(ruleAt(e, "T101", CH2, "17:30"), "Chanuka open", "the winner runs where they overlap");
+  assert.equal(ruleAt(e, "T101", CH2, "19:59"), "Evening lock");
+  assert.equal(ruleAt(e, "T101", CH2, "23:30"), "Evening lock");
+  assert.equal(ruleAt(e, "T101", "2026-11-30", "18:00"), "Evening lock", "a plain day is unchanged");
+  // either order in the list: the choice decides, not the position
+  const s = overrideState(true); s.rules.reverse();
+  assert.equal(ruleAt(engine(s), "T101", CH2, "17:30"), "Chanuka open");
+  // a choice made is not a clash any more
+  assert.deepEqual(engine(overrideState(true)).raw(`scanAll(["T101"],"2026-12-01",14).length`), 0);
+  const noChoice = overrideState(true); noChoice.rules[0].yields = [];
+  assert.ok(engine(noChoice).raw(`scanAll(["T101"],"2026-12-01",14).length`) > 0, "without a choice it is still a clash");
+});

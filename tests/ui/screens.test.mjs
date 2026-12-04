@@ -201,3 +201,26 @@ test("the clash box names the real clash dates, not every day the rule is set fo
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("Rules: overrides only while the winning rule runs: see what changes, then switch", async () => {
+  const page = await newPage(390, 844);
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.waitForFunction(() => typeof showTab === "function");
+  await page.evaluate(() => {
+    const CH = ["chanuka1", "chanuka2", "chanuka3", "chanuka4", "chanuka5", "chanuka6", "chanuka7", "zos_chanuka"];
+    const base = S.rules[0], door = expandDoors(base.doors)[0];
+    S.rules.push({ ...structuredClone(base), id: 801, no: 801, name: "Evening lock", doors: [door], inc: { wd: [0, 1, 2, 3, 4, 5, 6], fest: [], dates: [], hr: [] }, exc: { wd: [], fest: [], dates: [], hr: [] }, start: { a: "clock", t: "17:00", o: 0 }, end: { a: "clock", t: "00:00", o: 0 }, mode: "Card", yields: [{ id: 802, doors: [] }] });
+    S.rules.push({ ...structuredClone(base), id: 802, no: 802, name: "Chanuka open", doors: [door], inc: { wd: [], fest: CH, dates: [], hr: [] }, exc: { wd: [], fest: [], dates: [], hr: [] }, start: { a: "clock", t: "16:00", o: 0 }, end: { a: "clock", t: "19:59", o: 0 }, mode: "Unlock", yields: [] });
+    S.yieldWhile = false; showTab("rules"); renderRules();
+  });
+  await page.click("[data-ywsee]");
+  const t = await page.locator("#rlYield").innerText();
+  assert.match(t, /7:59 PM to 12:00 AM/);
+  assert.match(t, /After: Card only \(#801 "Evening lock"\)/);
+  await page.click("[data-ywgo]");
+  assert.equal(await page.evaluate(() => S.yieldWhile), true);
+  assert.equal(await page.locator("#rlYield").isHidden(), true, "the card goes away after the switch");
+  assert.deepEqual(errors, []);
+  await page.close();
+});

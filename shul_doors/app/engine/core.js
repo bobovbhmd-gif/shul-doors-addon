@@ -313,6 +313,14 @@ function givesWay(r,info,door,seen){
   }
   return false;
 }
+// With S.yieldWhile on, the losing rule steps aside only while the winner runs: both are
+// kept, and the winner ranks above it minute by minute (daySegments), so the loser
+// still runs before and after. yieldsTo: does L give way to W on this door?
+function yieldsTo(L,W,door){return (L.yields||[]).some(y=>String(y.id)===String(W.id)&&!(y.doors&&y.doors.length&&!y.doors.includes(door)))}
+// how far up the "overrides" chain each rule is among the ones running: a winner ranks above its losers
+function yieldLevels(rules,door){const lv=new Map();rules.forEach(r=>lv.set(r,0));
+  for(let k=0;k<rules.length;k++){let ch=false;rules.forEach(L=>rules.forEach(W=>{if(L!==W&&yieldsTo(L,W,door)&&lv.get(W)<=lv.get(L)&&lv.get(L)<rules.length){lv.set(W,lv.get(L)+1);ch=true}}));if(!ch)break}
+  return lv}
 function secOf(r,door){return (door?isPk(door):((r.doors||[]).length&&r.doors.every(isPk)))?"parking":"doors"}
 function hasKey(info,k,sec){if(info.keys.has(k))return true;if(!sec)return false;const i=k.indexOf(":"),h=k.slice(0,i);return (h==="ev"||h==="type")&&info.keys.has(h+"@"+sec+k.slice(i))}
 function evalRule(r,info,door,seen){
@@ -328,7 +336,7 @@ function evalRule(r,info,door,seen){
   if(x.wd.includes(info.w)) return null;
   // the plain week (what goes into each door's weekly schedule) only uses weekday rules;
   // anything tied to dates, Hebrew dates or holidays is sent separately as one-time overrides
-  if(info.plain) return r.inc.wd.includes(info.w)&&!givesWay(r,info,door,seen)?{score:10+(r.rabbi!=="any"?10:0)+(r.season!=="any"?5:0),via:WDN[info.w]}:null;
+  if(info.plain) return r.inc.wd.includes(info.w)&&(S.yieldWhile||!givesWay(r,info,door,seen))?{score:10+(r.rabbi!=="any"?10:0)+(r.season!=="any"?5:0),via:WDN[info.w]}:null;
   if(x.fest.some(k=>hasKey(info,k,sec))) return null;
   if(x.dates.some(d=>dateMatch(d,info.s))) return null;
   if(x.hr.some(hr=>hrMatches(hr,info.h,info.s))) return null;
@@ -339,7 +347,7 @@ function evalRule(r,info,door,seen){
   n.fest.forEach(k=>{ if(hasKey(info,k,sec)&&keyRank(k)>best){best=keyRank(k);via=keyLabel(k)} });
   n.dates.forEach(d=>{ const r=d.yearly?55:100; if(dateMatch(d,info.s)&&r>best){best=r;via=dateText(d)} });
   if(best<0) return null;
-  if(givesWay(r,info,door,seen)) return null;
+  if(!S.yieldWhile&&givesWay(r,info,door,seen)) return null;
   return {score:best+sitBonus(r)+(r.rabbi!=="any"?10:0)+(r.season!=="any"?5:0),via};
 }
 function staticScore(r){
@@ -406,6 +414,7 @@ function scanAll(doors,from,days,real){
       for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length&&list[j].st<list[i].en;j++){
         const A=list[i],B=list[j];
         if(A.x.r.id===B.x.r.id||A.x.sc!==B.x.sc) continue;
+        if(S.yieldWhile&&(yieldsTo(A.x.r,B.x.r,door)||yieldsTo(B.x.r,A.x.r,door))) continue;
         const off=daysBetween(from,B.s)*1440;
         const ids=[A.x.r.id,B.x.r.id].map(String).sort(),key=door+"|"+B.s+"|"+ids.join("-");
         if(seen.has(key))continue;seen.add(key);
@@ -494,7 +503,8 @@ function daySegments(door,s){
   resolve(door,info).forEach(x=>cand.push({a:x.a,b:Math.min(x.b,1440),r:x.r,pr:x.sc,src:x.via,end:x}));
   if(!NO_OV) overridesFor(door,s).forEach(o=>cand.push({a:o.a,b:o.b,ov:o.o,pr:1000}));
   const slot=new Array(1440).fill(null);
-  cand.forEach(c=>{const rank=c.ov?1e6:c.pr*1e4+((c.r&&c.r.mode==="Lockdown")?5000:0)-((c.end&&c.end.ord)||0);
+  const lv=S.yieldWhile?yieldLevels([...new Set(cand.filter(c=>c.r).map(c=>c.r))],door):null;
+  cand.forEach(c=>{const rank=c.ov?1e6:c.pr*1e4+((c.r&&c.r.mode==="Lockdown")?5000:0)+(lv&&c.r?lv.get(c.r)*1000:0)-((c.end&&c.end.ord)||0);
     for(let m=Math.max(0,c.a);m<Math.min(1440,c.b);m++){const cur=slot[m];if(!cur||rank>cur.rank)slot[m]={c,rank}}});
   const dc={r:DEF_RULE(door),isDef:true};
   for(let m=0;m<1440;m++) if(!slot[m]) slot[m]={c:dc,rank:-1};

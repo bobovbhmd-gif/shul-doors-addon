@@ -1699,7 +1699,7 @@ const server = http.createServer((req, res) => {
         if (!after.some((x) => x.role === "Super admin")) { engine.setState(state); return send(res, 400, { error: "Keep at least one super admin." }); }
         if (who && who.role === "Super admin" && !after.some((x) => x.name.toLowerCase() === who.name.toLowerCase() && x.role === "Super admin")) { engine.setState(state); return send(res, 400, { error: "You can't take away your own super admin. Ask another super admin." }); }
       }
-      const pick = (x) => JSON.stringify([x.overrides || [], (x.situations || []).map((t) => [t.id, t.on, t.ranges || []]), x.rabbiAwayNow || false, x.away || []]);
+      const pick = (x) => JSON.stringify([x.overrides || [], (x.situations || []).map((t) => [t.id, t.on, t.ranges || []]), x.rabbiAwayNow || false, x.away || [], x.yieldWhile || false]);
       const urgent = pick(state) !== pick(body.state);
       try { body.state.hvac = hvMerge(req, state, body.state); } catch (e) { log("warn", "thermostat schedules: " + e.message); body.state.hvac = state.hvac; }
       const awayKey = (x) => JSON.stringify([x.rabbiAwayNow || false, x.rabbiAwaySince || "", x.away || [], x.events || [], x.situations || [], x.hdates || [], x.gdates || []]);
