@@ -29,28 +29,43 @@ function createMikva({ url, username = "admin", password = "", log = () => {}, f
   const base = (() => { const raw = String(url || "").trim(); if (!raw) return ""; try { const u = new URL(/^https?:\/\//i.test(raw) ? raw : "http://" + raw); return (u.origin + u.pathname.replace(/\/([\w.-]+\.html?)?$/i, "")).replace(/\/+$/, ""); } catch { return raw.replace(/#.*$/, "").replace(/\/+$/, ""); } })();   // drop "#/doors" and the like
   const headers = password ? { Authorization: "Basic " + Buffer.from(`${username || "admin"}:${password}`).toString("base64") } : {};
   let last = { ok: false, at: 0, why: base ? "Not checked yet" : "Not set up" };
-  let cookie = "";   // the controller's sign in (its Secure Login page): kept for the next reads
+  // the controller's sign in (its Secure Login page), kept for the next reads: its cookies, and any
+  // session given in the page address it sends you to; `seen` says what it gave, for the message
+  const jar = {}; let sessQ = "", seen = "";
+  const cookieHdr = () => Object.entries(jar).map(([k, v]) => k + "=" + v).join("; ");
   const isLoginPage = (t) => /<html/i.test(t) && /login\.php|id="loginForm"|<title>[^<]*login/i.test(t);
+  function keepCookies(r) {
+    const sc = typeof r.headers?.getSetCookie === "function" ? r.headers.getSetCookie() : String(r.headers?.get?.("set-cookie") || "").split(/,(?=\s*[^;,\s]+=)/);
+    sc.forEach((c) => { const m = String(c).split(";")[0].trim().match(/^([^=\s]+)=(.*)$/); if (m) jar[m[1]] = m[2]; });
+  }
+  // what a browser sends with the login page's own request
+  const browserish = () => ({ "X-Requested-With": "XMLHttpRequest", Referer: base + "/", Origin: base.replace(/^(https?:\/\/[^/]+).*$/, "$1"), "User-Agent": "Mozilla/5.0 (Shul Manager)", ...(Object.keys(jar).length ? { Cookie: cookieHdr() } : {}) });
   // signs in the way the controller's own Secure Login page does: username and password to login.php,
-  // which answers "SUCCESS:<page>" and sets the session cookie
+  // which answers "SUCCESS:<page>"; then opens that page, as the browser does
   async function signIn() {
     if (!password) throw new Error("The controller wants a sign in. Type its username and password into mikva_username and mikva_password in the add-on settings.");
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
     try {
       const r = await fetchImpl(base + "/login.php", { method: "POST", signal: ac.signal, cache: "no-store",
-        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+        headers: { ...browserish(), "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
         body: new URLSearchParams({ username: username || "admin", password }).toString() });
       const txt = String(await r.text()).trim();
       if (!/^SUCCESS/i.test(txt)) throw new Error("The controller didn't accept the mikva username and password in the add-on settings.");
-      const sc = typeof r.headers?.getSetCookie === "function" ? r.headers.getSetCookie() : String(r.headers?.get?.("set-cookie") || "").split(/,(?=\s*[^;,\s]+=)/);
-      cookie = sc.map((c) => String(c).split(";")[0].trim()).filter((c) => c.includes("=")).join("; ");
-      log("info", "mikva controller: signed in");
+      keepCookies(r);
+      const to = txt.replace(/^SUCCESS:?/i, "").trim(), q = to.includes("?") ? to.slice(to.indexOf("?") + 1) : "";
+      if (q) sessQ = q;
+      if (to) {   // open the page it sends you to, like the browser does; some controllers finish the sign in there
+        try { const r2 = await fetchImpl(new URL(to, base + "/").href, { headers: browserish(), signal: ac.signal, cache: "no-store", redirect: "manual" }); keepCookies(r2); await r2.text?.(); } catch { /* the file read below says if it worked */ }
+      }
+      seen = `it answered "SUCCESS${to ? ":" + to.replace(/=[^&]*/g, "=…") : ""}" and ${Object.keys(jar).length ? "gave a sign in cookie (" + Object.keys(jar).join(", ") + ")" : "gave no sign in cookie"}`;
+      log("info", "mikva controller: signed in; " + seen);
     } catch (e) { if (e.name === "AbortError") throw new Error("The controller didn't answer the sign in."); throw e; }
     finally { clearTimeout(t); }
   }
   async function get(path, ms = 6000) {
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
-    try { const r = await fetchImpl(base + "/" + path, { headers: cookie ? { ...headers, Cookie: cookie } : headers, signal: ac.signal, cache: "no-store" }); if (r.status === 401) throw new Error(password ? "The controller didn't accept the mikva username and password in the add-on settings." + (/digest/i.test(r.headers?.get?.("www-authenticate") || "") ? " It wants a kind of sign in Shul Manager doesn't send yet." : "") : "The controller asked for a password. Add it in the add-on settings."); if (!r.ok) throw new Error("The controller answered " + r.status); return await r.text(); }
+    try { const signedIn = Object.keys(jar).length || sessQ, url = base + "/" + path + (sessQ && !path.includes("?") ? "?" + sessQ : "");
+    const r = await fetchImpl(url, { headers: signedIn ? browserish() : headers, signal: ac.signal, cache: "no-store" }); if (r.status === 401) throw new Error(password ? "The controller didn't accept the mikva username and password in the add-on settings." + (/digest/i.test(r.headers?.get?.("www-authenticate") || "") ? " It wants a kind of sign in Shul Manager doesn't send yet." : "") : "The controller asked for a password. Add it in the add-on settings."); if (!r.ok) throw new Error("The controller answered " + r.status); return await r.text(); }
     catch (e) { if (e.name === "AbortError") throw new Error("The controller didn't answer. Check that it's on and on the network."); throw e; }
     finally { clearTimeout(t); }
   }
@@ -61,7 +76,7 @@ function createMikva({ url, username = "admin", password = "", log = () => {}, f
       try {
         let t = await get(name, 9000);
         if (isLoginPage(t) && !signed) { signed = true; try { await signIn(); } catch (e) { why = e.message; break; } t = await get(name, 9000); }
-        if (isLoginPage(t)) { why = "Shul Manager signed in to the controller, but it still asked for a sign in."; break; }
+        if (isLoginPage(t)) { why = `Shul Manager signed in to the controller (${seen}), but it still asked for a sign in.`; break; }
         if (/<html/i.test(t)) {   // a web page instead of the file: say what it was, so the cause can be found
           const title = (t.match(/<title[^>]*>([^<]*)/i) || [])[1] || "", words = t.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
           why = `The controller sent a web page instead of ${name}${title.trim() ? ` ("${title.trim().slice(0, 60)}")` : ""}${words ? `: ${words.slice(0, 120)}` : ""}${/log ?in|sign ?in|password|login/i.test(t) ? ". It looks like a sign in page: check the mikva username and password in the add-on settings." : "."}`;
