@@ -1,5 +1,5 @@
 name: Shul Manager
-version: "0.5.1"
+version: "0.5.2"
 slug: shul_doors
 description: Runs the shul's doors, the mikva magnet and the parking lot by zmanim, Jewish holidays, events and situations.
 url: https://github.com/bobovbhmd-gif/shul-doors-addon
@@ -38,6 +38,8 @@ options:
   twilio_api_key_secret: ""
   twilio_messaging_service_sid: ""
   mikva_url: ""
+  mikva_username: ""
+  mikva_password: ""
   atrium_url: ""
   atrium_username: ""
   atrium_password: ""
