@@ -72,7 +72,7 @@ const BUGS = [
   // mikva magnet controller
   ["lib/mikva.js", "\\|([^|\\r\\n]*)\\|", "\\|([^|\\s]*)\\|", "a custom schedule name with a space in it is lost"],
   ["lib/mikva.js", "if (isLoginPage(t) && !signed)", "if (false && !signed)", "Shul Manager doesn't sign in to the controller"],
-  ["lib/mikva.js", "headers: cookie ? { ...headers, Cookie: cookie } : headers", "headers", "the controller's sign in isn't sent with the next reads"],
+  ["lib/mikva.js", "headers: signedIn ? browserish() : headers", "headers: headers", "the controller's sign in isn't sent with the next reads"],
   ["lib/mikva.js", "if (!/^SUCCESS/i.test(txt))", "if (false)", "a refused sign in isn't noticed"],
   ["lib/mikva.js", "for (let i = 0; i < 2; i++)", "for (let i = 0; i < 1; i++)", "a slow custom schedule file isn't tried again"],
   ["lib/mikva.js", "presetsWhy: pre.why || \"\"", "presetsWhy: \"\"", "an unread custom schedule file shows as none found"],
