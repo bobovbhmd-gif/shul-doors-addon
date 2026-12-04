@@ -176,3 +176,26 @@ for (const [label, host] of [["same address", "127.0.0.1"], ["another address", 
     await page.close();
   });
 }
+
+test("the clash box names the real clash dates, not every day the rule is set for", async () => {
+  const page = await newPage(390, 844);
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.waitForFunction(() => typeof showTab === "function");
+  const t = await page.evaluate(() => {
+    const el = document.createElement("div"); document.body.appendChild(el);
+    const [a, , b] = S.rules, doors = expandDoors(a.doors);
+    clashChooser(el, [{ a, b, doors, days: new Set(["2026-12-11", "2026-12-04"]), n: 2, first: "2026-12-04", st: 1034, en: 1439 }], () => {}, () => {});
+    const two = el.innerText;
+    // a real trial: a copy of rule 1 clashes with it every weekday
+    const tr = trial(() => S.rules.push({ ...structuredClone(a), id: 99, no: 99, name: "Copy" }), doors, "2026-12-06", 14);
+    clashChooser(el, tr.pairs, () => {}, () => {});
+    return { two, many: el.innerText };
+  });
+  assert.match(t.two, /On Fri, Dec 4, 2026 and Fri, Dec 11, 2026, the door follows #1 "Shacharis"\./);
+  assert.match(t.two, /"Wedding" still runs at all other times/);
+  assert.doesNotMatch(t.two, /everywhere else|Mon to Fri/);
+  assert.match(t.many, /On Sun, Dec 6, 2026, Mon, Dec 7, 2026, Tue, Dec 8, 2026 and \d+ more days, the door follows/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
