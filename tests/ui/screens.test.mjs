@@ -224,3 +224,26 @@ test("Rules: overrides only while the winning rule runs: see what changes, then 
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("Mikva temperature: a special day saves from the Save button at the bottom (the top can hide under Home Assistant's bar)", async () => {
+  const page = await newPage(390, 700);
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.waitForFunction(() => typeof showTab === "function");
+  await page.evaluate(() => {
+    showTab("mikvah"); MT.list = mtDemo(); MT.allow = true; msDemoLoad();
+    const c = msCfg();
+    S.mtSched = { ...(S.mtSched || {}), on: true, hol: c.hol, closedTemp: c.closedTemp, base: JSON.parse(JSON.stringify(MS.data)), special: [] };
+    mspOpen("chan");
+  });
+  await page.waitForTimeout(500); // the window slides up
+  const save = page.locator("#mMk .mkGoB");
+  assert.equal(await save.isVisible(), true);
+  const box = await save.boundingBox();
+  assert.ok(box && box.y + box.height <= 700, "the Save button is on screen");
+  await save.click();
+  assert.equal(await page.evaluate(() => (S.mtSched.special || []).length), 1, "the special day was saved");
+  assert.equal(await page.locator("#mMk").isHidden(), true);
+  assert.deepEqual(errors, []);
+  await page.close();
+});

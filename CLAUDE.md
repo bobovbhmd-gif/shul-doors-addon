@@ -36,7 +36,7 @@ Speed (Hershy wants releases fast): run `npm test` and `npm run test:ui` at the 
 bugs for the area that changed (a temp copy of `planted.mjs` with a filtered `list`), the full set only for big
 changes; open the pull request right after the commit so GitHub tests while you report; when he says push, merge
 the moment the check passes. GitHub keeps the browser cached between runs.
-Current version: 0.6.0.
+Current version: 0.6.1.
 
 ## Where the code is
 - `shul_doors/app/server.js`: Node server (ingress port 8099, text port), portal API.
