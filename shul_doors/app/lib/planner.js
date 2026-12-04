@@ -79,7 +79,9 @@ function exceptions(engine, door, today, horizonDays) {
       else list.push({ door, mode: API_MODE[r.v], start, stop, date, reason: "rules" });
     }
   }
-  return list;
+  // a stretch under 2 minutes (like 11:59 PM to midnight, left where one rule ends at 11:59 PM
+  // and another runs on) is noise: Protector.Net refuses it and it changes nothing
+  return list.filter((x) => x.stop - x.start >= 2 * 60000);
 }
 
 // Overrides set by hand in the portal ("open the side door until 3").

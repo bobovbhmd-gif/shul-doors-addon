@@ -69,6 +69,8 @@ const BUGS = [
   ["lib/hvac.js", "if (x.start <= t) {", "if (true) {", "a hold set for later starts right away"],
   ["lib/hvac.js", 'return (st().hvLock || {})[serial] ? entries.map((e) => ({ ...e, keypad: "Off" })) : entries;', "return entries;", "a locked keypad comes unlocked at the next schedule change"],
   ["lib/hvac.js", 'const r = await act(t, what, () => pelican.set(serial, { keypad: val }));', 'const r = await act(t, what, () => pelican.set(serial, { keypad: val, schedule: "Off" }));', "locking the keypad stops the schedule (turns into a hold)"],
+  ["lib/planner.js", "list.filter((x) => x.stop - x.start >= 2 * 60000)", "list", "a 1 minute override at 11:59 PM is sent"],
+  ["lib/sync.js", "if (run && run.n >= 2)", "if (run && run.n >= 1)", "a lone minute counts as a door that differs"],
   // mikva magnet controller
   ["lib/mikva.js", "\\|([^|\\r\\n]*)\\|", "\\|([^|\\s]*)\\|", "a custom schedule name with a space in it is lost"],
   ["lib/mikva.js", "if (isLoginPage(t) && !signed)", "if (false && !signed)", "Shul Manager doesn't sign in to the controller"],

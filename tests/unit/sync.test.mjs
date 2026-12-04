@@ -141,3 +141,14 @@ test("a failed push to the panels is tried again on the next run", async () => {
   assert.equal(c.db.panelsUpdated, 1);
   assert.equal(store.needUpdate, false);
 });
+
+test("live: a 1 minute leftover at 11:59 PM is neither sent nor reported as a door that differs", async () => {
+  const s = st();
+  s.events.push({ id: "e2", name: "Late", type: "Late", from: "2026-11-30", to: "2026-11-30" });
+  s.rules.push(rule({ id: 9, name: "Late", doors: ["T101"], inc: { fest: ["type:Late"] }, start: clock("23:59"), end: clock("00:00"), mode: "Unlock" }));
+  const c = fakeProtector({ doors: DOORS, outputs: [{ zone: "MAG ZONE" }] });
+  const r = await run(c, s, {}, "live");
+  assert.deepEqual(r.errors, []);
+  assert.ok(!c.db.otrs.some((o) => o.StopTime && o.StartTime && fromHartmann(o.StartTime) === ny("2026-11-30 23:59")), "no 1 minute override");
+  assert.deepEqual(r.compare.differ, [], "a lone minute isn't a difference");
+});

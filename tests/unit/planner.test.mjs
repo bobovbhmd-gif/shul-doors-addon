@@ -136,3 +136,17 @@ test("plan over a whole year: no overlaps, never more than 32 on a door, every o
     assert.ok(P.otrs.every((o) => o.reason === "hand" || (o.stop <= end + 864e5 && o.stop > now)), today);
   }
 });
+
+test("a 1 minute difference at 11:59 PM is not sent (Protector.Net refuses it and it changes nothing)", () => {
+  // what's left of a special day rule after another rule takes the evening: 11:59 PM to midnight
+  const st = (end) => baseState({ rules: [
+    rule({ id: 1, name: "Friday", doors: ["T101"], inc: { wd: [5] }, start: clock("17:00"), end: clock("23:59"), mode: "Card or Pin" }),
+    rule({ id: 2, name: "Erev Chanuka", doors: ["T101"], inc: { fest: ["erev_chanuka"] }, start: clock("23:59"), end: clock(end), mode: "Unlock" }),
+  ] });
+  assert.deepEqual(exceptions(engine(st("00:00")), "T101", "2026-12-04", 1).filter((x) => x.mode === "Unlock"), [], "no 1 minute override");
+  // a real stretch past 11:59 PM is still sent
+  const real = exceptions(engine(st("00:30")), "T101", "2026-12-04", 1).filter((x) => x.mode === "Unlock");
+  assert.equal(real.length, 1);
+  assert.equal(real[0].start, localToUtc("2026-12-04", 23 * 60 + 59));
+  assert.equal(real[0].stop, localToUtc("2026-12-05", 30));
+});
