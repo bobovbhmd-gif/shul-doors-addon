@@ -3,29 +3,49 @@ on:
   pull_request:
   push:
     branches: [main]
+# a newer push to the same branch stops the older run instead of queueing behind it
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: .github/workflows/tests.yml
       - name: Calendar library (same version as the add-on)
         run: pip install pyluach==2.3.0
       - name: Test packages
         working-directory: tests
-        run: npm ci
-      - name: Rule engine, calendar, zmanim, overrides, sync
-        working-directory: tests
-        run: npm test
+        run: npm ci --no-audit --no-fund
+      # the browser is kept between runs, so it isn't downloaded every time
+      - name: Browser kept from the last run
+        id: pw
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.49.1-chromium
       - name: Browser for the screen tests
         working-directory: tests
-        run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+        timeout-minutes: 6
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.49.1
+          if [ "${{ steps.pw.outputs.cache-hit }}" = "true" ]; then npx playwright install-deps chromium; else npx playwright install --with-deps chromium; fi
+      - name: Rule engine, calendar, zmanim, overrides, sync
+        working-directory: tests
+        timeout-minutes: 5
+        run: npm test
       - name: Main screens (phone, tablet, PC)
         working-directory: tests
+        timeout-minutes: 8
         run: npm run test:ui

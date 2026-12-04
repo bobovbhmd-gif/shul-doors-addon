@@ -32,6 +32,10 @@ Rules, door names and codes live only on the box.
    and makes it a release (Home Assistant only sees `main`). Never merge without his words in chat.
 5. Hershy updates in Home Assistant: Settings, Add-ons (Apps), Shul Manager, Update.
    If HA refuses, the Supervisor needs updating first.
+Speed (Hershy wants releases fast): run `npm test` and `npm run test:ui` at the same time; run only the planted
+bugs for the area that changed (a temp copy of `planted.mjs` with a filtered `list`), the full set only for big
+changes; open the pull request right after the commit so GitHub tests while you report; when he says push, merge
+the moment the check passes. GitHub keeps the browser cached between runs.
 Current version: 0.5.3.
 
 ## Where the code is
