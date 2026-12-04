@@ -56,9 +56,10 @@ The portal says so where they appear.
 
 ## HVAC (Pelican)
 - Dashboard: your areas, each with an on/off switch. Tap an area to see its thermostats; each has its own switch and a minus/plus for the set point. Turning an area off asks for a second tap.
-- Tap a thermostat for its dial: what it's set to, the room temperature, outside, humidity, and Hold, Schedule and History.
+- Tap a thermostat for its dial: what it's set to, the room temperature, outside, humidity, and Mode, Fan, Hold, Keypad, Schedule and History.
 - A hold is any change by hand. It lasts until the next scheduled change, for a set time, until a time you pick, or with no end. It can start now or later (up to 14 days ahead), and can lock the thermostat's keypad while it's held (unlocked again when it ends).
 - Running holds are listed at the top with +30 min, +1 hr and End hold. Holds set for later show when they start, with Cancel.
+- Keypad (in the thermostat's window) locks the keypad on the wall with no hold: the schedule keeps running and the keypad stays locked through every change until someone unlocks it there. A hold shows the pause sign; a locked keypad shows the lock.
 - History shows how long heating and cooling ran.
 
 ## Door activity

@@ -67,6 +67,13 @@ const BUGS = [
   ["lib/pelican.js", 'if (v.keypad === "On" || v.keypad === "Off") val.frontKeypad = v.keypad;', "", "the keypad setting never reaches Pelican"],
   ["lib/hvac.js", "if ((s.hvHold[serial] || {}).lock) val.keypad", "if (0) val.keypad", "the keypad stays locked after the hold ends"],
   ["lib/hvac.js", "if (x.start <= t) {", "if (true) {", "a hold set for later starts right away"],
+  ["lib/hvac.js", 'return (st().hvLock || {})[serial] ? entries.map((e) => ({ ...e, keypad: "Off" })) : entries;', "return entries;", "a locked keypad comes unlocked at the next schedule change"],
+  ["lib/hvac.js", 'const r = await act(t, what, () => pelican.set(serial, { keypad: val }));', 'const r = await act(t, what, () => pelican.set(serial, { keypad: val, schedule: "Off" }));', "locking the keypad stops the schedule (turns into a hold)"],
+  // mikva magnet controller
+  ["lib/mikva.js", "\\|([^|\\r\\n]*)\\|", "\\|([^|\\s]*)\\|", "a custom schedule name with a space in it is lost"],
+  ["lib/mikva.js", "for (let i = 0; i < 2; i++)", "for (let i = 0; i < 1; i++)", "a slow custom schedule file isn't tried again"],
+  ["lib/mikva.js", "presetsWhy: pre.why || \"\"", "presetsWhy: \"\"", "an unread custom schedule file shows as none found"],
+  ["lib/mikva.js", "/\\/([\\w.-]+\\.html?)?$/i", "/\\/(index\\.html?)?$/i", "a page name after the controller address breaks it"],
 ];
 const UI_BUGS = [
   ["public/index.html", "if(seen){const A=Math.max(t,seen.t),B=Math.min(t+h,seen.b);if(B-A>120){t=A;h=B-A}}", "", "pop-ups placed under Home Assistant's top bar or below the screen again (fixed in 0.4.17)", "ui"],
@@ -77,6 +84,21 @@ const UI_BUGS = [
   ["public/index.html", "const extra={lock:!!HVQ.lock};", "const extra={};", "Lock keypad in the Hold window does nothing", "ui"],
   ["public/index.html", 'if(HVARM!=="a:"+id){', 'if(0){', "one tap on an area switch turns the whole area off with no second tap", "ui"],
   ["server.js", "const v = { system: b.system, heat: b.heat, cool: b.cool, fan: b.fan };", "const v = b;", "a hold for later keeps the whole request", "ui"],
+  // HVAC tabs in the new look, on the new schedules (0.5.1)
+  ["public/index.html", 'HOST.classList.toggle("cm",!!el.closest(".cmx"));', "", "Schedules lose the HVAC colors (the old look again)", "ui"],
+  ["public/index.html", "TODAY=`${p.year}-${p.month}-${p.day}`", "TODAY=iso(new Date())", "Schedules say the computer's day, not New York's", "ui"],
+  ["public/index.html", "if(hvCfg().v4)return !!HV4.planFor(serial,todayNY());", "", "History and Home think no thermostat has a schedule", "ui"],
+  ["public/index.html", 'if(p&&p.v4)return p.v4.kind==="sp";', "", "the History week sheet breaks on the new schedules", "ui"],
+  ["public/index.html", '"Until the next change"}\n  if(!hvHasSched(t.serial))return "No schedule here";', '"Until the next change"}\n  if(!hvSchedOf(t.serial))return "No schedule here";', "a thermostat's line says No schedule here", "ui"],
+  ["public/index.html", "sc=hvSchedOf(x.serial)||(hvCfg().v4&&", "sc=hvSchedOf(x.serial)||(0&&", "Setup says No schedule here for every thermostat", "ui"],
+  ["public/index.html", '${one?"":`<div class="hv-er"><span class="lb">Fan</span>', '${0?"":`<div class="hv-er"><span class="lb">Fan</span>', "Fan shows twice in one thermostat's window", "ui"],
+  ["public/index.html", `const CMI={hold:'<svg class="cm-clk" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7M14 8.5v7"/>`, `const CMI={hold:'<svg class="cm-clk" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`, "holds show the Schedule clock again", "ui"],
+  ["public/index.html", 'body:JSON.stringify({serials:[sr],lock})', 'body:JSON.stringify({serials:[sr],lock:true})', "the Keypad switch can't unlock", "ui"],
+  ["public/index.html", '<div class="cm-panel"><div class="cm-go">${tabs', '<div class="cm-panel"><div class="cm-go"><button type="button" data-hvhold>Hold several</button>${tabs', "the extras are back in the menu", "ui"],
+  ["public/index.html", '<button class="btn pri" type="button" data-hvsavego>Save scene</button>', '<button class="btn pri" type="button" data-hvgo>Save scene</button>', "a new scene starts instead of being saved", "ui"],
+  ["public/index.html", 'if(HVARM!=="qdel:"+id){', 'if(false){', "a scene is deleted on the first tap", "ui"],
+  ["public/index.html", '${q.scene?"":`      <div class="hv-er"><span class="lb">Keypad', '${false?"":`      <div class="hv-er"><span class="lb">Keypad', "a scene shows the keypad lock", "ui"],
+  ["public/index.html", "${p.doors.length>3?p.doors.length+\" doors\":p.doors.map(doorName).join(\", \")}: ${clashDays(p)}", "${p.doors.length>3?p.doors.length+\" doors\":p.doors.map(doorName).join(\", \")}: ${condText(p.a.inc)}", "the clash box lists every day the rule is set for", "ui"],
   ["public/index.html", ".ptabs{display:flex;gap:22px;margin-top:10px;overflow-x:auto;scrollbar-width:none}", ".ptabs{display:flex;gap:22px;margin-top:10px;scrollbar-width:none}", "tab row no longer scrolls on its own", "ui"],
 ];
 
