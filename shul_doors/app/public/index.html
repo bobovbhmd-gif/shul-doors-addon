@@ -2406,6 +2406,7 @@ button.hv-tile{cursor:pointer}button.hv-tile:hover{background:color-mix(in srgb,
 /* if a pop-up is ever taller than the space it has, the dark backdrop scrolls, so its top and bottom can both be reached */
 .modal,.pwcard,.nb-sheet,.tour{overflow-y:auto;overscroll-behavior:contain}
 .modal{align-items:flex-start}.modal>.mbox{margin:auto;flex-shrink:0}
+.mkfoot{flex:none;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:.5px solid var(--line);background:var(--glass)}.mkfoot .btn{width:100%}
 @media (max-width:700px){.modal>.mbox{margin:auto auto 0}}
 .pwcard,.nb-sheet{place-items:start center}.pwcard>*,.nb-sheet>*{margin:auto 0}
 .tour{align-items:flex-start}.tour>*{margin-top:auto;flex-shrink:0}
@@ -2992,6 +2993,7 @@ button.hv-tile{cursor:pointer}button.hv-tile:hover{background:color-mix(in srgb,
     <div class="mbox">
       <header class="mhead"><button type="button" class="mbtn" data-close>Cancel</button><b id="mkT">Change</b><button type="button" class="mbtn pri" id="mkGo">Done</button></header>
       <div class="mbody" id="mkSheet"></div>
+      <footer class="mkfoot"><button type="button" class="btn pri mkGoB">Save</button></footer>
     </div>
   </div>
   <div class="modal" id="mUact" hidden role="dialog" aria-modal="true" aria-labelledby="uaT">
@@ -5230,7 +5232,7 @@ document.addEventListener("click",ev=>{const t=ev.target;
   if(t.closest("[data-mspadd]")){mspKeep();const dd=MS.sp.plans[MS.pool],last=dd[dd.length-1];dd.push([Math.min(1425,tsMin(last[0],todayNY())+60),last[1]]);mspDraw();return}
   const dl=t.closest("[data-mspdel]");if(dl){mspKeep();MS.sp.plans[MS.pool].splice(+dl.dataset.mspdel,1);mspDraw();return}
   if(t.closest("[data-mspremove]")){const c=msCfg(),n=MS.sp.name;S.mtSched={...(S.mtSched||{}),on:c.on,hol:c.hol,base:c.base,closedTemp:c.closedTemp,special:c.special.filter(s=>s.id!==MS.sp.id)};commit(`Mikva thermostats: removed the ${n} schedule`);MS.sp=null;MS.sel=null;closeModal("mMk");msApply();renderMt.force=true;renderMt();return}
-  if(t.closest("#mkGo")){mspKeep();const sp=MS.sp;if(!sp.name){toast("Give it a name.");return}if(!sp.keys.length){toast("Pick at least one day.");return}
+  if(t.closest("#mkGo,.mkGoB")){mspKeep();const sp=MS.sp;if(!sp.name){toast("Give it a name.");return}if(!sp.keys.length){toast("Pick at least one day.");return}
     if(Object.values(sp.plans).some(d=>d.some(e=>!(e[1]>=40&&e[1]<=110)))){toast("Use temperatures between 40 and 110.");return}
     const tw=msTwin(MS.pool);if(MS.link&&tw)sp.plans[tw.id]=sp.plans[MS.pool].map(e=>[...e]);
     const c=msCfg(),isNew=sp.isNew;delete sp.isNew;const list=c.special.filter(s=>s.id!==sp.id).concat([sp]);
@@ -5276,7 +5278,7 @@ document.addEventListener("click",async ev=>{const t=ev.target;
   if(t.closest("[data-msre]")){MS.err="";msLoad(true);return}
   if(t.closest("[data-msadd]")){const dd=msReadSheet(),last=dd[dd.length-1],lm=tsMin(last[0],msDayDate(MS.sel));dd.push([Math.min(1425,lm+60),last[1]]);MS.data[MS.pool][MS.sel]=dd;msSheet(MS.sel);return}
   const del=t.closest("[data-msdel]");if(del){const dd=msReadSheet();dd.splice(+del.dataset.msdel,1);MS.data[MS.pool][MS.sel]=dd;msSheet(MS.sel);return}
-  if(t.closest("#mkGo")&&MS.sel&&$("#msRows")){const dd=msReadSheet();if(dd.some(e=>!(e[1]>=40&&e[1]<=110))){toast("Use temperatures between 40 and 110.");return}
+  if(t.closest("#mkGo,.mkGoB")&&MS.sel&&$("#msRows")){const dd=msReadSheet();if(dd.some(e=>!(e[1]>=40&&e[1]<=110))){toast("Use temperatures between 40 and 110.");return}
     const copy=[...document.querySelectorAll("[data-mscopy]:checked")].map(c=>c.value);[MS.sel,...copy].forEach(k=>{MS.data[MS.pool][k]=dd.map(e=>[...e])});
     const tw=msTwin(MS.pool);if(MS.link&&tw&&MS.data[tw.id])[MS.sel,...copy].forEach(k=>{MS.data[tw.id][k]=dd.map(e=>[...e])});MS.sel=null;closeModal("mMk");renderMt();return}
   if(t.closest("[data-msundo]")){Object.keys(MS.data).forEach(k=>{MS.data[k]=JSON.parse(MS.orig[k])});renderMt();return}
@@ -5563,7 +5565,7 @@ document.addEventListener("click",ev=>{const t=ev.target;
   const mf=t.closest("[data-mkfor]");if(mf){MK_FOR=+mf.dataset.mkfor;mkManual(MK.man,MK_FOR===0?0:MK_FOR);return}
   if(t.closest("[data-mkreload]")){MK.err="";mkLoad();renderMk();return}
   const hl=t.closest("[data-mkhol]");if(hl){const [g,r]=hl.dataset.mkhol.split(":").map(Number);mkHolSheet(g,r);return}
-  if(t.closest("#mkGo")&&MK_SEL){const x=MK.hol[MK_SEL[0]][1][MK_SEL[1]],m=$("#mkMode").value;x[2]=m==="week"?"week":m==="always"?$("#mkA").value:{s:$("#mkS").value,f:$("#mkFr").value,b:$("#mkB").value};MK.dirty=true;closeModal("mMk");renderMk();return}
+  if(t.closest("#mkGo,.mkGoB")&&MK_SEL){const x=MK.hol[MK_SEL[0]][1][MK_SEL[1]],m=$("#mkMode").value;x[2]=m==="week"?"week":m==="always"?$("#mkA").value:{s:$("#mkS").value,f:$("#mkFr").value,b:$("#mkB").value};MK.dirty=true;closeModal("mMk");renderMk();return}
   if(t.closest("[data-mksave]")){mkSave();return}
   if(t.closest("[data-mkundo]")){if(ON_BOX){MK.live=false;mkLoad()}else MK.dirty=false;toast("Changes undone");renderMk();return}
   if(t.closest("[data-mkaddc]")){MK.custom.push({n:"Custom "+(MK.custom.length+1),st:720,en:150});MK.dirty=true;renderMk();return}
