@@ -43,7 +43,7 @@ The portal says so where they appear.
 - `protector_username` / `protector_password`: a Protector.Net System Administrator. Type these here yourself.
 - `partition`: leave empty to use the first partition.
 - `sync_time`: nightly run, New York time.
-- `mikva_url`: the mikva magnet controller (ControlByWeb X-600M), like `http://192.168.1.50`. Add `mikva_password` only if its password protection is on.
+- `mikva_url`: the mikva magnet controller (ControlByWeb X-600M), like `http://192.168.1.50`. If the controller has a sign in page (Secure Login), type its username and password into `mikva_username` and `mikva_password`: Shul Manager signs in the same way to read the custom schedules.
 - `atrium_url`: the parking lot controller (CDVI Atrium), like `http://192.168.1.60:8081`, with `atrium_username` / `atrium_password` of a user made for Shul Manager. Type these here yourself.
 - Changes to the mikva magnet and opening the parking lot stay off until a super admin turns them on under Settings, Controllers.
 - Parking lot schedule: parking times are ordinary rules on the two entrances (they show under Parking lot in the rule editor), so events, Yom Tov, the Rav away, the summer and winter clock, situations and special dates are shared with the doors. Each entrance can be Normal (key tags), Open or Locked. The parking page lists the shul's events and special dates with what the parking does for each. Locked isn't connected to the controller yet; until it is, a Locked entrance is left as it was.
