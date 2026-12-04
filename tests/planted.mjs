@@ -71,7 +71,9 @@ const BUGS = [
   ["lib/hvac.js", 'const r = await act(t, what, () => pelican.set(serial, { keypad: val }));', 'const r = await act(t, what, () => pelican.set(serial, { keypad: val, schedule: "Off" }));', "locking the keypad stops the schedule (turns into a hold)"],
   // mikva magnet controller
   ["lib/mikva.js", "\\|([^|\\r\\n]*)\\|", "\\|([^|\\s]*)\\|", "a custom schedule name with a space in it is lost"],
-  ["lib/mikva.js", "/log ?in|sign ?in|password|login/i.test(t)", "false", "a sign in page isn't named as one"],
+  ["lib/mikva.js", "if (isLoginPage(t) && !signed)", "if (false && !signed)", "Shul Manager doesn't sign in to the controller"],
+  ["lib/mikva.js", "headers: cookie ? { ...headers, Cookie: cookie } : headers", "headers", "the controller's sign in isn't sent with the next reads"],
+  ["lib/mikva.js", "if (!/^SUCCESS/i.test(txt))", "if (false)", "a refused sign in isn't noticed"],
   ["lib/mikva.js", "for (let i = 0; i < 2; i++)", "for (let i = 0; i < 1; i++)", "a slow custom schedule file isn't tried again"],
   ["lib/mikva.js", "presetsWhy: pre.why || \"\"", "presetsWhy: \"\"", "an unread custom schedule file shows as none found"],
   ["lib/mikva.js", "/\\/([\\w.-]+\\.html?)?$/i", "/\\/(index\\.html?)?$/i", "a page name after the controller address breaks it"],
