@@ -265,7 +265,9 @@ async function compareDoors({ client, engine, ids, byOur, now, today }) {
     if (!out.current[live.DoorTimeZoneId]) out.current[live.DoorTimeZoneId] = { name: tzName, doors: [], spans: sp };
     out.current[live.DoorTimeZoneId].doors.push(id);
     out.checked++;
-    let minutes = 0, first = null;
+    let minutes = 0, first = null, run = null;
+    // a difference counts only when it lasts 2 minutes or more (a lone minute is noise, see planner.exceptions)
+    const endRun = () => { if (run && run.n >= 2) { minutes += run.n; if (!first) first = run.f; } run = null; };
     for (const date of [today, tomorrow]) {
       const segs = engine.day(id, date, { withOverrides: true }), dow = DOW[engine.dow(date)];   // a door opened by hand is supposed to be open
       const daySp = sp.filter((x) => x.d === dow), inst = dayInstants(date);
@@ -276,8 +278,10 @@ async function compareDoors({ client, engine, ids, byOur, now, today }) {
         const o = mine.filter((x) => x.start <= t && t < x.stop);
         const span = daySp.find((x) => x.a <= m && m <= x.b);
         const got = o.length ? o[o.length - 1].mode : span ? span.m : "none";
-        if (got !== want) { minutes++; if (!first) first = { date, at: fmtMin(m), rules: LABEL[want] || want, door: LABEL[got] || got }; }
+        if (got !== want) { if (!run) run = { n: 0, f: { date, at: fmtMin(m), rules: LABEL[want] || want, door: LABEL[got] || got } }; run.n++; }
+        else endRun();
       }
+      endRun();
     }
     if (minutes) out.differ.push({ door: id, name: live.Name, minutes, first });
   }
