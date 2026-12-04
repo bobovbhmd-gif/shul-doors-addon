@@ -31,7 +31,7 @@ function createMikva({ url, username = "admin", password = "", log = () => {}, f
   let last = { ok: false, at: 0, why: base ? "Not checked yet" : "Not set up" };
   async function get(path, ms = 6000) {
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
-    try { const r = await fetchImpl(base + "/" + path, { headers, signal: ac.signal, cache: "no-store" }); if (r.status === 401) throw new Error("The controller asked for a password. Add it in the add-on settings."); if (!r.ok) throw new Error("The controller answered " + r.status); return await r.text(); }
+    try { const r = await fetchImpl(base + "/" + path, { headers, signal: ac.signal, cache: "no-store" }); if (r.status === 401) throw new Error(password ? "The controller didn't accept the mikva username and password in the add-on settings." + (/digest/i.test(r.headers?.get?.("www-authenticate") || "") ? " It wants a kind of sign in Shul Manager doesn't send yet." : "") : "The controller asked for a password. Add it in the add-on settings."); if (!r.ok) throw new Error("The controller answered " + r.status); return await r.text(); }
     catch (e) { if (e.name === "AbortError") throw new Error("The controller didn't answer. Check that it's on and on the network."); throw e; }
     finally { clearTimeout(t); }
   }
@@ -39,7 +39,15 @@ function createMikva({ url, username = "admin", password = "", log = () => {}, f
   async function file(name) {
     let why = "";
     for (let i = 0; i < 2; i++) {
-      try { const t = await get(name, 9000); if (/<html/i.test(t)) { why = "The controller has no " + name + "."; break; } return { text: t }; }
+      try {
+        const t = await get(name, 9000);
+        if (/<html/i.test(t)) {   // a web page instead of the file: say what it was, so the cause can be found
+          const title = (t.match(/<title[^>]*>([^<]*)/i) || [])[1] || "", words = t.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+          why = `The controller sent a web page instead of ${name}${title.trim() ? ` ("${title.trim().slice(0, 60)}")` : ""}${words ? `: ${words.slice(0, 120)}` : ""}${/log ?in|sign ?in|password|login/i.test(t) ? ". It looks like a sign in page: check the mikva username and password in the add-on settings." : "."}`;
+          break;
+        }
+        return { text: t };
+      }
       catch (e) { why = e.message; }
     }
     log("warn", `mikva controller: couldn't read ${name}: ${why}`);

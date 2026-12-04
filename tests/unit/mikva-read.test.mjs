@@ -49,7 +49,15 @@ test("when the file can't be read, it says why instead of 'none found'", async (
   assert.equal(r.presets.filter((p) => p.used).length, 0);
   assert.match(r.presetsWhy, /didn't answer/);
   const { m: m2 } = box({ "state.xml": STATE, "mikvalog.txt": "" });
-  assert.match((await m2.read()).presetsWhy, /has no mikvapre\.txt/);
+  assert.match((await m2.read()).presetsWhy, /sent a web page instead of mikvapre\.txt: not found\.$/);
+  const { m: m3 } = box({ "state.xml": STATE, "mikvapre.txt": "<html><head><title>Login</title></head><body><form>Password <input type=password></form></body></html>", "mikvalog.txt": "" });
+  assert.match((await m3.read()).presetsWhy, /\("Login"\).*sign in page: check the mikva username and password/);
+});
+
+test("a wrong username or password is named as such", async () => {
+  const fetchImpl = async (u) => (u.endsWith("state.xml") ? { ok: true, status: 200, text: async () => STATE } : { ok: false, status: 401, headers: { get: () => 'Digest realm="x"' }, text: async () => "" });
+  const r = await createMikva({ url: "192.0.2.7", password: "x", fetchImpl }).read();
+  assert.match(r.presetsWhy, /didn't accept the mikva username and password.*kind of sign in/);
 });
 
 test("the address works with or without a page name after it", async () => {
