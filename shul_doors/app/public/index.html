@@ -66,6 +66,10 @@ textarea{width:100%;min-height:90px;font-family:var(--f-mono);font-size:12px}
 input[type=number]{width:72px}
 .clashwarn p{margin:6px 0}
 .cagree{display:inline-flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap;flex:none}.clashwarn .btn{margin-top:6px}
+.ywbox{background:var(--surface);border-radius:12px;padding:14px 16px;margin-bottom:12px;font-size:14px}
+.ywbox p{margin:4px 0 0;color:var(--muted)}.ywbox .ywl{margin:10px 0 0;padding:0;list-style:none}
+.ywbox .ywl li{padding:8px 0;border-top:1px solid var(--line)}.ywbox .ywl li span{display:block;color:var(--muted);font-size:13px}
+.ywbox .tline{margin-top:12px}
 .warnbox{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:14px}
 .warnbox ul{margin:6px 0 0;padding-left:18px}
 .okbox{background:var(--ok-soft);color:var(--ok);border-radius:8px;padding:8px 14px;margin-bottom:12px;font-size:14px}
@@ -2584,6 +2588,7 @@ button.hv-tile{cursor:pointer}button.hv-tile:hover{background:color-mix(in srgb,
 
   <section id="tab-rules" hidden>
     <div id="rlClash" hidden></div>
+    <div id="rlYield" hidden></div>
     <p class="notice editor-note">You see rules for your doors. You can change a rule only if you may edit every door in it.</p>
     <div class="searchbar">
       <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="rqSearch" type="search" placeholder="Search rules" aria-label="Search rules by name, number, door or holiday"></label>
@@ -3452,6 +3457,14 @@ function givesWay(r,info,door,seen){
   }
   return false;
 }
+// With S.yieldWhile on, the losing rule steps aside only while the winner runs: both are
+// kept, and the winner ranks above it minute by minute (daySegments), so the loser
+// still runs before and after. yieldsTo: does L give way to W on this door?
+function yieldsTo(L,W,door){return (L.yields||[]).some(y=>String(y.id)===String(W.id)&&!(y.doors&&y.doors.length&&!y.doors.includes(door)))}
+// how far up the "overrides" chain each rule is among the ones running: a winner ranks above its losers
+function yieldLevels(rules,door){const lv=new Map();rules.forEach(r=>lv.set(r,0));
+  for(let k=0;k<rules.length;k++){let ch=false;rules.forEach(L=>rules.forEach(W=>{if(L!==W&&yieldsTo(L,W,door)&&lv.get(W)<=lv.get(L)&&lv.get(L)<rules.length){lv.set(W,lv.get(L)+1);ch=true}}));if(!ch)break}
+  return lv}
 function secOf(r,door){return (door?isPk(door):((r.doors||[]).length&&r.doors.every(isPk)))?"parking":"doors"}
 function hasKey(info,k,sec){if(info.keys.has(k))return true;if(!sec)return false;const i=k.indexOf(":"),h=k.slice(0,i);return (h==="ev"||h==="type")&&info.keys.has(h+"@"+sec+k.slice(i))}
 function evalRule(r,info,door,seen){
@@ -3467,7 +3480,7 @@ function evalRule(r,info,door,seen){
   if(x.wd.includes(info.w)) return null;
   // the plain week (what goes into each door's weekly schedule) only uses weekday rules;
   // anything tied to dates, Hebrew dates or holidays is sent separately as one-time overrides
-  if(info.plain) return r.inc.wd.includes(info.w)&&!givesWay(r,info,door,seen)?{score:10+(r.rabbi!=="any"?10:0)+(r.season!=="any"?5:0),via:WDN[info.w]}:null;
+  if(info.plain) return r.inc.wd.includes(info.w)&&(S.yieldWhile||!givesWay(r,info,door,seen))?{score:10+(r.rabbi!=="any"?10:0)+(r.season!=="any"?5:0),via:WDN[info.w]}:null;
   if(x.fest.some(k=>hasKey(info,k,sec))) return null;
   if(x.dates.some(d=>dateMatch(d,info.s))) return null;
   if(x.hr.some(hr=>hrMatches(hr,info.h,info.s))) return null;
@@ -3478,7 +3491,7 @@ function evalRule(r,info,door,seen){
   n.fest.forEach(k=>{ if(hasKey(info,k,sec)&&keyRank(k)>best){best=keyRank(k);via=keyLabel(k)} });
   n.dates.forEach(d=>{ const r=d.yearly?55:100; if(dateMatch(d,info.s)&&r>best){best=r;via=dateText(d)} });
   if(best<0) return null;
-  if(givesWay(r,info,door,seen)) return null;
+  if(!S.yieldWhile&&givesWay(r,info,door,seen)) return null;
   return {score:best+sitBonus(r)+(r.rabbi!=="any"?10:0)+(r.season!=="any"?5:0),via};
 }
 function staticScore(r){
@@ -3545,6 +3558,7 @@ function scanAll(doors,from,days,real){
       for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length&&list[j].st<list[i].en;j++){
         const A=list[i],B=list[j];
         if(A.x.r.id===B.x.r.id||A.x.sc!==B.x.sc) continue;
+        if(S.yieldWhile&&(yieldsTo(A.x.r,B.x.r,door)||yieldsTo(B.x.r,A.x.r,door))) continue;
         const off=daysBetween(from,B.s)*1440;
         const ids=[A.x.r.id,B.x.r.id].map(String).sort(),key=door+"|"+B.s+"|"+ids.join("-");
         if(seen.has(key))continue;seen.add(key);
@@ -3730,7 +3744,8 @@ function daySegments(door,s){
   resolve(door,info).forEach(x=>cand.push({a:x.a,b:Math.min(x.b,1440),r:x.r,pr:x.sc,src:x.via,end:x}));
   if(!NO_OV) overridesFor(door,s).forEach(o=>cand.push({a:o.a,b:o.b,ov:o.o,pr:1000}));
   const slot=new Array(1440).fill(null);
-  cand.forEach(c=>{const rank=c.ov?1e6:c.pr*1e4+((c.r&&c.r.mode==="Lockdown")?5000:0)-((c.end&&c.end.ord)||0);
+  const lv=S.yieldWhile?yieldLevels([...new Set(cand.filter(c=>c.r).map(c=>c.r))],door):null;
+  cand.forEach(c=>{const rank=c.ov?1e6:c.pr*1e4+((c.r&&c.r.mode==="Lockdown")?5000:0)+(lv&&c.r?lv.get(c.r)*1000:0)-((c.end&&c.end.ord)||0);
     for(let m=Math.max(0,c.a);m<Math.min(1440,c.b);m++){const cur=slot[m];if(!cur||rank>cur.rank)slot[m]={c,rank}}});
   const dc={r:DEF_RULE(door),isDef:true};
   for(let m=0;m<1440;m++) if(!slot[m]) slot[m]={c:dc,rank:-1};
@@ -3872,6 +3887,41 @@ function openClashes(){
   const k=JSON.stringify([todayNY(),S.rules,S.groups,S.situations,S.hdates,S.gdates,S.events,S.doors.map(d=>d.id)]);
   if(k!==CLASH_KEY){CLASH_KEY=k;CLASH_PAIRS=clashPairs(scanAll(S.doors.map(d=>d.id),todayNY(),365))}
   return CLASH_PAIRS}
+// ---- overrides only while the winning rule runs: what changes on these doors, then a switch ----
+// Old way: a rule that gives way is off all day when the winner runs. New way (S.yieldWhile):
+// it steps aside only while the winner runs. The list compares both, minute by minute.
+function yieldPreview(days){
+  days=days||60;const doors=new Set();S.rules.forEach(r=>(r.yields||[]).length&&expandDoors(r.doors).forEach(d=>doors.add(d)));
+  const from=nyDate(Date.now()),keep=S.yieldWhile,keepOv=NO_OV,g=new Map();
+  const per=segs=>{const a=new Array(1440);segs.forEach(x=>{for(let m=x.a;m<x.b;m++)a[m]=x.c});return a};
+  const lbl=c=>c.isDef?"no rule":rn(c.r);
+  NO_OV=true;
+  try{
+    for(const door of doors)for(let i=0;i<days;i++){const s=addDays(from,i);
+      S.yieldWhile=false;DI_CACHE=null;const A=per(daySegments(door,s));
+      S.yieldWhile=true;DI_CACHE=null;const B=per(daySegments(door,s));
+      for(let m=0;m<1440;){if(A[m].r.mode===B[m].r.mode){m++;continue}
+        let e=m+1;while(e<1440&&A[e]===A[m]&&B[e]===B[m])e++;
+        const k=[door,m,e,A[m].r.mode,B[m].r.mode,lbl(A[m]),lbl(B[m])].join("|");
+        if(!g.has(k))g.set(k,{door,a:m,b:e,was:A[m],now:B[m],dates:[]});g.get(k).dates.push(s);m=e}
+    }
+  }finally{S.yieldWhile=keep;NO_OV=keepOv;DI_CACHE=null}
+  return [...g.values()].sort((x,y)=>x.dates[0].localeCompare(y.dates[0])||doorName(x.door).localeCompare(doorName(y.door))||x.a-y.a);
+}
+let YW_OPEN=false;
+function renderYieldBanner(){
+  const el=$("#rlYield");if(!el)return;
+  if(S.yieldWhile||!isAdmin()||!S.rules.some(r=>(r.yields||[]).length)){el.hidden=true;el.innerHTML="";return}
+  const dl=d=>{const t=x=>`${WDN[dow(x)]}, ${shortDate(x).replace(/, \d{4}$/,"")}`;return d.length>3?`${d.slice(0,3).map(t).join(", ")} and ${d.length-3} more`:d.map(t).join(", ")};
+  const L=YW_OPEN?yieldPreview(60):null;
+  el.hidden=false;
+  el.innerHTML=`<div class="ywbox"><b>Overrides: only while the winning rule runs</b>
+    <p>Today, when one rule overrides another, the other rule is off for the whole day. After the switch it steps aside only while the winning rule runs, and works as usual before and after.</p>
+    ${L?(L.length?`<ul class="ywl">${L.map(x=>`<li><b>${esc(doorName(x.door))}: ${esc(fmt(x.a))} to ${esc(fmt(x.b))}</b><span>${esc(dl(x.dates))}</span><span>Now: ${esc(modeLabel(x.was.r.mode))} (${esc(x.was.isDef?"no rule, the door's default":rn(x.was.r))})</span><span>After: ${esc(modeLabel(x.now.r.mode))} (${esc(x.now.isDef?"no rule, the door's default":rn(x.now.r))})</span></li>`).join("")}</ul><p>The next 60 days. Nothing else changes.</p>`:`<p><b>Nothing changes on your doors in the next 60 days.</b></p>`):""}
+    <div class="tline">${L?`<button class="btn sm pri" type="button" data-ywgo>Switch now</button>`:`<button class="btn sm" type="button" data-ywsee>See what changes</button>`}</div></div>`;
+  el.querySelector("[data-ywsee]")?.addEventListener("click",()=>{YW_OPEN=true;renderYieldBanner()});
+  el.querySelector("[data-ywgo]")?.addEventListener("click",()=>{S.yieldWhile=true;save();toast("Switched. Overrides now last only while the winning rule runs.");renderRules()});
+}
 function renderClashBanner(){
   const el=$("#rlClash");if(!el||el.dataset.choosing)return;
   const P=openClashes().filter(p=>canSeeRule(p.a)||canSeeRule(p.b));
@@ -3892,7 +3942,7 @@ function ruleArea(r){const g=r.doors.find(x=>x.startsWith("g:"));if(g){const G=S
   const ids=expandDoors(r.doors);let best=null,bn=0;S.groups.forEach(G=>{const n=ids.filter(id=>G.doors.includes(id)).length;if(n>bn||(n===bn&&best&&n&&G.doors.length<best.doors.length)){best=G;bn=n}});
   return best&&bn?best.name:"Other doors"}
 function renderRules(){
-  renderClashBanner();try{rqFDot()}catch(e){}
+  renderClashBanner();renderYieldBanner();try{rqFDot()}catch(e){}
   const vis=[...S.rules].filter(canSeeRule).filter(r=>!((r.doors||[]).length&&r.doors.every(isPk)));   // parking times live on the Parking page
   const fd=$("#rqDoorF").value, fm=$("#rqModeF").value, q=$("#rqSearch").value.trim().toLowerCase();
   $("#rqModeF").innerHTML=`<option value="">Any door state</option>`+MODES.map(m=>`<option value="${esc(m)}"${fm===m?" selected":""}>${esc(modeLabel(m))}</option>`).join("");
