@@ -69,6 +69,11 @@ const BUGS = [
   ["lib/hvac.js", "if (x.start <= t) {", "if (true) {", "a hold set for later starts right away"],
   ["lib/hvac.js", 'return (st().hvLock || {})[serial] ? entries.map((e) => ({ ...e, keypad: "Off" })) : entries;', "return entries;", "a locked keypad comes unlocked at the next schedule change"],
   ["lib/hvac.js", 'const r = await act(t, what, () => pelican.set(serial, { keypad: val }));', 'const r = await act(t, what, () => pelican.set(serial, { keypad: val, schedule: "Off" }));', "locking the keypad stops the schedule (turns into a hold)"],
+  // mikva magnet controller
+  ["lib/mikva.js", "\\|([^|\\r\\n]*)\\|", "\\|([^|\\s]*)\\|", "a custom schedule name with a space in it is lost"],
+  ["lib/mikva.js", "for (let i = 0; i < 2; i++)", "for (let i = 0; i < 1; i++)", "a slow custom schedule file isn't tried again"],
+  ["lib/mikva.js", "presetsWhy: pre.why || \"\"", "presetsWhy: \"\"", "an unread custom schedule file shows as none found"],
+  ["lib/mikva.js", "/\\/([\\w.-]+\\.html?)?$/i", "/\\/(index\\.html?)?$/i", "a page name after the controller address breaks it"],
 ];
 const UI_BUGS = [
   ["public/index.html", "if(seen){const A=Math.max(t,seen.t),B=Math.min(t+h,seen.b);if(B-A>120){t=A;h=B-A}}", "", "pop-ups placed under Home Assistant's top bar or below the screen again (fixed in 0.4.17)", "ui"],
