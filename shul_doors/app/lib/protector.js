@@ -6,7 +6,7 @@ const http = require("http"), https = require("https");
 
 class ProtectorError extends Error {}
 
-function makeClient({ baseUrl, username, password, partitionId = null, log = () => {} }) {
+function makeClient({ baseUrl, username, password, partitionId = null, log = () => {}, timeoutMs = 20000, retryWaits = [3000, 10000] }) {
   let cookie = null;
   const agent = new https.Agent({ rejectUnauthorized: false, keepAlive: true });
 
@@ -16,7 +16,7 @@ function makeClient({ baseUrl, username, password, partitionId = null, log = () 
     const body = json === undefined ? null : Buffer.from(JSON.stringify(json));
     const lib = u.protocol === "https:" ? https : http;
     return new Promise((resolve, reject) => {
-      const req = lib.request(u, { method, agent: u.protocol === "https:" ? agent : undefined, timeout: 20000,
+      const req = lib.request(u, { method, agent: u.protocol === "https:" ? agent : undefined, timeout: timeoutMs,
         headers: { "Content-Type": "application/json", ...(body ? { "Content-Length": body.length } : {}), ...(cookie ? { Cookie: `ss-id=${cookie}` } : {}) } },
         (res) => { const chunks = []; res.on("data", (c) => chunks.push(c)); res.on("end", () => {
           const text = Buffer.concat(chunks).toString("utf8");
@@ -30,8 +30,30 @@ function makeClient({ baseUrl, username, password, partitionId = null, log = () 
     });
   }
 
+  // The server sometimes doesn't answer for a moment (seen once on a morning sign in).
+  // Asking again is safe for reads, the sign in and PUTs (same result twice), so those
+  // get two more tries. New overrides and deletes are never repeated blindly.
+  async function patient(method, path, opts) {
+    for (let i = 0; ; i++) {
+      try { return await raw(method, path, opts); }
+      catch (e) {
+        if (i >= retryWaits.length) throw e;
+        log("warn", `Protector.Net didn't answer ${method} ${path} (${e.message}), trying again`);
+        await new Promise((ok) => setTimeout(ok, retryWaits[i]));
+      }
+    }
+  }
+  const safe = (method, path) => method === "GET" || method === "PUT" || path === "/auth";
+  const send = (method, path, opts) => (safe(method, path) ? patient(method, path, opts) : raw(method, path, opts));
+  // the panel's own reason ({"ResponseStatus":{"Message":"..."}}), not the raw answer
+  function why(d) {
+    const rs = d && typeof d === "object" && (d.ResponseStatus || d.responseStatus);
+    if (rs && (rs.Message || rs.ErrorCode)) return String(rs.Message || rs.ErrorCode).slice(0, 300);
+    return typeof d === "string" ? d.slice(0, 200) : JSON.stringify(d).slice(0, 200);
+  }
+
   async function login() {
-    const r = await raw("POST", "/auth", { json: { Username: username, Password: password } });
+    const r = await send("POST", "/auth", { json: { Username: username, Password: password } });
     if (r.status === 401 || r.status === 403) throw new ProtectorError("Protector.Net rejected the username or password");
     if (r.status >= 400) throw new ProtectorError(`login failed (${r.status})`);
     const sc = [].concat(r.headers["set-cookie"] || []).map((c) => /ss-id=([^;]+)/.exec(c)).find(Boolean);
@@ -41,9 +63,9 @@ function makeClient({ baseUrl, username, password, partitionId = null, log = () 
 
   async function call(method, path, opts) {
     if (!cookie) await login();
-    let r = await raw(method, path, opts);
-    if (r.status === 401) { await login(); r = await raw(method, path, opts); }
-    if (r.status >= 400) throw new ProtectorError(`${method} ${path} -> ${r.status} ${typeof r.data === "string" ? r.data.slice(0, 200) : JSON.stringify(r.data).slice(0, 200)}`);
+    let r = await send(method, path, opts);
+    if (r.status === 401) { await login(); r = await send(method, path, opts); }
+    if (r.status >= 400) throw new ProtectorError(`${method} ${path} -> ${r.status}: ${why(r.data)}`);
     return r.data;
   }
   const results = (d) => (Array.isArray(d) ? d : (d && d.Results) || []);

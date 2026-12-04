@@ -398,7 +398,7 @@ function clashNotes() {
 async function alertsAfterRun(r, clashes) {
   const a = (state && state.alerts) || {};
   if (!sms) return;
-  if (a.push && r.errors && r.errors.length) await sms.alertOnce(state, "err:" + r.errors[0].slice(0, 80), `Shul Manager could not finish updating the doors: ${r.errors[0].slice(0, 160)}. The doors keep running on their last schedule.`, "problem");
+  if (a.push && r.errors && r.errors.length) await sms.alertOnce(state, "err:" + r.errors[0].slice(0, 80), `Shul Manager could not finish updating the doors: ${r.errors[0].slice(0, 320)}. The doors keep running on their last schedule.`, "problem");
   if (a.conflicts) for (const c of clashes.slice(0, 2)) await sms.alertOnce(state, "clash:" + c.slice(0, 120), "Two door rules overlap and need a choice in Shul Manager (Rules page).", "clash", 24 * 3600e3);
 }
 // a door held open: Home Assistant's door sensors (open = "on") are read every minute
