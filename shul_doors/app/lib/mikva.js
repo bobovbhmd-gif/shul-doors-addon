@@ -34,6 +34,9 @@ function createMikva({ url, username = "admin", password = "", log = () => {}, f
   const jar = {}; let sessQ = "", seen = "";
   const cookieHdr = () => Object.entries(jar).map(([k, v]) => k + "=" + v).join("; ");
   const isLoginPage = (t) => /<html/i.test(t) && /login\.php|id="loginForm"|<title>[^<]*login/i.test(t);
+  // when the sign in has run out, the controller answers a file with just "LOGGED_OUT"
+  const loggedOut = (t) => /^\s*LOGGED_?OUT\b/i.test(String(t || ""));
+  const needsSignIn = (t) => isLoginPage(t) || loggedOut(t);
   function keepCookies(r) {
     const sc = typeof r.headers?.getSetCookie === "function" ? r.headers.getSetCookie() : String(r.headers?.get?.("set-cookie") || "").split(/,(?=\s*[^;,\s]+=)/);
     sc.forEach((c) => { const m = String(c).split(";")[0].trim().match(/^([^=\s]+)=(.*)$/); if (m) jar[m[1]] = m[2]; });
@@ -75,8 +78,8 @@ function createMikva({ url, username = "admin", password = "", log = () => {}, f
     for (let i = 0; i < 2; i++) {
       try {
         let t = await get(name, 9000);
-        if (isLoginPage(t) && !signed) { signed = true; try { await signIn(); } catch (e) { why = e.message; break; } t = await get(name, 9000); }
-        if (isLoginPage(t)) { why = `Shul Manager signed in to the controller (${seen}), but it still asked for a sign in.`; break; }
+        if (needsSignIn(t) && !signed) { signed = true; Object.keys(jar).forEach((k) => delete jar[k]); sessQ = ""; try { await signIn(); } catch (e) { why = e.message; break; } t = await get(name, 9000); }
+        if (needsSignIn(t)) { why = `Shul Manager signed in to the controller (${seen}), but it still asked for a sign in.`; break; }
         if (/<html/i.test(t)) {   // a web page instead of the file: say what it was, so the cause can be found
           const title = (t.match(/<title[^>]*>([^<]*)/i) || [])[1] || "", words = t.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
           why = `The controller sent a web page instead of ${name}${title.trim() ? ` ("${title.trim().slice(0, 60)}")` : ""}${words ? `: ${words.slice(0, 120)}` : ""}${/log ?in|sign ?in|password|login/i.test(t) ? ". It looks like a sign in page: check the mikva username and password in the add-on settings." : "."}`;
