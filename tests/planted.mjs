@@ -94,6 +94,7 @@ const UI_BUGS = [
   ["public/index.html", "if(seen){const A=Math.max(t,seen.t),B=Math.min(t+h,seen.b);if(B-A>120){t=A;h=B-A}}", "", "pop-ups placed under Home Assistant's top bar or below the screen again (fixed in 0.4.17)", "ui"],
   ["public/index.html", "const measure=()=>{try{if(!sent", "const measure=()=>{return;try{if(!sent", "the visible part never measured afresh (only when the amount on screen changes)", "ui"],
   ["public/index.html", '<footer class="mkfoot"><button type="button" class="btn pri mkGoB">Save</button></footer>', "", "the mikva window has no Save button at the bottom again (Done hid under Home Assistant\'s bar)", "ui"],
+  ["public/index.html", "${bands.slice().sort((x,y)=>x.hour*60+x.min-(y.hour*60+y.min)).map(", "${bands.map(", "the air handler's on/off times shown out of clock order", "ui"],
   ["public/index.html", ".ph-txt{min-width:0;max-width:100%}", "", "phone pages scroll sideways again (fixed in 0.4.15)", "ui"],
   ["public/index.html", 'if(t==="activity")renderLog();', 'if(t==="activity"){renderLog();null.x}', "a script error on the Activity screen", "ui"],
   ["public/index.html", 'const n=$("#hvSearch");if(n){n.focus();', 'const n=$("#hvSearch");if(0){n.focus();', "typing in the HVAC search loses the box after each letter", "ui"],

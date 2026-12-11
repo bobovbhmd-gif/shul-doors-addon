@@ -247,3 +247,22 @@ test("Mikva temperature: a special day saves from the Save button at the bottom 
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("Mikva air handler tab: readings, a failed sensor says No reading, on/off times in clock order (phone)", async () => {
+  const page = await newPage(390, 844);
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.route(`http://127.0.0.1:${port}/api/ahu`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, at: Date.now(), supplyAir: 58.5, returnAir: 72.4, ambient: 68.1, outside: null, ambientRH: 38.2, coil: 60.3,
+    bands: [{ n: 1, hour: 3, min: 0, on: true }, { n: 2, hour: 19, min: 0, on: false }, { n: 3, hour: 16, min: 0, on: true }] }) }));
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.waitForFunction(() => typeof showTab === "function");
+  await page.evaluate(() => { showTab("mtemp"); MTT = "air"; renderMt(); });
+  await page.waitForSelector(".ahu");
+  const t = await page.locator(".ahu").innerText();
+  assert.match(t, /68\.1/);
+  assert.match(t, /Outside\s*No reading/);
+  const times = await page.locator(".ahu-bd").allInnerTexts();
+  assert.deepEqual(times.map((x) => x.replace(/\s+/g, " ").trim()), ["3:00 AM On", "4:00 PM On", "7:00 PM Off"]);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
