@@ -26,6 +26,7 @@ const { createWeather } = require("./lib/weather");
 const { createLights } = require("./lib/lights");
 const { createMtemp, createTempLog, usualRate, nyParts, nextChange } = require("./lib/mtemp");
 const sched = require("./lib/sched");
+const bacnet = require("./lib/bacnet");
 
 const DATA = process.env.SD_DATA || "/data";
 const PORT = +process.env.SD_PORT || 8099;
@@ -847,6 +848,13 @@ async function ctrlApi(req, res, p, u) {
       // read it back so what's shown is what the thermostat really has
       const back = await mtemp.getSchedule(x);
       return send(res, 200, { ok: true, week: back.week });
+    }
+    if (req.method === "POST" && p === "/api/bacnet/scan") {
+      // read only: finds BACnet devices and reads their name, vendor and model
+      if (!meAdmin(req)) return send(res, 403, { error: "Only a super admin can scan for BACnet devices." });
+      const b = (await readBody(req)) || {}, nets = (Array.isArray(b.nets) ? b.nets : [b.nets]).map(String).filter((x) => bacnet.hosts(x).length).slice(0, 4);
+      if (!nets.length) return send(res, 200, { ok: false, error: "Give the network to scan, like 192.168.1.0/24." });
+      return send(res, 200, { nets, ...(await bacnet.scan({ nets, wait: Math.min(8000, Math.max(1000, +b.wait || 3000)) })) });
     }
     if (req.method === "POST" && p === "/api/mtemp/apply") {
       if (!meAdmin(req)) return send(res, 403, { error: "Only a super admin can change the thermostat schedules." });
