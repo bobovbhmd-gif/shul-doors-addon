@@ -1538,7 +1538,7 @@ const server = http.createServer((req, res) => {
     return send(res, 200, { visits: (store.visits || []).filter((x) => !who || x.u === who) });
   }
   if (p === "/api/chats" || p.startsWith("/api/chats/") || p === "/api/memory" || p === "/api/seen") { chatApi(req, res, p); return; }
-  if (p === "/api/controllers" || p.startsWith("/api/controllers/") || p.startsWith("/api/mikva") || p.startsWith("/api/mtemp") || p.startsWith("/api/parking") || p.startsWith("/api/hvac") || p.startsWith("/api/lights") || p === "/api/weather" || p.startsWith("/api/logins")) { ctrlApi(req, res, p, u); return; }
+  if (p === "/api/controllers" || p.startsWith("/api/controllers/") || p.startsWith("/api/mikva") || p.startsWith("/api/mtemp") || p.startsWith("/api/parking") || p.startsWith("/api/hvac") || p.startsWith("/api/lights") || p === "/api/weather" || p.startsWith("/api/logins") || p.startsWith("/api/bacnet")) { ctrlApi(req, res, p, u); return; }
   if (req.method === "GET" && p === "/api/status" && haUser(req)) visit(personOf(req));
   if (req.method === "GET" && p === "/api/status") return send(res, 200, { problem: stateProblem, mode: opts.mode, pilotDoors, version, last: lastReport && { at: lastReport.at, ok: lastReport.ok, actions: lastReport.actions, errors: lastReport.errors, warnings: lastReport.warnings, loadedThrough: lastReport.loadedThrough, compare: lastReport.compare }, codes: codeStatus() });
   if (req.method === "GET" && p === "/api/report") {
