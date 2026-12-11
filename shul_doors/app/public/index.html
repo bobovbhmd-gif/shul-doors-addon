@@ -2016,37 +2016,30 @@ details.skip>summary.gh,details.more>summary.gh{cursor:pointer}
 .mt-st.heat{background:color-mix(in srgb,var(--o) 15%,transparent);color:var(--o)}
 .mt-st.ok{background:var(--ok-soft);color:var(--ok)}.mt-st.bad{background:color-mix(in srgb,var(--r) 12%,transparent);color:var(--r)}
 .mt-now{font-size:44px;font-weight:700;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
-.ahu{background:linear-gradient(159deg,#271252 0%,#36206b 55%,#2b1757 100%);border-radius:22px;padding:18px 18px 16px;color:#efeaf8;box-shadow:0 12px 34px rgba(26,12,52,.3)}
-.ahu-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.ahu-name{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px}
-.ahu-dot{width:9px;height:9px;border-radius:50%;background:#37d17a;box-shadow:0 0 0 4px rgba(55,209,122,.16)}
-.ahu-dot.off{background:#9a8fb5;box-shadow:0 0 0 4px rgba(154,143,181,.14)}
-.ahu-mode{font-size:13px;font-weight:600;padding:5px 13px;border-radius:999px;background:rgba(255,255,255,.1);color:#ded5f3}
-.ahu-cool .ahu-mode{background:rgba(120,160,255,.24);color:#b7ccff}
-.ahu-heat .ahu-mode{background:rgba(255,130,190,.24);color:#ffbadd}
-.ahu-fan .ahu-mode{background:rgba(176,140,255,.24);color:#d6c2ff}
-.ahu-off .ahu-mode{background:rgba(255,255,255,.08);color:#c4bcd8}
-.ahu-hero{text-align:center;padding:16px 0 20px}
-.ahu-big{font-size:72px;font-weight:700;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums;color:#c9b6ff}
-.ahu-big span{font-size:30px;font-weight:600;color:#a699c4;margin-left:1px}
-.ahu-heroL{color:#a699c4;font-size:13.5px;margin-top:7px}
-.ahu-cool .ahu-big{color:#b7ccff}.ahu-heat .ahu-big{color:#ffbadd}.ahu-fan .ahu-big{color:#d6c2ff}.ahu-off .ahu-big{color:#d7d0e6}
-.ahu-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
-.ahu-t{background:rgba(255,255,255,.07);border-radius:14px;padding:11px 10px;display:flex;flex-direction:column;gap:4px}
-.ahu-l{font-size:11.5px;color:#a699c4;font-weight:600}
-.ahu-v{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;color:#f3eefc}
-.ahu-v i{font-style:normal;font-size:12px;color:#a699c4;margin-left:1px}
-.ahu-t.na .ahu-v{color:#a699c4;font-size:14px!important}
-.ahu-f{font-size:10.5px;color:#ff9db9}
-.ahu-sec{margin:16px 0 9px;font-size:13px;font-weight:600;color:#d2c8e8}
-.ahu-bands{display:flex;flex-wrap:wrap;gap:7px}
-.ahu-bd{font-size:12.5px;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.08);color:#bcb2d4;font-variant-numeric:tabular-nums}
-.ahu-bd b{color:#efeaf8;margin-left:2px;font-weight:700}
-.ahu-bd.on{background:rgba(55,209,122,.17);color:#8ee8b3}.ahu-bd.on b{color:#b6f1cf}
-.ahu-bd.at{box-shadow:0 0 0 2px rgba(220,205,255,.7)}
-.ahu-foot{margin-top:15px;font-size:12px;color:#9c90ba;line-height:1.5}
-@media (max-width:600px){.ahu{padding:15px 14px 14px}.ahu-stats{grid-template-columns:repeat(3,1fr);gap:8px}.ahu-big{font-size:58px}.ahu-big span{font-size:25px}.ahu-t{padding:10px}.ahu-v{font-size:19px}}
-@media (min-width:601px){.ahu-t{padding:11px;gap:4px}.ahu-v{font-size:25px}.ahu-v i{font-size:14px}}
+/* mikva air handler: the HVAC page's CoolMaster look (plum, orange accent) */
+.ahu.cmx{background:linear-gradient(180deg,#2d1a2b,#241522 70%);border-radius:16px;padding:0 0 16px;margin:0;overflow:hidden}
+.ahu-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:12px 14px;background:linear-gradient(180deg,var(--cm-top),#3a1733);border-bottom:1px solid var(--line)}
+.ahu-name{grid-column:2;text-align:center;font-weight:600;font-size:16px;color:#fff;line-height:1.2}
+.ahu-name small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.ahu-mode{grid-column:3;justify-self:end;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--surface2);color:var(--muted)}
+.ahu-hero{text-align:center;padding:22px 0 18px}
+.ahu-big{font-size:76px;font-weight:300;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;color:#fff}
+.ahu-big span{font-size:24px;font-weight:400;vertical-align:top;margin-left:2px;color:var(--fg)}
+.ahu-heroL{color:var(--muted);font-size:13.5px;margin-top:8px}
+.ahu-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:0 14px}
+.ahu-t{background:var(--surface);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.ahu-l{font-size:12px;color:var(--muted)}
+.ahu-v{font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--fg)}
+.ahu-v i{font-style:normal;font-size:12px;color:var(--muted);margin-left:1px}
+.ahu-t.na .ahu-v{color:var(--muted);font-size:14px!important}
+.ahu-f{font-size:11px;color:var(--accent)}
+.ahu-sec{margin:18px 14px 8px;font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ahu-bands{display:flex;flex-direction:column;gap:6px;padding:0 14px}
+.ahu-bd{display:flex;justify-content:space-between;align-items:center;font-size:14.5px;padding:11px 12px;border-radius:6px;background:var(--surface);color:var(--fg);font-variant-numeric:tabular-nums}
+.ahu-bd b{font-size:12.5px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--surface2);color:var(--muted)}
+.ahu-bd.on b{background:var(--accent);color:#fff}
+.ahu-foot{margin:14px 14px 0;font-size:12px;color:var(--muted);line-height:1.5}
+@media (max-width:600px){.ahu-stats{grid-template-columns:repeat(3,1fr)}.ahu-big{font-size:68px}.ahu-v{font-size:20px}}
 
 .mt-now span{font-size:20px;font-weight:600;color:var(--muted);margin-left:2px}
 .mt-set{display:flex;align-items:center;gap:10px;background:var(--fill);border-radius:12px;padding:6px 6px 6px 12px}
@@ -5449,10 +5442,10 @@ function ahuHtml(){ahuLoad();const a=AHU;
   const bands=(a.bands||[]),nb=null,on=null,mode={k:"fan",label:"Reading only"};
   const hero=a.ambient!=null?a.ambient:(a.returnAir!=null?a.returnAir:a.supplyAir);
   const tiles=[ahuTile("Supply air",a.supplyAir,"°"),ahuTile("Return air",a.returnAir,"°"),ahuTile("Outside",a.outside,"°"),ahuTile("Humidity",a.ambientRH,"%"),ahuTile("Coil",a.coil,"°")].join("");
-  const sched=bands.length?`<div class="ahu-sec">The unit's own on/off times</div><div class="ahu-bands">${bands.slice().sort((x,y)=>x.hour*60+x.min-(y.hour*60+y.min)).map(bd=>`<span class="ahu-bd ${bd.on?"on":"off"}${nb&&bd.n===nb.n?" at":""}">${ahu12(bd.hour,bd.min)} <b>${bd.on?"On":"Off"}</b></span>`).join("")}</div>`:"";
+  const sched=bands.length?`<div class="ahu-sec">The unit's own on and off times</div><div class="ahu-bands">${bands.slice().sort((x,y)=>x.hour*60+x.min-(y.hour*60+y.min)).map(bd=>`<span class="ahu-bd ${bd.on?"on":"off"}${nb&&bd.n===nb.n?" at":""}">${ahu12(bd.hour,bd.min)} <b>${bd.on?"On":"Off"}</b></span>`).join("")}</div>`:"";
   const when=a.at?new Date(a.at):null;
-  return `<div class="ahu ahu-${mode.k}">
-    <div class="ahu-head"><div class="ahu-name"><span class="ahu-dot ${on===false?"off":"on"}"></span>Mikva air handler</div><span class="ahu-mode">${mode.label}</span></div>
+  return `<div class="ahu cmx ahu-${mode.k}">
+    <div class="ahu-head"><div class="ahu-name">Air handler<small>Mikva</small></div><span class="ahu-mode">${mode.label}</span></div>
     <div class="ahu-hero"><div class="ahu-big">${hero!=null?hero.toFixed(1)+"<span>°</span>":"<span>No reading</span>"}</div><div class="ahu-heroL">Room temperature</div></div>
     <div class="ahu-stats">${tiles}</div>
     ${sched}
