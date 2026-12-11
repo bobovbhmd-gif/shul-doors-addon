@@ -94,6 +94,7 @@ const BUGS = [
   ["lib/ahulog.js", "if (first.has(sig) && !lab.name && !KNOWN[key]) { first.get(sig).also.push(a); continue; }", "", "copies of a value aren't folded under it"],
   ["lib/ahulog.js", "if (mark && mark[kind] && mark[kind][a] !== undefined && mark[kind][a] !== v) r.was = mark[kind][a];", "", "moved since the mark shows nothing"],
   ["lib/ahulog.js", "n.slice(0, 10) < cut) fs.unlinkSync", "n.slice(0, 10) < \"0\") fs.unlinkSync", "old days of the log are never deleted"],
+  ["lib/ahu.js", "  outside: 442,", "  outside: 422,", "Outside shows the air after the coil again"],
   ["lib/ahu.js", "const s = signed(w); return s <= -40 ? null : Math.round(s) / 10;", "const s = signed(w); return s <= -40 ? null : Math.round(s);", "air handler temperatures not scaled by 10"],
 ];
 const UI_BUGS = [
@@ -104,6 +105,7 @@ const UI_BUGS = [
   ["public/index.html", '<footer class="mkfoot"><button type="button" class="btn pri mkGoB">Save</button></footer>', "", "the mikva window has no Save button at the bottom again (Done hid under Home Assistant\'s bar)", "ui"],
   ["public/index.html", "${bands.slice().sort((x,y)=>x.hour*60+x.min-(y.hour*60+y.min)).map(", "${bands.map(", "the air handler's on/off times shown out of clock order", "ui"],
   ["public/index.html", 'const F={moving,mark:since,named,all:regs}[AHR_F]||moving', 'const F=regs', "All readings ignores the Moved since mark filter", "ui"],
+  ["public/index.html", "const hero=a.returnAir;", "const hero=a.outside;", "the room temperature shows the outside air", "ui"],
   ["public/index.html", ".ph-txt{min-width:0;max-width:100%}", "", "phone pages scroll sideways again (fixed in 0.4.15)", "ui"],
   ["public/index.html", 'if(t==="activity")renderLog();', 'if(t==="activity"){renderLog();null.x}', "a script error on the Activity screen", "ui"],
   ["public/index.html", 'const n=$("#hvSearch");if(n){n.focus();', 'const n=$("#hvSearch");if(0){n.focus();', "typing in the HVAC search loses the box after each letter", "ui"],

@@ -22,7 +22,7 @@ test("scaling and sensor-fault helpers", () => {
   assert.equal(_t.signed(65496), -40);
 });
 
-test("reads temperatures, humidity and bands from the unit", async () => {
+test("reads supply, return, after the coil, outside and the on/off times from the unit", async () => {
   await withUnit(async (port) => {
     const a = createAhu({ host: "127.0.0.1", port });
     assert.deepEqual(await a.test(), { ok: true });
@@ -30,9 +30,9 @@ test("reads temperatures, humidity and bands from the unit", async () => {
     assert.equal(r.ok, true);
     assert.equal(r.supplyAir, 58.5);
     assert.equal(r.returnAir, 72.4);
-    assert.equal(r.ambient, 68.1);
-    assert.equal(r.outside, 41.5);
-    assert.equal(r.ambientRH, 38.2);
+    assert.equal(r.outside, 53.8);                         // "Ambient" on the unit's screen
+    assert.equal(r.afterCoil, 64.6);
+    assert.equal(r.ambientRH, undefined);                  // 1005 isn't humidity (checked on the unit)
     assert.equal(r.activeBands, 5);
     assert.equal(r.bands.length, 5);                       // capped to the active count
     assert.deepEqual(r.bands[0], { n: 1, hour: 3, min: 0, on: true });

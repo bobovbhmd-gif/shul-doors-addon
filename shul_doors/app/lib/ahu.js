@@ -75,12 +75,12 @@ const pct = (w) => { const s = signed(w); return s < 0 || s > 1200 ? null : Math
 
 // the registers confirmed live against the unit's own screens
 const R = {
+  // checked against the unit's own screens on Dec 11: "Ambient" there is the outdoor air, and 422
+  // is the air after the coil (before the fan). 1005 and 646 did not match what they were named.
   supplyAir: 100,
-  returnAir: 417,
-  ambient: 442,
-  ambientRH: 1005,
-  outside: 422,
-  coilA: 646, coilB: 647,
+  returnAir: 417,      // the room's air coming back: shown as the room temperature
+  outside: 442,        // "Ambient Temp" on the unit's screen
+  afterCoil: 422,
   clock: 670,          // 670-675: year, month, day, hour(12h), minute, second
   bandCount: 215,
   bandsFrom: 216,      // 16 bands, 3 regs each: hour, minute, mode(1=on,0=off)
@@ -94,12 +94,11 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
   async function read() {
     if (!configured()) throw new Error("The air handler address isn't set yet.");
     const c = client();
-    // block 1: 100..179 (supply), block 2: 400..575 (return/ambient/outside + bands live below 264)
+    // block 1: 100..179 (supply), block 2: 400..575 (return, after the coil, outside)
     const b100 = await c.readHolding(100, 120);     // 100..219  (covers supply + band count 215)
     const bBands = await c.readHolding(216, 48);     // 216..263  (16 bands x 3)
-    const b400 = await c.readHolding(400, 125);      // 400..524  (return 417, outside 422, ambient 442)
+    const b400 = await c.readHolding(400, 125);      // 400..524  (return 417, after the coil 422, outside 442)
     const b640 = await c.readHolding(640, 40);       // 640..679  (coils + clock 670..675)
-    const b1000 = await c.readHolding(1000, 7);      // 1000..1006 (ambient RH 1005)
     const at = (base, arr, reg) => arr[reg - base];
 
     const bands = [];
@@ -117,10 +116,8 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
       ok: true, at: Date.now(),
       supplyAir: temp(at(100, b100, R.supplyAir)),
       returnAir: temp(at(400, b400, R.returnAir)),
-      ambient: temp(at(400, b400, R.ambient)),
       outside: temp(at(400, b400, R.outside)),
-      ambientRH: pct(at(1000, b1000, R.ambientRH)),
-      coil: temp(at(640, b640, R.coilA)),
+      afterCoil: temp(at(400, b400, R.afterCoil)),
       clock,
       activeBands: typeof count === "number" && count <= 16 ? count : null,
       bands,
