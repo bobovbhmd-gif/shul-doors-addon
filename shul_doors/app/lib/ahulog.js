@@ -1,0 +1,102 @@
+"use strict";
+// The air handler readings log (read only). Every few minutes Shul Manager reads every value the
+// unit shares and keeps what changed, one file per day, 30 days. The log, the ranges and
+// "mark now, change one thing on the unit's own screen, see what moved" are how each value gets
+// its name. Nothing here ever writes to the unit.
+const fs = require("fs");
+const path = require("path");
+
+// names confirmed against the unit's own screens (see the handover notes)
+const KNOWN = {
+  h100: "Supply air", h417: "Return air", h442: "Room", h422: "Outside", h1005: "Room humidity",
+  h646: "Coil", h647: "Coil (second)", h670: "Unit clock: year", h671: "Unit clock: month", h672: "Unit clock: day",
+  h673: "Unit clock: hour", h674: "Unit clock: minute", h675: "Unit clock: second", h215: "Active on/off times",
+};
+for (let i = 0; i < 16; i++) { KNOWN["h" + (216 + i * 3)] = `On/off time ${i + 1}: hour`; KNOWN["h" + (217 + i * 3)] = `On/off time ${i + 1}: minute`; KNOWN["h" + (218 + i * 3)] = `On/off time ${i + 1}: on or off`; }
+
+const nyDay = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
+
+function createAhuLog({ ahu, dir, keepDays = 30, log = () => {}, labels = () => ({}) }) {
+  fs.mkdirSync(dir, { recursive: true });
+  const f = (n) => path.join(dir, n);
+  const rd = (n, d) => { try { return JSON.parse(fs.readFileSync(f(n), "utf8")); } catch { return d; } };
+  const wr = (n, v) => fs.writeFileSync(f(n), JSON.stringify(v));
+  const KS = ["h", "i", "c", "d"], KNAME = { h: "holding", i: "input", c: "coil", d: "discrete" };
+  let last = rd("last.json", null), stats = rd("stats.json", { since: 0 }), mark = rd("mark.json", null);
+  let busy = false, lastErr = "";
+
+  function note(kind, a, v, t, changed) {
+    const sk = stats[kind] || (stats[kind] = {}), st = sk[a] || (sk[a] = { min: v, max: v, n: 0, at: 0 });
+    if (v < st.min) st.min = v; if (v > st.max) st.max = v;
+    if (changed) { st.n++; st.at = t; }
+  }
+  async function tick() {
+    if (busy || !ahu.configured()) return null;
+    busy = true;
+    try {
+      const snap = await ahu.scanAll(), t = snap.t, day = nyDay(t), file = `${day}.jsonl`;
+      if (!stats.since) stats.since = t;
+      const fresh = !fs.existsSync(f(file)), ch = {};
+      let any = false;
+      for (const kind of KS) for (const [a, v] of Object.entries(snap[kind] || {})) {
+        const was = last && last[kind] ? last[kind][a] : undefined, changed = was !== undefined && was !== v;
+        note(kind, a, v, t, changed);
+        if (changed) { (ch[kind] || (ch[kind] = {}))[a] = v; any = true; }
+      }
+      if (fresh) fs.appendFileSync(f(file), JSON.stringify({ t, full: true, h: snap.h, i: snap.i, c: snap.c, d: snap.d }) + "\n");   // each day starts whole
+      else if (any) fs.appendFileSync(f(file), JSON.stringify({ t, ...ch }) + "\n");
+      last = snap; wr("last.json", last); wr("stats.json", stats); lastErr = "";
+      // keep 30 days
+      const cut = nyDay(t - keepDays * 864e5);
+      for (const n of fs.readdirSync(dir)) if (/^\d{4}-\d{2}-\d{2}\.jsonl$/.test(n) && n.slice(0, 10) < cut) fs.unlinkSync(f(n));
+      return snap;
+    } catch (e) { lastErr = e.message; log("warn", "air handler log: " + e.message); return null; }
+    finally { busy = false; }
+  }
+
+  // every value that is not zero, ever changed, or has a name; mirrors (same history as one
+  // listed earlier) are folded under it
+  function regs() {
+    const out = [], L = labels() || {}, first = new Map();
+    if (!last) return { since: stats.since || null, at: null, mark: mark && { t: mark.t }, error: lastErr, regs: [] };
+    for (const kind of KS) {
+      const addrs = Object.keys(last[kind] || {}).map(Number).sort((x, y) => x - y);
+      for (const a of addrs) {
+        const v = last[kind][a], st = (stats[kind] || {})[a] || { min: v, max: v, n: 0, at: 0 }, key = kind + a;
+        const lab = L[key] || {}, name = lab.name || KNOWN[key] || "";
+        if (!v && !st.n && !name) continue;
+        const r = { k: kind, a, v, min: st.min, max: st.max, n: st.n, at: st.at || null, name, known: !!KNOWN[key], ok: !!lab.ok };
+        if (mark && mark[kind] && mark[kind][a] !== undefined && mark[kind][a] !== v) r.was = mark[kind][a];
+        if (st.n) {
+          const sig = `${kind}|${v}|${st.min}|${st.max}|${st.n}`;
+          if (first.has(sig) && !lab.name && !KNOWN[key]) { first.get(sig).also.push(a); continue; }
+          r.also = []; first.set(sig, r);
+        }
+        out.push(r);
+      }
+    }
+    return { since: stats.since || null, at: last.t, mark: mark && { t: mark.t }, error: lastErr, gaps: last.gaps || [], regs: out };
+  }
+  function setMark() { if (!last) return null; mark = { t: last.t, h: last.h, i: last.i, c: last.c, d: last.d }; wr("mark.json", mark); return mark.t; }
+  function clearMark() { mark = null; try { fs.unlinkSync(f("mark.json")); } catch { /* none */ } }
+
+  // the changes as a spreadsheet: time, kind, register, value, value / 10, name
+  function csv(days = 7) {
+    const L = labels() || {}, rows = ["time,kind,register,value,value_div_10,name"];
+    const from = nyDay(Date.now() - (days - 1) * 864e5);
+    const files = fs.readdirSync(dir).filter((n) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(n) && n.slice(0, 10) >= from).sort();
+    const ny = (t) => new Date(t).toLocaleString("en-US", { timeZone: "America/New_York", hour12: false }).replace(",", "");
+    for (const n of files) for (const line of fs.readFileSync(f(n), "utf8").split("\n")) {
+      if (!line) continue; let e; try { e = JSON.parse(line); } catch { continue; }
+      for (const kind of KS) for (const [a, v] of Object.entries(e[kind] || {})) {
+        if (e.full && !v) continue;   // a day's first full copy: leave out the zeros
+        const key = kind + a, nm = ((L[key] || {}).name || KNOWN[key] || "").replace(/[",\n]/g, " ");
+        rows.push(`${ny(e.t)},${KNAME[kind]},${a},${v},${kind === "h" || kind === "i" ? v / 10 : ""},${nm}`);
+      }
+    }
+    return rows.join("\n") + "\n";
+  }
+  return { tick, regs, setMark, clearMark, csv };
+}
+
+module.exports = { createAhuLog, KNOWN, _t: { nyDay } };

@@ -1,0 +1,41 @@
+// Pretend Siemens Climatix air handler on Modbus TCP (made up readings), holding registers only, for tests.
+// Values are reading x10, matching the confirmed register map.
+const net=require("net");const port=+process.argv[2]||1502;
+const regs=new Array(10001).fill(0);
+const set=(a,v)=>regs[a]=((v%65536)+65536)%65536;
+set(100,585);            // supply air 58.5
+set(417,724);            // return air 72.4
+set(442,681);            // ambient 68.1
+set(422,415);            // outside 41.5
+set(646,603);set(647,601); // coil 60.3
+set(1005,382);           // ambient RH 38.2%
+set(670,2026);set(671,12);set(672,11);set(673,12);set(674,29);set(675,5); // clock
+set(215,5);              // 5 active bands
+const bands=[[3,0,1],[12,0,0],[19,0,0],[16,0,1],[20,0,0]];
+bands.forEach((b,i)=>{set(216+i*3,b[0]);set(216+i*3+1,b[1]);set(216+i*3+2,b[2]);});
+// leave an open-sensor fault example at return-air-RH-ish reg to prove fault handling elsewhere
+set(300,65496);          // -40 fault (a mirror reg, not read in summary)
+set(200,585);            // a mirror of supply air
+set(480,720);            // a made up setting that never moves
+const coils=new Array(2000).fill(0);coils[122]=1;const dins=new Array(2000).fill(0);dins[7]=1;
+// band 1's weekday grid in a made up place (a high holding register, bits Mon..Sun)
+set(7000,0b1111111);
+// "live": values move the way a running unit's do (supply air and its mirror, one on/off value)
+if(process.argv[3]==="live"){let k=0;setInterval(()=>{k++;const v=585+(k%5);set(100,v);set(200,v);coils[122]=k%2;},300).unref();}
+// addresses this unit doesn't have: any read that touches 2500..2509 is refused (Modbus error 2)
+const gap=(a,n)=>a<2510&&a+n>2500;
+net.createServer(sock=>{
+ let buf=Buffer.alloc(0);
+ sock.on("data",d=>{buf=Buffer.concat([buf,d]);
+  while(buf.length>=12){const len=buf.readUInt16BE(4);if(buf.length<6+len)break;
+   const tid=buf.readUInt16BE(0),uid=buf[6],fn=buf[7];
+   const start=buf.readUInt16BE(8),cnt=buf.readUInt16BE(10);buf=buf.subarray(6+len);
+   if((fn===3||fn===1)&&gap(start,cnt)&&fn===3){const h=Buffer.alloc(9);h.writeUInt16BE(tid,0);h.writeUInt16BE(0,2);h.writeUInt16BE(3,4);h[6]=uid;h[7]=0x83;h[8]=2;sock.write(h);continue;}
+   if(fn===4){const h=Buffer.alloc(9);h.writeUInt16BE(tid,0);h.writeUInt16BE(0,2);h.writeUInt16BE(3,4);h[6]=uid;h[7]=0x84;h[8]=1;sock.write(h);continue;}  // no input registers on this unit
+   if(fn===1||fn===2){const src=fn===1?coils:dins;const nb=Math.ceil(cnt/8),body=Buffer.alloc(1+nb);body[0]=nb;for(let i=0;i<cnt;i++)if(src[start+i])body[1+(i>>3)]|=1<<(i&7);
+    const h=Buffer.alloc(8);h.writeUInt16BE(tid,0);h.writeUInt16BE(0,2);h.writeUInt16BE(2+body.length,4);h[6]=uid;h[7]=fn;sock.write(Buffer.concat([h,body]));continue;}
+   if(fn===3){const body=Buffer.alloc(1+cnt*2);body[0]=cnt*2;for(let i=0;i<cnt;i++)body.writeUInt16BE(regs[start+i]||0,1+i*2);
+    const h=Buffer.alloc(8);h.writeUInt16BE(tid,0);h.writeUInt16BE(0,2);h.writeUInt16BE(2+body.length,4);h[6]=uid;h[7]=3;
+    sock.write(Buffer.concat([h,body]));}
+  }});
+}).listen(port,"127.0.0.1",()=>console.log("fake ahu on",port));

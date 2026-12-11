@@ -1,5 +1,5 @@
 name: Shul Manager
-version: "0.6.5"
+version: "0.6.6"
 slug: shul_doors
 description: Runs the shul's doors, the mikva magnet and the parking lot by zmanim, Jewish holidays, events and situations.
 url: https://github.com/bobovbhmd-gif/shul-doors-addon
@@ -50,6 +50,9 @@ options:
   pelican_pilot: ""
   light_mode: read
   light_pilot: ""
+  ahu_host: ""
+  ahu_port: 502
+  ahu_unit: 1
 schema:
   mode: list(practice|pilot|live|restore)
   protector_url: str?
@@ -91,3 +94,6 @@ schema:
   pelican_pilot: str?
   light_mode: list(read|pilot|live)
   light_pilot: str?
+  ahu_host: str?
+  ahu_port: port?
+  ahu_unit: int?

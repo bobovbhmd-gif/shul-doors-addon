@@ -24,6 +24,8 @@ const { createPelican } = require("./lib/pelican");
 const { createHvac } = require("./lib/hvac");
 const { createWeather } = require("./lib/weather");
 const { createLights } = require("./lib/lights");
+const { createAhu } = require("./lib/ahu");
+const { createAhuLog } = require("./lib/ahulog");
 const { createMtemp, createTempLog, usualRate, nyParts, nextChange } = require("./lib/mtemp");
 const sched = require("./lib/sched");
 const bacnet = require("./lib/bacnet");
@@ -542,6 +544,12 @@ const hvac = createHvac({ pelican, saveState: () => { try { backup(); version++;
     set: (serial, d, rows) => { try { fs.mkdirSync(file(`hvhist/${slug(serial)}`), { recursive: true }); fs.writeFileSync(file(`hvhist/${slug(serial)}/${d}.json`), JSON.stringify(rows)); } catch { /* not kept */ } } } });
 // lighting on Pelican's power modules: its own mode and pilot list, so lights and thermostats roll out separately
 const LT_MODE = ["read", "pilot", "live"].includes(opts.light_mode) ? opts.light_mode : "read";
+// the mikva air handler (Siemens Climatix, Modbus TCP on the shul LAN). Read only for now.
+const ahu = createAhu({ host: opts.ahu_host, port: opts.ahu_port, unitId: opts.ahu_unit, log });
+// every value it shares, read every 2 minutes and kept 30 days, to find out what each one is (read only)
+const ahuLog = createAhuLog({ ahu, dir: file("ahulog"), log, labels: () => (state && state.ahuLabels) || {} });
+if (ahu.configured()) { setTimeout(() => ahuLog.tick(), 20000).unref(); setInterval(() => ahuLog.tick(), +process.env.SD_AHU_LOG_MS || 120000).unref(); }
+
 const lights = createLights({ pelican, saveState: () => { try { backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version }); } catch (e) { log("warn", "lights: " + e.message); } }, engine: { info: (d) => engine.info(d), addDays: (d, n) => engine.addDays(d, n), cond: (n, x, d, sec) => engine.cond(n, x, d, sec) }, getState: () => state, getStore: () => store, save: () => writeJson("store.json", store),
   mode: () => LT_MODE, pilot: () => String(opts.light_pilot || "").split(/[,\n]+/).map((x) => x.trim()).filter(Boolean), log, note: (who, t) => activityNote(who, t), nyParts });
 let ltSyncT = null;
@@ -807,11 +815,12 @@ function meAdmin(req) { return superAdmin(haUser(req)); }
 function meCan(req, k) { if (meAdmin(req)) return true; const u = matchUser(haUser(req)); return !!(u && u.can && u.can[k]); }
 async function ctrlApi(req, res, p, u) {
   try {
-    if (req.method === "GET" && p === "/api/controllers") return send(res, 200, { mikva: mikva.status(), parking: atrium.status(), allow: { mikva: ctrlAllow("mikvaWrites"), parking: ctrlAllow("parkWrites"), mtemp: ctrlAllow("mtempWrites") }, mtemp: { configured: !!HA_URL }, logins: !!SUP_TOKEN || !!process.env.SD_HA_WS });
+    if (req.method === "GET" && p === "/api/controllers") return send(res, 200, { mikva: mikva.status(), parking: atrium.status(), allow: { mikva: ctrlAllow("mikvaWrites"), parking: ctrlAllow("parkWrites"), mtemp: ctrlAllow("mtempWrites") }, mtemp: { configured: !!HA_URL }, ahu: { configured: ahu.configured() }, logins: !!SUP_TOKEN || !!process.env.SD_HA_WS });
     if (req.method === "POST" && p === "/api/controllers/test") {
       const b = (await readBody(req)) || {};
       if (b.which === "mikva") { await mikva.read(); return send(res, 200, { ok: true }); }
       if (b.which === "parking") { const r = await atrium.test(); if (r.ok) { try { await atrium.doors(); } catch { /* shown below */ } r.info = await atrium.diag(); } return send(res, 200, r); }
+      if (b.which === "ahu") return send(res, 200, await ahu.test());
       if (b.which === "mtemp") { const l = await mtemp.list(); return send(res, 200, l.length ? { ok: true, count: l.length } : { ok: false, error: "No mikva thermostats found in Home Assistant." }); }
       if (b.which === "logins") { const l = await haAuth.list(); return send(res, 200, { ok: true, count: l.length }); }
       return send(res, 400, { error: "Which one?" });
@@ -848,6 +857,27 @@ async function ctrlApi(req, res, p, u) {
       // read it back so what's shown is what the thermostat really has
       const back = await mtemp.getSchedule(x);
       return send(res, 200, { ok: true, week: back.week });
+    }
+    if (req.method === "GET" && p === "/api/ahu") {
+      if (!ahu.configured()) return send(res, 200, { ok: false, configured: false, error: "The air handler address isn't set yet. Add it under Settings, Controllers." });
+      try { return send(res, 200, await ahu.read()); }
+      catch (e) { return send(res, 200, { ok: false, configured: true, error: e.message }); }
+    }
+    // the readings log: every value, mark and compare, names, the log as a spreadsheet (super admin only)
+    if (p.startsWith("/api/ahu/")) {
+      if (!meAdmin(req)) return send(res, 403, { error: "Only a super admin can check the air handler readings." });
+      if (req.method === "GET" && p === "/api/ahu/regs") return send(res, 200, { configured: ahu.configured(), ...ahuLog.regs() });
+      if (req.method === "POST" && p === "/api/ahu/mark") { const b = (await readBody(req)) || {}; if (b.clear) { ahuLog.clearMark(); return send(res, 200, { ok: true }); } let t = ahuLog.setMark(); if (!t) { await ahuLog.tick(); t = ahuLog.setMark(); } return send(res, 200, t ? { ok: true, t } : { ok: false, error: "No readings yet." }); }
+      if (req.method === "POST" && p === "/api/ahu/read") { await ahuLog.tick(); return send(res, 200, { configured: ahu.configured(), ...ahuLog.regs() }); }
+      if (req.method === "POST" && p === "/api/ahu/label") {
+        const b = (await readBody(req)) || {}, key = (["h", "i", "c", "d"].includes(b.k) ? b.k : "h") + (Number(b.a) | 0);
+        state.ahuLabels = state.ahuLabels || {};
+        const name = String(b.name || "").trim().slice(0, 60);
+        if (!name && !b.ok) delete state.ahuLabels[key]; else state.ahuLabels[key] = { name, ok: !!b.ok };
+        backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version });
+        return send(res, 200, { ok: true });
+      }
+      if (req.method === "GET" && p === "/api/ahu/log.csv") return send(res, 200, ahuLog.csv(Math.min(30, Math.max(1, +u.searchParams.get("days") || 7))), "text/csv; charset=utf-8");
     }
     if (req.method === "POST" && p === "/api/bacnet/scan") {
       // read only: finds BACnet devices and reads their name, vendor and model
@@ -1538,7 +1568,7 @@ const server = http.createServer((req, res) => {
     return send(res, 200, { visits: (store.visits || []).filter((x) => !who || x.u === who) });
   }
   if (p === "/api/chats" || p.startsWith("/api/chats/") || p === "/api/memory" || p === "/api/seen") { chatApi(req, res, p); return; }
-  if (p === "/api/controllers" || p.startsWith("/api/controllers/") || p.startsWith("/api/mikva") || p.startsWith("/api/mtemp") || p.startsWith("/api/parking") || p.startsWith("/api/hvac") || p.startsWith("/api/lights") || p === "/api/weather" || p.startsWith("/api/logins") || p.startsWith("/api/bacnet")) { ctrlApi(req, res, p, u); return; }
+  if (p === "/api/controllers" || p.startsWith("/api/controllers/") || p.startsWith("/api/mikva") || p.startsWith("/api/mtemp") || p.startsWith("/api/parking") || p.startsWith("/api/hvac") || p.startsWith("/api/lights") || p === "/api/weather" || p.startsWith("/api/logins") || p.startsWith("/api/bacnet") || p.startsWith("/api/ahu")) { ctrlApi(req, res, p, u); return; }
   if (req.method === "GET" && p === "/api/status" && haUser(req)) visit(personOf(req));
   if (req.method === "GET" && p === "/api/status") return send(res, 200, { problem: stateProblem, mode: opts.mode, pilotDoors, version, last: lastReport && { at: lastReport.at, ok: lastReport.ok, actions: lastReport.actions, errors: lastReport.errors, warnings: lastReport.warnings, loadedThrough: lastReport.loadedThrough, compare: lastReport.compare }, codes: codeStatus() });
   if (req.method === "GET" && p === "/api/report") {

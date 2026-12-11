@@ -2016,6 +2016,54 @@ details.skip>summary.gh,details.more>summary.gh{cursor:pointer}
 .mt-st.heat{background:color-mix(in srgb,var(--o) 15%,transparent);color:var(--o)}
 .mt-st.ok{background:var(--ok-soft);color:var(--ok)}.mt-st.bad{background:color-mix(in srgb,var(--r) 12%,transparent);color:var(--r)}
 .mt-now{font-size:44px;font-weight:700;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+/* mikva air handler: the HVAC page's CoolMaster look (plum, orange accent) */
+.ahu.cmx{background:linear-gradient(180deg,#2d1a2b,#241522 70%);border-radius:16px;padding:0 0 16px;margin:0;overflow:hidden}
+.ahu-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:12px 14px;background:linear-gradient(180deg,var(--cm-top),#3a1733);border-bottom:1px solid var(--line)}
+.ahu-name{grid-column:2;text-align:center;font-weight:600;font-size:16px;color:#fff;line-height:1.2}
+.ahu-name small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.ahu-mode{grid-column:3;justify-self:end;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--surface2);color:var(--muted)}
+.ahu-hero{text-align:center;padding:22px 0 18px}
+.ahu-big{font-size:76px;font-weight:300;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;color:#fff}
+.ahu-big span{font-size:24px;font-weight:400;vertical-align:top;margin-left:2px;color:var(--fg)}
+.ahu-heroL{color:var(--muted);font-size:13.5px;margin-top:8px}
+.ahu-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:0 14px}
+.ahu-t{background:var(--surface);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.ahu-l{font-size:12px;color:var(--muted)}
+.ahu-v{font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--fg)}
+.ahu-v i{font-style:normal;font-size:12px;color:var(--muted);margin-left:1px}
+.ahu-t.na .ahu-v{color:var(--muted);font-size:14px!important}
+.ahu-f{font-size:11px;color:var(--accent)}
+.ahu-sec{margin:18px 14px 8px;font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ahu-bands{display:flex;flex-direction:column;gap:6px;padding:0 14px}
+.ahu-bd{display:flex;justify-content:space-between;align-items:center;font-size:14.5px;padding:11px 12px;border-radius:6px;background:var(--surface);color:var(--fg);font-variant-numeric:tabular-nums}
+.ahu-bd b{font-size:12.5px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--surface2);color:var(--muted)}
+.ahu-bd.on b{background:var(--accent);color:#fff}
+.ahu-foot{margin:14px 14px 0;font-size:12px;color:var(--muted);line-height:1.5}
+@media (max-width:600px){.ahu-stats{grid-template-columns:repeat(3,1fr)}.ahu-big{font-size:68px}.ahu-v{font-size:20px}}
+.ahr-open{display:block;margin:12px auto 0}
+.ahr .ahu-head{grid-template-columns:auto 1fr auto}.ahr .ahu-name{grid-column:2}
+.ahr-back{background:none;border:0;color:#fff;font:inherit;font-size:14px;cursor:pointer;padding:4px 0}
+.ahr-body{padding:12px 14px 0}
+.ahr-note{font-size:12.5px;color:var(--muted);line-height:1.5;margin:0 0 10px}
+.ahr-err{font-size:13px;color:#ffb3a5;margin:0 0 10px}
+.ahr-btns{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.ahr-mk{font-size:12.5px;color:var(--fg);background:var(--surface);border-radius:6px;padding:9px 11px;line-height:1.5;margin:0 0 12px}
+.ahr-seg{margin-bottom:10px}
+.ahr-list{display:flex;flex-direction:column;gap:6px}
+.ahr-row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;background:var(--surface);border-radius:6px;padding:10px 12px}
+.ahr-row.moved{box-shadow:inset 3px 0 0 var(--accent)}
+.ahr-l{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ahr-l b{font-weight:600;font-size:14px;color:var(--fg)}
+.ahr-l span{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.ahr-no{color:var(--muted)!important;font-weight:500;font-size:14px!important}
+.ahr-ok{font-size:11px!important;font-weight:600;color:#fff!important;background:var(--g);border-radius:999px;padding:1px 7px;margin-left:4px}
+.ahr-r{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.ahr-v{font-size:18px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--fg);white-space:nowrap}
+.ahr-v i{font-style:normal;font-size:11.5px;color:var(--muted)}
+.ahr-ed{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding-top:6px}
+.ahr-ed input#ahrName{width:100%;box-sizing:border-box}
+.ahr-ck{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--fg)}
+
 .mt-now span{font-size:20px;font-weight:600;color:var(--muted);margin-left:2px}
 .mt-set{display:flex;align-items:center;gap:10px;background:var(--fill);border-radius:12px;padding:6px 6px 6px 12px}
 .mt-set span{flex:1;font-size:14px;color:var(--muted)}.mt-set b{color:var(--fg);font-size:16px}
@@ -2541,6 +2589,7 @@ button.hv-tile{cursor:pointer}button.hv-tile:hover{background:color-mix(in srgb,
   <section id="tab-parking" hidden><div id="pkBody"></div></section>
   <section id="tab-mikvah" hidden><div id="mkBody"></div></section>
   <section id="tab-mtemp" hidden><div id="mtBody"></div></section>
+  <section id="tab-mair" hidden><div id="ahBody"></div></section>
   <section id="tab-climate" class="cmx" hidden><div id="hvBody"></div></section>
   <section id="tab-lights" hidden><div id="ltBody"></div></section>
   <section id="tab-lockdown" hidden>
@@ -5400,6 +5449,95 @@ function huHtml(){huLoad();const L=MT.list||[];if(!HU.list)return `<p class="non
       <div class="tline"><span class="hint">Must be ready by</span><input type="time" step="900" value="${nd}" data-huneed="${esc(x.id)}" aria-label="Ready by"><span class="hint">Usually ready at ${fmt(ready)} · slowest ${hm2(worst)}</span></div>${tip}${skip?`<p class="gf">${skip===1?"1 day isn't":`${skip} days aren't`} counted: the thermostat was offline or started late.</p>`:""}
       <details class="hu-det"><summary>Each day</summary><table><thead><tr><th>Day</th><th>Preheat took</th><th>Heat started at</th><th>Heat took</th><th>Ready</th></tr></thead><tbody>${rows.map(r=>{const p=pre.find(q=>q.d===r.d);return `<tr><td>${esc(shortDate(r.d).replace(/, \d{4}$/,""))}</td><td>${p?hm2(p.took):"--"}</td><td>${r.startCur.toFixed(1)}°</td><td>${hm2(r.took)}</td><td>${fmt(r.ready%1440)}${why(r)?`<br><small class="hint">${why(r)}, not counted</small>`:""}</td></tr>`}).join("")}</tbody></table></details></div>`}).join("")}</div>`}
 document.addEventListener("change",ev=>{const t=ev.target;if(!t.dataset||t.dataset.huneed===undefined)return;S.mtemp={...mtCfg(),need:{...((S.mtemp||{}).need||{}),[t.dataset.huneed]:t.value}};commit("Changed when a mikva pool must be ready");renderMt.force=true;renderMt()});
+// ---- Mikva air handler (Siemens Climatix, read only over Modbus) ----
+let AHU=null,AHU_AT=0,AHU_LOADING=false;
+function ahuDemo(){const d=new Date();return {ok:true,configured:true,supplyAir:58.5,returnAir:72.4,ambient:68.1,outside:41.5,ambientRH:38.2,coil:60.3,clock:{y:d.getFullYear(),mo:d.getMonth()+1,d:d.getDate(),h:((d.getHours()+11)%12)+1,mi:d.getMinutes(),s:d.getSeconds()},activeBands:5,bands:[{n:1,hour:3,min:0,on:true},{n:2,hour:12,min:0,on:false},{n:3,hour:19,min:0,on:false},{n:4,hour:16,min:0,on:true},{n:5,hour:20,min:0,on:false}]};}
+async function ahuLoad(force){if(AHU_LOADING)return;if(AHU&&!force&&Date.now()-AHU_AT<15000)return;
+  if(!ON_BOX){AHU=ahuDemo();AHU_AT=Date.now();if(!$("#tab-mair").hidden)renderAh();return}
+  AHU_LOADING=true;try{AHU=await (await fetch("api/ahu")).json();}catch(e){AHU={ok:false,configured:true,error:"The box couldn't reach the air handler."};}AHU_AT=Date.now();AHU_LOADING=false;if(!$("#tab-mair").hidden)renderAh();}
+const ahu12=(h,m)=>`${((h+11)%12)+1}:${String(m).padStart(2,"0")} ${h<12?"AM":"PM"}`;
+function ahuTile(label,v,unit){const na=v==null;return `<div class="ahu-t${na?" na":""}"><span class="ahu-l">${label}</span><span class="ahu-v">${na?"No reading":v.toFixed(1)}${na?"":`<i>${unit}</i>`}</span>${na?`<span class="ahu-f">sensor fault</span>`:""}</div>`;}
+function ahuHtml(){ahuLoad();const a=AHU;
+  if(!a){return `<p class="gf top">Reading the air handler…</p>`;}
+  if(a.configured===false){return `<div class="mk-card"><b>Air handler not set up</b><p class="gf">Add its address under Settings, Controllers to show its readings here.</p></div>`;}
+  if(!a.ok){return `<div class="mk-card mk-warn"><b>Can't reach the air handler</b><p>${esc(a.error||"No answer")}</p><button class="btn sm" type="button" data-ahure>Try again</button></div>`;}
+  // only what is confirmed on the unit: the mode and which weekdays each time runs aren't found yet,
+  // so no "Cooling" or "Off now" guesses
+  const bands=(a.bands||[]),nb=null,on=null,mode={k:"fan",label:"Reading only"};
+  const hero=a.ambient!=null?a.ambient:(a.returnAir!=null?a.returnAir:a.supplyAir);
+  const tiles=[ahuTile("Supply air",a.supplyAir,"°"),ahuTile("Return air",a.returnAir,"°"),ahuTile("Outside",a.outside,"°"),ahuTile("Humidity",a.ambientRH,"%"),ahuTile("Coil",a.coil,"°")].join("");
+  const sched=bands.length?`<div class="ahu-sec">The unit's own on and off times</div><div class="ahu-bands">${bands.slice().sort((x,y)=>x.hour*60+x.min-(y.hour*60+y.min)).map(bd=>`<span class="ahu-bd ${bd.on?"on":"off"}${nb&&bd.n===nb.n?" at":""}">${ahu12(bd.hour,bd.min)} <b>${bd.on?"On":"Off"}</b></span>`).join("")}</div>`:"";
+  const when=a.at?new Date(a.at):null;
+  return `<div class="ahu cmx ahu-${mode.k}">
+    <div class="ahu-head"><div class="ahu-name">Air handler<small>Mikva</small></div><span class="ahu-mode">${mode.label}</span></div>
+    <div class="ahu-hero"><div class="ahu-big">${hero!=null?hero.toFixed(1)+"<span>°</span>":"<span>No reading</span>"}</div><div class="ahu-heroL">Room temperature</div></div>
+    <div class="ahu-stats">${tiles}</div>
+    ${sched}
+    <div class="ahu-foot">Nothing is changed from here. The days each time runs on aren't read yet. Shul Manager will set the on/off times by the Jewish calendar in a later step.${when?`<br>Read at ${when.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`:""}</div>
+  </div>`;}
+// ---- the air handler's readings log (super admin): every value, mark and compare, names ----
+let AHUV="card",AHR=null,AHR_F="moving",AHR_ED=null,AHR_BUSY=false;
+const AHR_K={h:"Register",i:"Input",c:"Coil",d:"Status"};
+function ahuMore(){return isAdmin()?`<button type="button" class="btn ahr-open" data-ahropen>Check all readings</button>`:""}
+function ahrDemo(){const t=Date.now();return {configured:true,since:t-3*864e5,at:t,mark:null,regs:[
+  {k:"h",a:100,v:585,min:412,max:731,n:880,name:"Supply air",known:true,ok:false,also:[200,206,300]},
+  {k:"h",a:417,v:724,min:640,max:781,n:510,name:"Return air",known:true,ok:true,also:[491,497]},
+  {k:"h",a:101,v:600,min:580,max:640,n:12,name:"",known:false,ok:false,also:[]},
+  {k:"h",a:480,v:720,min:720,max:720,n:0,name:"",known:false,ok:false},
+  {k:"c",a:122,v:1,min:0,max:1,n:44,name:"",known:false,ok:false,also:[]}]}}
+async function ahrLoad(how){if(AHR_BUSY)return;AHR_BUSY=true;
+  if(!ON_BOX){AHR=AHR||ahrDemo();AHR_BUSY=false;if(!$("#tab-mair").hidden)renderAh();return}
+  try{const r=await fetch(how==="read"?"api/ahu/read":"api/ahu/regs",how==="read"?{method:"POST"}:{});AHR=await r.json();}catch(e){AHR={error:"The box didn't answer."}}
+  AHR_BUSY=false;if(!$("#tab-mair").hidden)renderAh();}
+const ahrVal=(r,v)=>r.k==="h"||r.k==="i"?(v/10).toFixed(1):(v?"On":"Off");
+const ahrRaw=(r,v)=>r.k==="h"||r.k==="i"?` <i>(${v})</i>`:"";
+const ahrTime=t=>new Date(t).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"});
+function ahrRow(r){const key=r.k+r.a,ed=AHR_ED===key,also=(r.also||[]).length?` · also at ${r.also.slice(0,6).join(", ")}${r.also.length>6?` and ${r.also.length-6} more`:""}`:"";
+  const moved=r.was!=null;
+  const line2=r.n?`From ${ahrVal(r,r.min)} to ${ahrVal(r,r.max)} · changed ${r.n} ${r.n===1?"time":"times"}`:"Never changed";
+  return `<div class="ahr-row${moved?" moved":""}">
+    <div class="ahr-l"><b>${r.name?esc(r.name):`<span class="ahr-no">No name yet</span>`}${r.ok?` <span class="ahr-ok">Checked</span>`:""}</b>
+      <span>${AHR_K[r.k]} ${r.a}${also}</span><span>${line2}${moved?` · was ${ahrVal(r,r.was)} at the mark`:""}</span></div>
+    <div class="ahr-r"><span class="ahr-v">${ahrVal(r,r.v)}${ahrRaw(r,r.v)}</span><button type="button" class="lnk" data-ahred="${key}">${r.name?"Edit":"Name it"}</button></div>
+    ${ed?`<div class="ahr-ed"><input id="ahrName" value="${esc(r.name||"")}" placeholder="What it is, as on the unit's screen" maxlength="60">
+      <label class="ahr-ck"><input type="checkbox" id="ahrOk"${r.ok?" checked":""}> Checked against the unit's own screen</label>
+      <div class="ahr-btns"><button type="button" class="btn" data-ahrcancel>Cancel</button><button type="button" class="btn pri" data-ahrsave="${key}">Save</button></div></div>`:""}
+  </div>`}
+function ahrHtml(){if(!AHR){ahrLoad();return `<p class="gf top">Reading…</p>`}
+  const A=AHR,regs=A.regs||[],mk=A.mark;
+  const moving=regs.filter(r=>r.n),named=regs.filter(r=>r.name),since=regs.filter(r=>r.was!=null);
+  if(AHR_F==="mark"&&!mk)AHR_F="moving";
+  const F={moving,mark:since,named,all:regs}[AHR_F]||moving,shown=F.slice(0,400);
+  const seg=[["moving",`Changing (${moving.length})`],...(mk?[["mark",`Moved since mark (${since.length})`]]:[]),["named",`Named (${named.length})`],["all",`All (${regs.length})`]]
+    .map(([k,t])=>`<button type="button" class="${AHR_F===k?"on":""}" data-ahrf="${k}">${t}</button>`).join("");
+  const empty={moving:"Nothing has changed yet. Readings are taken every 2 minutes, so give it some time.",mark:"Nothing moved since the mark yet. Change one thing on the unit's own screen, wait a moment, then tap Read now.",named:"No names yet.",all:"No readings yet."}[AHR_F];
+  return `<div class="ahu cmx ahr">
+    <div class="ahu-head"><button type="button" class="ahr-back" data-ahrback aria-label="Back to the air handler">‹ Back</button><div class="ahu-name">All readings<small>Mikva air handler</small></div></div>
+    <div class="ahr-body">
+      ${A.error?`<p class="ahr-err">${esc(A.error)}</p>`:""}
+      <p class="ahr-note">Every value the unit shares, read every 2 minutes and kept 30 days. Nothing is changed on the unit.${A.since?` Logging since ${ahrTime(A.since)}.`:""}${A.at?` Last read ${ahrTime(A.at)}.`:""}</p>
+      <div class="ahr-btns"><button type="button" class="btn pri" data-ahrmark>${mk?"Mark again":"Mark now"}</button><button type="button" class="btn" data-ahrnow>Read now</button><button type="button" class="btn" data-ahrcsv>Download log</button></div>
+      <p class="ahr-mk">${mk?`Marked ${ahrTime(mk.t)}. Change one thing on the unit's own screen, then tap Read now: what moved shows under Moved since mark. <button type="button" class="lnk" data-ahrclear>Clear the mark</button>`:`To find a setting: tap Mark now, change one thing on the unit's own screen, then tap Read now.`}</p>
+      <div class="mk-seg ahr-seg" role="tablist">${seg}</div>
+      <div class="ahr-list">${shown.length?shown.map(ahrRow).join(""):`<p class="ahr-note">${empty}</p>`}${F.length>shown.length?`<p class="ahr-note">Showing the first 400 of ${F.length}.</p>`:""}</div>
+    </div></div>`}
+document.addEventListener("click",async ev=>{const t=ev.target;
+  if(t.closest("[data-ahropen]")){AHUV="regs";AHR_ED=null;AHR=null;renderAh();return}
+  if(t.closest("[data-ahrback]")){AHUV="card";AHR_ED=null;renderAh();return}
+  const f=t.closest("[data-ahrf]");if(f){AHR_F=f.dataset.ahrf;renderAh();return}
+  if(t.closest("[data-ahrnow]")){toast("Reading the unit…");await ahrLoad("read");return}
+  if(t.closest("[data-ahrmark]")){if(ON_BOX){const r=await (await fetch("api/ahu/mark",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"})).json();if(!r.ok){toast(r.error||"Couldn't mark");return}}else AHR.mark={t:Date.now()};AHR_F="mark";toast("Marked. Now change one thing on the unit's own screen.");await ahrLoad();renderAh();return}
+  if(t.closest("[data-ahrclear]")){if(ON_BOX)await fetch("api/ahu/mark",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clear:true})});else AHR.mark=null;AHR_F="moving";await ahrLoad();renderAh();return}
+  if(t.closest("[data-ahrcsv]")){try{const r=await fetch("api/ahu/log.csv?days=30");const bl=await r.blob();const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="air-handler-readings.csv";document.body.appendChild(a);a.click();a.remove();}catch(e){toast("Couldn't download the log")}return}
+  const e=t.closest("[data-ahred]");if(e){AHR_ED=AHR_ED===e.dataset.ahred?null:e.dataset.ahred;renderAh();const i=$("#ahrName");if(i)i.focus();return}
+  if(t.closest("[data-ahrcancel]")){AHR_ED=null;renderAh.force=true;renderAh();return}
+  const sv=t.closest("[data-ahrsave]");if(sv){const key=sv.dataset.ahrsave,k=key[0],a=+key.slice(1),name=$("#ahrName").value.trim(),ok=$("#ahrOk").checked;
+    if(ON_BOX){const r=await fetch("api/ahu/label",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({k,a,name,ok})});if(!r.ok){toast("Couldn't save");return}}
+    const row=(AHR.regs||[]).find(x=>x.k+x.a===key);if(row){row.name=name||(row.known?row.name:"");row.ok=ok}
+    AHR_ED=null;renderAh.force=true;await ahrLoad();renderAh();toast("Saved");return}
+});
+function renderAh(){const b=$("#ahBody");if(!b)return;const ae=document.activeElement;if(ae&&b.contains(ae)&&ae.tagName==="INPUT"&&ae.type!=="checkbox"&&!renderAh.force)return;renderAh.force=false;
+  b.innerHTML=AHUV==="regs"&&isAdmin()?ahrHtml():ahuHtml()+ahuMore()}
 function renderMt(){const b=$("#mtBody");if(!b)return;const ae=document.activeElement;if(ae&&b.contains(ae)&&/SELECT|INPUT/.test(ae.tagName)&&ae.type!=="checkbox"&&!renderMt.force){renderMt.later=true;return}renderMt.force=false;const sy=window.scrollY;requestAnimationFrame(()=>{if(Math.abs(window.scrollY-sy)>2)window.scrollTo(0,sy)});mtLoad();const c=mtCfg(),L=MT.list||[];
   if(MT.err&&!L.length){b.innerHTML=`<div class="mk-card mk-warn"><b>Can't read the thermostats</b><p>${esc(MT.err)}</p><button class="btn sm" type="button" data-mtre>Try again</button></div>`;return}
   if(!L.length){b.innerHTML=`<p class="gf top">Reading the thermostats…</p>`;return}
@@ -5430,7 +5568,7 @@ function renderMt(){const b=$("#mtBody");if(!b)return;const ae=document.activeEl
   if(MTT==="log"){if(!MTL.rows&&!MTL.loading)setTimeout(mtlLoad);b.innerHTML=seg+mtlHtml();return}
   if(MTT==="alerts"){b.innerHTML=seg+al.replace('<h3 class="gh mk-h">Alerts</h3>','');return}
   b.innerHTML=seg+(viewOnly?"":ro)+`<div class="mt-grid${viewOnly?" mt-view":""}">${cards}</div><p class="gf">Each thermostat follows its schedule (for example heating to 106° from 2 AM, resting at 68° in the day). A change by hand, here or in the Meross app, lasts until the next change in its schedule, unless you tap Keep it.</p><h3 class="gh mk-h">Last 24 hours</h3>${mtChart(L)}`}
-document.addEventListener("click",async ev=>{const t=ev.target;if(t.closest("[data-mtre]")){MT.err="";mtLoad(true);return}
+document.addEventListener("click",async ev=>{const t=ev.target;if(t.closest("[data-ahure]")){ahuLoad(true);return}if(t.closest("[data-mtre]")){MT.err="";mtLoad(true);return}
   const bk=t.closest("[data-mtback]");if(bk){const x=MT.list[+bk.dataset.mtback];if(!MT.allow&&!(S.ctrl&&S.ctrl.mtempWrites)){toast("Changing the thermostats from here is off. Turn on Mikva thermostats under Settings, Controllers.");return}
     if(ON_BOX){bk.disabled=true;let j;try{j=await (await fetch("api/mtemp/resume",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:x.id})})).json()}catch(e){j={ok:false,error:"Can't reach the box."}}bk.disabled=false;if(!j.ok){toast(j.error||"Not changed");return}}
     x.sched=true;x.hand=null;ctrlNote(`Mikva ${x.name}: back to its schedule`);renderMt();MT.t=0;setTimeout(()=>mtLoad(true),4000);return}
@@ -8069,7 +8207,7 @@ function buildBnav(){const bar=document.querySelector(".bnav");if(!bar)return;
 }
 
 // pages that share one menu item get tabs under the title
-const PAGE_TABS=[[["mikvah","Magnet"],["mtemp","Temperature"]],[["rules","Rules"],["special","Special times"]],[["activity","History"],["live","Live"],["reports","Reports"]],[["preview","Day"],["sheet","Week sheet"]]];
+const PAGE_TABS=[[["mikvah","Magnet"],["mtemp","Temperature"],["mair","Air handler"]],[["rules","Rules"],["special","Special times"]],[["activity","History"],["live","Live"],["reports","Reports"]],[["preview","Day"],["sheet","Week sheet"]]];
 function tabOk(k){if(k==="mikvah")return isAdmin();if(k==="special")return isAdmin()||can("rabbi");if(k==="live")return isAdmin();if(k==="reports")return isAdmin()&&!SIMPLE;if(k==="activity")return !SIMPLE;return true}
 // everything about doors lives under Doors, with a tab for each part
 const DOOR_TABS=[["board","Overview",["board"]],["open","Open a door",["open"]],["doors","Doors",["doors"]],["preview","Schedule",["preview","sheet"]],["rules","Rules",["rules","special"]],["codes","Guest codes",["codes"]],["activity","Activity",["activity","live","reports"]]];
@@ -8088,7 +8226,7 @@ document.addEventListener("click",ev=>{const b=ev.target.closest("#pageTabs [dat
 function actFirst(){return ["activity","live","reports"].find(tabOk)}
 function fixActNav(){const n=$("#actNav");if(n)n.hidden=!actFirst()}
 
-const TITLES={home:"Home",climate:"HVAC",lights:"Lighting",parking:"Parking lot",mtemp:"Mikva",mikvah:"Mikva",open:"Doors",lockdown:"Lockdown",people:"People",live:"Doors",board:"Doors",doors:"Doors",preview:"Doors",sheet:"Doors",rules:"Doors",events:"Events",special:"Doors",codes:"Doors",msgs:"Messages",reports:"Doors",activity:"Doors",setup:"Settings"};
+const TITLES={home:"Home",climate:"HVAC",lights:"Lighting",parking:"Parking lot",mtemp:"Mikva",mikvah:"Mikva",mair:"Mikva",open:"Doors",lockdown:"Lockdown",people:"People",live:"Doors",board:"Doors",doors:"Doors",preview:"Doors",sheet:"Doors",rules:"Doors",events:"Events",special:"Doors",codes:"Doors",msgs:"Messages",reports:"Doors",activity:"Doors",setup:"Settings"};
 document.querySelectorAll(".navbtn[data-tab]").forEach(b=>b.onclick=()=>showTab(b.dataset.tab==="activity"?actFirst()||"board":b.dataset.tab));
 function navPlace(){const nav=$("#sideNav"),slot=$("#tnavSlot"),hd=document.querySelector(".topbar");if(!nav||!slot||!hd)return;const top=matchMedia("(min-width:560px)").matches;
   if(top&&nav.parentElement!==slot){slot.appendChild(nav);document.body.classList.remove("drawer");const sc=$("#scrim");if(sc)sc.hidden=true}else if(!top&&nav.parentElement===slot)hd.after(nav);
@@ -8103,7 +8241,7 @@ $("#moreBtn").onclick=()=>setDrawer(true);
 $("#scrim").onclick=()=>setDrawer(false);
 document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>showTab(b.dataset.go));
 addEventListener("keydown",ev=>{if(ev.key==="Escape")setDrawer(false)});
-const SUBS={parking:"The two parking lot entrances: who can get in, and when",mtemp:"The water temperature in each pool",mikvah:"The mikva door magnet. It runs on its own, even if this box is off",lockdown:"For an emergency. No one gets in, not even with a card or PIN, until you end it",open:"Tap a door, then buzz it or open it for a few minutes",people:"Everyone with a card or PIN in Protector.Net",live:"Who is coming in, at every door, as it happens",board:"",doors:"Live status of every door. Tap one to change it.",preview:"What every door does, hour by hour",sheet:"One week on one page, ready to print or email",rules:"The standing instructions the doors follow",events:"Weddings, sheva brachos and the shul's own dates",codes:"PINs for visitors that expire on their own",msgs:"Ask a teammate to make a change",reports:"How the doors are used",activity:"What changed, and what the doors were doing at any moment",setup:""};
+const SUBS={parking:"The two parking lot entrances: who can get in, and when",mtemp:"The water temperature in each pool",mair:"The air handler that heats and cools the mikva",mikvah:"The mikva door magnet. It runs on its own, even if this box is off",lockdown:"For an emergency. No one gets in, not even with a card or PIN, until you end it",open:"Tap a door, then buzz it or open it for a few minutes",people:"Everyone with a card or PIN in Protector.Net",live:"Who is coming in, at every door, as it happens",board:"",doors:"Live status of every door. Tap one to change it.",preview:"What every door does, hour by hour",sheet:"One week on one page, ready to print or email",rules:"The standing instructions the doors follow",events:"Weddings, sheva brachos and the shul's own dates",codes:"PINs for visitors that expire on their own",msgs:"Ask a teammate to make a change",reports:"How the doors are used",activity:"What changed, and what the doors were doing at any moment",setup:""};
 /* back: every page and HVAC/Lighting tab you leave goes on a short list; Back returns to the last one */
 let NAVH=[],NAVB=false;
 function navSnap(){return {t:CUR_TAB,hvt:typeof HVT!=="undefined"?HVT:"",ltt:typeof LTT!=="undefined"?LTT:""}}
@@ -8115,14 +8253,14 @@ function navBack(){const x=NAVH.pop();if(!x){navDraw();return}NAVB=true;try{if(x
 document.addEventListener("click",ev=>{if(ev.target.closest("#navBack")){ev.preventDefault();navBack()}});
 // HVAC and Lighting tabs count as places too
 document.addEventListener("click",ev=>{const e=ev.target.closest("[data-hvt],[data-ltt]");if(!e)return;const x=navSnap();if((e.dataset.hvt&&e.dataset.hvt!==x.hvt)||(e.dataset.ltt&&e.dataset.ltt!==x.ltt))navPush()},true);
-function showTab(t){if(t!==CUR_TAB)navPush();if((t==="mikvah"||t==="mtemp")&&!isAdmin())t=can("mtview")?"mtemp":"home";if(t==="climate"&&!hvAny())t="home";if(t==="parking"&&!isAdmin())t="open";if(t==="lights"&&!isAdmin())t="home";CUR_TAB=t;useCount(t);if(t!=="doors"&&typeof SELMODE!=="undefined"&&SELMODE){SELMODE=false;DSEL.clear();document.body.classList.remove("selmode")}document.querySelectorAll(".navbtn[data-tab]").forEach(x=>x.classList.toggle("on",x.dataset.tab===t||(x.dataset.also||"").split(" ").includes(t)));
+function showTab(t){if(t!==CUR_TAB)navPush();if((t==="mikvah"||t==="mtemp")&&!isAdmin())t=can("mtview")?"mtemp":"home";if(t==="mair"&&!isAdmin())t=can("mtview")?"mair":"home";if(t==="climate"&&!hvAny())t="home";if(t==="parking"&&!isAdmin())t="open";if(t==="lights"&&!isAdmin())t="home";CUR_TAB=t;useCount(t);if(t!=="doors"&&typeof SELMODE!=="undefined"&&SELMODE){SELMODE=false;DSEL.clear();document.body.classList.remove("selmode")}document.querySelectorAll(".navbtn[data-tab]").forEach(x=>x.classList.toggle("on",x.dataset.tab===t||(x.dataset.also||"").split(" ").includes(t)));
   drawPageTabs(t);
   const inBar=[...document.querySelectorAll(".bnav [data-tab]")].some(x=>x.dataset.tab===t||(x.dataset.also||"").split(" ").includes(t));
   $("#moreBtn").classList.toggle("on",!inBar);
   $("#pageTitle").textContent=TITLES[t]||"";$("#pageSub").textContent=SUBS[t]||"";$("#pageSub").hidden=!SUBS[t];
   document.querySelectorAll("#pageAct [data-for]").forEach(b=>b.hidden=b.dataset.for!==t||(b.dataset.tcv&&b.dataset.tcv!==TCV)||(b.id==="gdNew"&&(sched()==="none"||!visDoors().some(d=>perm(d.id)==="edit"))));
   setDrawer(false);hideTip();
-  ["home","board","open","parking","mikvah","mtemp","climate","lights","lockdown","doors","live","people","preview","rules","events","special","codes","sheet","reports","msgs","activity","setup"].forEach(k=>$("#tab-"+k).hidden=k!==t);if(t==="home")renderHome();liveRun(t==="live");if(t==="open")renderOpen();if(t==="mikvah")renderMk();if(t==="parking")renderPk();if(t==="mtemp")renderMt();document.body.classList.toggle("hvdark",t==="climate");if(t==="climate")renderHv();if(t==="lights"){LTS=null;LTSE=null;renderLt()}if(t==="lockdown")renderLockBits();if(t==="doors")renderBoard();if(t==="codes"&&ON_BOX)renderCodes();if(t==="people")ppFetch(false);
+  ["home","board","open","parking","mikvah","mtemp","mair","climate","lights","lockdown","doors","live","people","preview","rules","events","special","codes","sheet","reports","msgs","activity","setup"].forEach(k=>$("#tab-"+k).hidden=k!==t);if(t==="home")renderHome();liveRun(t==="live");if(t==="open")renderOpen();if(t==="mikvah")renderMk();if(t==="parking")renderPk();if(t==="mtemp")renderMt();if(t==="mair"){AHUV="card";renderAh()}document.body.classList.toggle("hvdark",t==="climate");if(t==="climate")renderHv();if(t==="lights"){LTS=null;LTSE=null;renderLt()}if(t==="lockdown")renderLockBits();if(t==="doors")renderBoard();if(t==="codes"&&ON_BOX)renderCodes();if(t==="people")ppFetch(false);
   if(t==="codes")setTCV(TCV);if(t==="reports")renderReports();if(t==="activity")renderLog();if(t==="setup"){$("#split").classList.remove("detail");renderSetupIndex()}
   scrollTo({top:0})}
 let SP=null;
