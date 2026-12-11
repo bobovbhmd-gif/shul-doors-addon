@@ -86,6 +86,12 @@ const BUGS = [
   ["lib/mikva.js", "presetsWhy: pre.why || \"\"", "presetsWhy: \"\"", "an unread custom schedule file shows as none found"],
   ["lib/mikva.js", "/\\/([\\w.-]+\\.html?)?$/i", "/\\/(index\\.html?)?$/i", "a page name after the controller address breaks it"],
   // mikva air handler (Modbus)
+  ["lib/ahu.js", "if (/Modbus error 1$/.test(e.message) && s === 0) { noKind.add(K.k); break; }", "", "a kind the unit doesn't offer is asked for piece by piece every scan"],
+  ["lib/ahu.js", "catch (e) { if (dead(e)) throw e; refused.add(K.k + x); }", "catch (e) { if (dead(e)) throw e; }", "refused ranges aren't remembered (and not reported)"],
+  ["lib/ahulog.js", "else if (any) fs.appendFileSync", "else fs.appendFileSync", "the log writes a line even when nothing changed"],
+  ["lib/ahulog.js", "if (first.has(sig) && !lab.name && !KNOWN[key]) { first.get(sig).also.push(a); continue; }", "", "copies of a value aren't folded under it"],
+  ["lib/ahulog.js", "if (mark && mark[kind] && mark[kind][a] !== undefined && mark[kind][a] !== v) r.was = mark[kind][a];", "", "moved since the mark shows nothing"],
+  ["lib/ahulog.js", "n.slice(0, 10) < cut) fs.unlinkSync", "n.slice(0, 10) < \"0\") fs.unlinkSync", "old days of the log are never deleted"],
   ["lib/ahu.js", "const s = signed(w); return s <= -40 ? null : Math.round(s) / 10;", "const s = signed(w); return s <= -40 ? null : Math.round(s);", "air handler temperatures not scaled by 10"],
 ];
 const UI_BUGS = [
@@ -95,6 +101,7 @@ const UI_BUGS = [
   ["public/index.html", "const measure=()=>{try{if(!sent", "const measure=()=>{return;try{if(!sent", "the visible part never measured afresh (only when the amount on screen changes)", "ui"],
   ["public/index.html", '<footer class="mkfoot"><button type="button" class="btn pri mkGoB">Save</button></footer>', "", "the mikva window has no Save button at the bottom again (Done hid under Home Assistant\'s bar)", "ui"],
   ["public/index.html", "${bands.slice().sort((x,y)=>x.hour*60+x.min-(y.hour*60+y.min)).map(", "${bands.map(", "the air handler's on/off times shown out of clock order", "ui"],
+  ["public/index.html", 'const F={moving,mark:since,named,all:regs}[AHR_F]||moving', 'const F=regs', "All readings ignores the Moved since mark filter", "ui"],
   ["public/index.html", ".ph-txt{min-width:0;max-width:100%}", "", "phone pages scroll sideways again (fixed in 0.4.15)", "ui"],
   ["public/index.html", 'if(t==="activity")renderLog();', 'if(t==="activity"){renderLog();null.x}', "a script error on the Activity screen", "ui"],
   ["public/index.html", 'const n=$("#hvSearch");if(n){n.focus();', 'const n=$("#hvSearch");if(0){n.focus();', "typing in the HVAC search loses the box after each letter", "ui"],

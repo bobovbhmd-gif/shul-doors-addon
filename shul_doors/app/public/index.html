@@ -2040,6 +2040,29 @@ details.skip>summary.gh,details.more>summary.gh{cursor:pointer}
 .ahu-bd.on b{background:var(--accent);color:#fff}
 .ahu-foot{margin:14px 14px 0;font-size:12px;color:var(--muted);line-height:1.5}
 @media (max-width:600px){.ahu-stats{grid-template-columns:repeat(3,1fr)}.ahu-big{font-size:68px}.ahu-v{font-size:20px}}
+.ahr-open{display:block;margin:12px auto 0}
+.ahr .ahu-head{grid-template-columns:auto 1fr auto}.ahr .ahu-name{grid-column:2}
+.ahr-back{background:none;border:0;color:#fff;font:inherit;font-size:14px;cursor:pointer;padding:4px 0}
+.ahr-body{padding:12px 14px 0}
+.ahr-note{font-size:12.5px;color:var(--muted);line-height:1.5;margin:0 0 10px}
+.ahr-err{font-size:13px;color:#ffb3a5;margin:0 0 10px}
+.ahr-btns{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.ahr-mk{font-size:12.5px;color:var(--fg);background:var(--surface);border-radius:6px;padding:9px 11px;line-height:1.5;margin:0 0 12px}
+.ahr-seg{margin-bottom:10px}
+.ahr-list{display:flex;flex-direction:column;gap:6px}
+.ahr-row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;background:var(--surface);border-radius:6px;padding:10px 12px}
+.ahr-row.moved{box-shadow:inset 3px 0 0 var(--accent)}
+.ahr-l{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ahr-l b{font-weight:600;font-size:14px;color:var(--fg)}
+.ahr-l span{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.ahr-no{color:var(--muted)!important;font-weight:500;font-size:14px!important}
+.ahr-ok{font-size:11px!important;font-weight:600;color:#fff!important;background:var(--g);border-radius:999px;padding:1px 7px;margin-left:4px}
+.ahr-r{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.ahr-v{font-size:18px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--fg);white-space:nowrap}
+.ahr-v i{font-style:normal;font-size:11.5px;color:var(--muted)}
+.ahr-ed{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding-top:6px}
+.ahr-ed input#ahrName{width:100%;box-sizing:border-box}
+.ahr-ck{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--fg)}
 
 .mt-now span{font-size:20px;font-weight:600;color:var(--muted);margin-left:2px}
 .mt-set{display:flex;align-items:center;gap:10px;background:var(--fill);border-radius:12px;padding:6px 6px 6px 12px}
@@ -5451,9 +5474,70 @@ function ahuHtml(){ahuLoad();const a=AHU;
     ${sched}
     <div class="ahu-foot">Nothing is changed from here. The days each time runs on aren't read yet. Shul Manager will set the on/off times by the Jewish calendar in a later step.${when?`<br>Read at ${when.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`:""}</div>
   </div>`;}
+// ---- the air handler's readings log (super admin): every value, mark and compare, names ----
+let AHUV="card",AHR=null,AHR_F="moving",AHR_ED=null,AHR_BUSY=false;
+const AHR_K={h:"Register",i:"Input",c:"Coil",d:"Status"};
+function ahuMore(){return isAdmin()?`<button type="button" class="btn ahr-open" data-ahropen>Check all readings</button>`:""}
+function ahrDemo(){const t=Date.now();return {configured:true,since:t-3*864e5,at:t,mark:null,regs:[
+  {k:"h",a:100,v:585,min:412,max:731,n:880,name:"Supply air",known:true,ok:false,also:[200,206,300]},
+  {k:"h",a:417,v:724,min:640,max:781,n:510,name:"Return air",known:true,ok:true,also:[491,497]},
+  {k:"h",a:101,v:600,min:580,max:640,n:12,name:"",known:false,ok:false,also:[]},
+  {k:"h",a:480,v:720,min:720,max:720,n:0,name:"",known:false,ok:false},
+  {k:"c",a:122,v:1,min:0,max:1,n:44,name:"",known:false,ok:false,also:[]}]}}
+async function ahrLoad(how){if(AHR_BUSY)return;AHR_BUSY=true;
+  if(!ON_BOX){AHR=AHR||ahrDemo();AHR_BUSY=false;if(MTT==="air")renderMt();return}
+  try{const r=await fetch(how==="read"?"api/ahu/read":"api/ahu/regs",how==="read"?{method:"POST"}:{});AHR=await r.json();}catch(e){AHR={error:"The box didn't answer."}}
+  AHR_BUSY=false;if(MTT==="air"&&AHUV==="regs")renderMt();}
+const ahrVal=(r,v)=>r.k==="h"||r.k==="i"?(v/10).toFixed(1):(v?"On":"Off");
+const ahrRaw=(r,v)=>r.k==="h"||r.k==="i"?` <i>(${v})</i>`:"";
+const ahrTime=t=>new Date(t).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"});
+function ahrRow(r){const key=r.k+r.a,ed=AHR_ED===key,also=(r.also||[]).length?` · also at ${r.also.slice(0,6).join(", ")}${r.also.length>6?` and ${r.also.length-6} more`:""}`:"";
+  const moved=r.was!=null;
+  const line2=r.n?`From ${ahrVal(r,r.min)} to ${ahrVal(r,r.max)} · changed ${r.n} ${r.n===1?"time":"times"}`:"Never changed";
+  return `<div class="ahr-row${moved?" moved":""}">
+    <div class="ahr-l"><b>${r.name?esc(r.name):`<span class="ahr-no">No name yet</span>`}${r.ok?` <span class="ahr-ok">Checked</span>`:""}</b>
+      <span>${AHR_K[r.k]} ${r.a}${also}</span><span>${line2}${moved?` · was ${ahrVal(r,r.was)} at the mark`:""}</span></div>
+    <div class="ahr-r"><span class="ahr-v">${ahrVal(r,r.v)}${ahrRaw(r,r.v)}</span><button type="button" class="lnk" data-ahred="${key}">${r.name?"Edit":"Name it"}</button></div>
+    ${ed?`<div class="ahr-ed"><input id="ahrName" value="${esc(r.name||"")}" placeholder="What it is, as on the unit's screen" maxlength="60">
+      <label class="ahr-ck"><input type="checkbox" id="ahrOk"${r.ok?" checked":""}> Checked against the unit's own screen</label>
+      <div class="ahr-btns"><button type="button" class="btn" data-ahrcancel>Cancel</button><button type="button" class="btn pri" data-ahrsave="${key}">Save</button></div></div>`:""}
+  </div>`}
+function ahrHtml(){if(!AHR){ahrLoad();return `<p class="gf top">Reading…</p>`}
+  const A=AHR,regs=A.regs||[],mk=A.mark;
+  const moving=regs.filter(r=>r.n),named=regs.filter(r=>r.name),since=regs.filter(r=>r.was!=null);
+  if(AHR_F==="mark"&&!mk)AHR_F="moving";
+  const F={moving,mark:since,named,all:regs}[AHR_F]||moving,shown=F.slice(0,400);
+  const seg=[["moving",`Changing (${moving.length})`],...(mk?[["mark",`Moved since mark (${since.length})`]]:[]),["named",`Named (${named.length})`],["all",`All (${regs.length})`]]
+    .map(([k,t])=>`<button type="button" class="${AHR_F===k?"on":""}" data-ahrf="${k}">${t}</button>`).join("");
+  const empty={moving:"Nothing has changed yet. Readings are taken every 2 minutes, so give it some time.",mark:"Nothing moved since the mark yet. Change one thing on the unit's own screen, wait a moment, then tap Read now.",named:"No names yet.",all:"No readings yet."}[AHR_F];
+  return `<div class="ahu cmx ahr">
+    <div class="ahu-head"><button type="button" class="ahr-back" data-ahrback aria-label="Back to the air handler">‹ Back</button><div class="ahu-name">All readings<small>Mikva air handler</small></div></div>
+    <div class="ahr-body">
+      ${A.error?`<p class="ahr-err">${esc(A.error)}</p>`:""}
+      <p class="ahr-note">Every value the unit shares, read every 2 minutes and kept 30 days. Nothing is changed on the unit.${A.since?` Logging since ${ahrTime(A.since)}.`:""}${A.at?` Last read ${ahrTime(A.at)}.`:""}</p>
+      <div class="ahr-btns"><button type="button" class="btn pri" data-ahrmark>${mk?"Mark again":"Mark now"}</button><button type="button" class="btn" data-ahrnow>Read now</button><button type="button" class="btn" data-ahrcsv>Download log</button></div>
+      <p class="ahr-mk">${mk?`Marked ${ahrTime(mk.t)}. Change one thing on the unit's own screen, then tap Read now: what moved shows under Moved since mark. <button type="button" class="lnk" data-ahrclear>Clear the mark</button>`:`To find a setting: tap Mark now, change one thing on the unit's own screen, then tap Read now.`}</p>
+      <div class="mk-seg ahr-seg" role="tablist">${seg}</div>
+      <div class="ahr-list">${shown.length?shown.map(ahrRow).join(""):`<p class="ahr-note">${empty}</p>`}${F.length>shown.length?`<p class="ahr-note">Showing the first 400 of ${F.length}.</p>`:""}</div>
+    </div></div>`}
+document.addEventListener("click",async ev=>{const t=ev.target;
+  if(t.closest("[data-ahropen]")){AHUV="regs";AHR_ED=null;AHR=null;renderMt();return}
+  if(t.closest("[data-ahrback]")){AHUV="card";AHR_ED=null;renderMt();return}
+  const f=t.closest("[data-ahrf]");if(f){AHR_F=f.dataset.ahrf;renderMt();return}
+  if(t.closest("[data-ahrnow]")){toast("Reading the unit…");await ahrLoad("read");return}
+  if(t.closest("[data-ahrmark]")){if(ON_BOX){const r=await (await fetch("api/ahu/mark",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"})).json();if(!r.ok){toast(r.error||"Couldn't mark");return}}else AHR.mark={t:Date.now()};AHR_F="mark";toast("Marked. Now change one thing on the unit's own screen.");await ahrLoad();renderMt();return}
+  if(t.closest("[data-ahrclear]")){if(ON_BOX)await fetch("api/ahu/mark",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clear:true})});else AHR.mark=null;AHR_F="moving";await ahrLoad();renderMt();return}
+  if(t.closest("[data-ahrcsv]")){try{const r=await fetch("api/ahu/log.csv?days=30");const bl=await r.blob();const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="air-handler-readings.csv";document.body.appendChild(a);a.click();a.remove();}catch(e){toast("Couldn't download the log")}return}
+  const e=t.closest("[data-ahred]");if(e){AHR_ED=AHR_ED===e.dataset.ahred?null:e.dataset.ahred;renderMt();const i=$("#ahrName");if(i)i.focus();return}
+  if(t.closest("[data-ahrcancel]")){AHR_ED=null;renderMt.force=true;renderMt();return}
+  const sv=t.closest("[data-ahrsave]");if(sv){const key=sv.dataset.ahrsave,k=key[0],a=+key.slice(1),name=$("#ahrName").value.trim(),ok=$("#ahrOk").checked;
+    if(ON_BOX){const r=await fetch("api/ahu/label",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({k,a,name,ok})});if(!r.ok){toast("Couldn't save");return}}
+    const row=(AHR.regs||[]).find(x=>x.k+x.a===key);if(row){row.name=name||(row.known?row.name:"");row.ok=ok}
+    AHR_ED=null;renderMt.force=true;await ahrLoad();renderMt();toast("Saved");return}
+});
 function renderMt(){const b=$("#mtBody");if(!b)return;const ae=document.activeElement;if(ae&&b.contains(ae)&&/SELECT|INPUT/.test(ae.tagName)&&ae.type!=="checkbox"&&!renderMt.force){renderMt.later=true;return}renderMt.force=false;const sy=window.scrollY;requestAnimationFrame(()=>{if(Math.abs(window.scrollY-sy)>2)window.scrollTo(0,sy)});mtLoad();const c=mtCfg(),L=MT.list||[];
   // the Air handler tab stands on its own: it must show even while the pools are still loading
-  if(MTT==="air"){const vo=!isAdmin();const sg=`<div class="mk-seg" role="tablist">${[["now","Now"],["air","Air handler"],["sched","Schedule"],["heat","Heat-up"],["log","Log"],["alerts","Alerts"]].filter(x=>!vo||!["sched","alerts"].includes(x[0])).map(([k,t])=>`<button type="button" class="${MTT===k?"on":""}" data-mtt="${k}">${t}</button>`).join("")}</div>`;b.innerHTML=sg+ahuHtml();return}
+  if(MTT==="air"){const vo=!isAdmin();const sg=`<div class="mk-seg" role="tablist">${[["now","Now"],["air","Air handler"],["sched","Schedule"],["heat","Heat-up"],["log","Log"],["alerts","Alerts"]].filter(x=>!vo||!["sched","alerts"].includes(x[0])).map(([k,t])=>`<button type="button" class="${MTT===k?"on":""}" data-mtt="${k}">${t}</button>`).join("")}</div>`;b.innerHTML=sg+(AHUV==="regs"&&isAdmin()?ahrHtml():ahuHtml()+ahuMore());return}
   if(MT.err&&!L.length){b.innerHTML=`<div class="mk-card mk-warn"><b>Can't read the thermostats</b><p>${esc(MT.err)}</p><button class="btn sm" type="button" data-mtre>Try again</button></div>`;return}
   if(!L.length){b.innerHTML=`<p class="gf top">Reading the thermostats…</p>`;return}
   // the thermostats follow their own schedule (Meross app): low set points mean the pool is resting

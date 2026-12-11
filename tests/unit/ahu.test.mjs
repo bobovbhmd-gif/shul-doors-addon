@@ -47,3 +47,17 @@ test("an unset address is a friendly error, not a crash", async () => {
   assert.equal(t.ok, false);
   await assert.rejects(() => a.read(), /isn't set/);
 });
+
+test("a full scan reads all four kinds, skips a kind the unit doesn't offer and remembers refused ranges", async () => {
+  await withUnit(async (port) => {
+    const a = createAhu({ host: "127.0.0.1", port });
+    const s = await a.scanAll();
+    assert.equal(s.h[100], 585);
+    assert.equal(s.h[7000], 127);                 // high numbers are read too (up to 9999)
+    assert.equal(s.c[122], 1);
+    assert.equal(s.d[7], 1);
+    assert.deepEqual(Object.keys(s.i), []);      // this unit has no input registers (Modbus error 1)
+    assert.deepEqual(s.gaps, ["h2500"]);          // 2500..2509 refused, the rest of that block read
+    assert.equal(s.h[2510], 0); assert.equal(s.h[2499], 0);
+  });
+});

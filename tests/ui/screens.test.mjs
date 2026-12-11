@@ -266,3 +266,43 @@ test("Mikva air handler tab: readings, a failed sensor says No reading, on/off t
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("Air handler, All readings: copies folded, moved since the mark, name a value (phone)", async () => {
+  const page = await newPage(390, 844);
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  let marked = false, saved = null;
+  const regs = () => ({ configured: true, since: Date.now() - 864e5, at: Date.now(), mark: marked ? { t: Date.now() } : null, error: "", regs: [
+    { k: "h", a: 100, v: 590, min: 585, max: 590, n: 4, name: "Supply air", known: true, ok: false, also: [200, 206] },
+    { k: "h", a: 480, v: 730, min: 720, max: 730, n: 1, name: saved ? saved.name : "", known: false, ok: !!(saved && saved.ok), also: [], ...(marked ? { was: 720 } : {}) },
+    { k: "c", a: 122, v: 1, min: 0, max: 1, n: 3, name: "", known: false, ok: false, also: [] }] });
+  await page.route(`http://127.0.0.1:${port}/api/ahu`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, at: Date.now(), supplyAir: 59, returnAir: 72.4, ambient: 68.1, outside: 41.5, ambientRH: 38.2, coil: 60.3, bands: [] }) }));
+  await page.route(`http://127.0.0.1:${port}/api/ahu/regs`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(regs()) }));
+  await page.route(`http://127.0.0.1:${port}/api/ahu/read`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(regs()) }));
+  await page.route(`http://127.0.0.1:${port}/api/ahu/mark`, (r) => { marked = true; r.fulfill({ contentType: "application/json", body: '{"ok":true}' }); });
+  await page.route(`http://127.0.0.1:${port}/api/ahu/label`, (r) => { saved = JSON.parse(r.request().postData()); r.fulfill({ contentType: "application/json", body: '{"ok":true}' }); });
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.waitForFunction(() => typeof showTab === "function");
+  await page.evaluate(() => { showTab("mtemp"); MTT = "air"; renderMt(); });
+  await page.click("[data-ahropen]");
+  await page.waitForSelector(".ahr-row");
+  let t = await page.locator(".ahr-list").innerText();
+  assert.match(t, /Supply air/);
+  assert.match(t, /Register 100 · also at 200, 206/);
+  assert.match(t, /Coil 122/);
+  await page.click("[data-ahrmark]");
+  await page.waitForSelector('[data-ahrf="mark"].on');
+  t = await page.locator(".ahr-list").innerText();
+  assert.match(t, /Register 480/);
+  assert.match(t, /was 72\.0 at the mark/);
+  assert.doesNotMatch(t, /Coil 122/, "only what moved since the mark");
+  await page.click('[data-ahred="h480"]');
+  await page.fill("#ahrName", "Room setpoint");
+  await page.check("#ahrOk");
+  await page.click('[data-ahrsave="h480"]');
+  await page.waitForFunction(() => /Room setpoint/.test(document.querySelector(".ahr-list").innerText));
+  assert.deepEqual(saved, { k: "h", a: 480, name: "Room setpoint", ok: true });
+  assert.match(await page.locator(".ahr-list").innerText(), /Room setpoint\s*Checked/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  assert.deepEqual(errors, []);
+  await page.close();
+});

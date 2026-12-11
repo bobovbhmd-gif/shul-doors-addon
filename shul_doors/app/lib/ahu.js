@@ -45,6 +45,20 @@ function modbusTcp({ host, port = 502, unitId = 1, timeoutMs = 4000 }) {
       for (let i = 0; i < n; i += 2) out.push(body.readUInt16BE(1 + i));
       return out;
     },
+    // read `count` coils (function 1) or discrete inputs (function 2) from `start`; 0/1 values
+    async readCoils(start, count, fn = 1) {
+      const p = Buffer.alloc(4); p.writeUInt16BE(start, 0); p.writeUInt16BE(count, 2);
+      const body = await request(fn, p), out = [];
+      for (let i = 0; i < count; i++) out.push((body[1 + (i >> 3)] >> (i & 7)) & 1);
+      return out;
+    },
+    // read `count` input registers (function 4) from `start`
+    async readInput(start, count) {
+      const p = Buffer.alloc(4); p.writeUInt16BE(start, 0); p.writeUInt16BE(count, 2);
+      const body = await request(4, p), out = [];
+      for (let i = 0; i < body[0]; i += 2) out.push(body.readUInt16BE(1 + i));
+      return out;
+    },
     // write one holding register (function 6). Not used yet; kept for the schedule writer.
     async writeHolding(addr, value) {
       const p = Buffer.alloc(4); p.writeUInt16BE(addr, 0); p.writeUInt16BE(value & 0xffff, 2);
@@ -113,6 +127,48 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     };
   }
 
+  // every value the unit shares (for the readings log), all four kinds: holding registers (h),
+  // input registers (i), coils (c) and discrete inputs (d). Pieces the unit refuses (addresses it
+  // doesn't have) are remembered and skipped on later scans; a kind the unit doesn't offer at all
+  // (Modbus error 1) is skipped whole. When the unit doesn't answer, the scan stops.
+  const KINDS = [
+    { k: "h", to: 10000, size: 120, step: 10, read: (c, a, n) => c.readHolding(a, n) },
+    { k: "i", to: 10000, size: 120, step: 10, read: (c, a, n) => c.readInput(a, n) },
+    { k: "c", to: 2000, size: 400, step: 16, read: (c, a, n) => c.readCoils(a, n, 1) },
+    { k: "d", to: 2000, size: 400, step: 16, read: (c, a, n) => c.readCoils(a, n, 2) },
+  ];
+  const refused = new Set(), noKind = new Set();
+  const dead = (e) => /didn't answer|refused|ECONN|EHOST|ENET/.test(e.message);
+  async function scanAll() {
+    if (!configured()) throw new Error("The air handler address isn't set yet.");
+    const c = client(), out = { t: 0, gaps: [] };
+    for (const K of KINDS) {
+      const vals = (out[K.k] = {});
+      if (noKind.has(K.k)) continue;
+      const piece = async (s, n) => { (await K.read(c, s, n)).forEach((v, i) => { vals[s + i] = v; }); };
+      for (let s = 0; s < K.to && !noKind.has(K.k); s += K.size) {
+        const n = Math.min(K.size, K.to - s);
+        let whole = true;
+        for (let x = s; x < s + n; x += K.step) if (refused.has(K.k + x)) { whole = false; break; }
+        if (whole) {
+          try { await piece(s, n); continue; }
+          catch (e) {
+            if (dead(e)) throw e;
+            if (/Modbus error 1$/.test(e.message) && s === 0) { noKind.add(K.k); break; }
+          }
+        }
+        for (let x = s; x < s + n; x += K.step) {
+          if (refused.has(K.k + x)) continue;
+          try { await piece(x, Math.min(K.step, s + n - x)); }
+          catch (e) { if (dead(e)) throw e; refused.add(K.k + x); }
+        }
+      }
+    }
+    for (const r of refused) out.gaps.push(r);
+    out.t = Date.now();
+    return out;
+  }
+
   // light touch for the Settings "Test" button: just see if it answers
   async function test() {
     if (!configured()) return { ok: false, error: "Set the air handler address first." };
@@ -120,7 +176,7 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     catch (e) { return { ok: false, error: e.message }; }
   }
 
-  return { configured, read, test, _R: R, _modbus: modbusTcp };
+  return { configured, read, scanAll, test, _R: R, _modbus: modbusTcp };
 }
 
 module.exports = { createAhu, modbusTcp, _t: { signed, temp, pct, R } };
