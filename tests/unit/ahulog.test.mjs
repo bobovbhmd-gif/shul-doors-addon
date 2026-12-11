@@ -62,3 +62,16 @@ test("a day older than 30 is deleted; a unit that doesn't answer is noted, not a
   assert.match(L2.regs().error, /didn't answer/);
   assert.equal(_t.nyDay(Date.parse("2026-12-12T03:00:00Z")), "2026-12-11");   // the day is New York's
 });
+
+test("after a restart the log writes a whole copy again, even when the day's file is already there", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ahulog-")), U = unit();
+  fs.writeFileSync(path.join(dir, "2026-12-11.jsonl"), JSON.stringify({ t: 1, full: true, h: {}, c: {} }) + "\n");   // an empty copy from before
+  const L = createAhuLog({ ahu: U.ahu, dir });
+  await L.tick();
+  U.step(); await L.tick();
+  const lines = fs.readFileSync(path.join(dir, "2026-12-11.jsonl"), "utf8").trim().split("\n").map((x) => JSON.parse(x));
+  assert.equal(lines.length, 2);
+  assert.equal(lines[1].full, true);
+  assert.equal(lines[1].h[480], 720);                 // a value that never moves is in the log
+  assert.match(L.csv(30), /,holding,480,720,72,\n/);
+});

@@ -23,7 +23,7 @@ function createAhuLog({ ahu, dir, keepDays = 30, log = () => {}, labels = () => 
   const wr = (n, v) => fs.writeFileSync(f(n), JSON.stringify(v));
   const KS = ["h", "i", "c", "d"], KNAME = { h: "holding", i: "input", c: "coil", d: "discrete" };
   let last = rd("last.json", null), stats = rd("stats.json", { since: 0 }), mark = rd("mark.json", null);
-  let busy = false, lastErr = "";
+  let busy = false, lastErr = "", fullDay = "";
 
   function note(kind, a, v, t, changed) {
     const sk = stats[kind] || (stats[kind] = {}), st = sk[a] || (sk[a] = { min: v, max: v, n: 0, at: 0 });
@@ -36,7 +36,8 @@ function createAhuLog({ ahu, dir, keepDays = 30, log = () => {}, labels = () => 
     try {
       const snap = await ahu.scanAll(), t = snap.t, day = nyDay(t), file = `${day}.jsonl`;
       if (!stats.since) stats.since = t;
-      const fresh = !fs.existsSync(f(file)), ch = {};
+      // a whole copy starts each day, and again after each restart (so the values that never move are always in the log)
+      const fresh = !fs.existsSync(f(file)) || fullDay !== day, ch = {};
       let any = false;
       for (const kind of KS) for (const [a, v] of Object.entries(snap[kind] || {})) {
         const was = last && last[kind] ? last[kind][a] : undefined, changed = was !== undefined && was !== v;
@@ -45,6 +46,7 @@ function createAhuLog({ ahu, dir, keepDays = 30, log = () => {}, labels = () => 
       }
       if (fresh) fs.appendFileSync(f(file), JSON.stringify({ t, full: true, h: snap.h, i: snap.i, c: snap.c, d: snap.d }) + "\n");   // each day starts whole
       else if (any) fs.appendFileSync(f(file), JSON.stringify({ t, ...ch }) + "\n");
+      if (fresh) fullDay = day;
       last = snap; wr("last.json", last); wr("stats.json", stats); lastErr = "";
       // keep 30 days
       const cut = nyDay(t - keepDays * 864e5);

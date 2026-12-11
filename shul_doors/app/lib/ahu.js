@@ -138,7 +138,9 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     { k: "d", to: 2000, size: 400, step: 16, read: (c, a, n) => c.readCoils(a, n, 2) },
   ];
   const refused = new Set(), noKind = new Set();
-  const dead = (e) => /didn't answer|refused|ECONN|EHOST|ENET/.test(e.message);
+  // only a Modbus refusal ("Modbus error N") means "the unit has no such address"; anything else
+  // (no answer, a wrong address, a closed port) stops the scan
+  const dead = (e) => !/^Modbus error \d+$/.test(e.message);
   async function scanAll() {
     if (!configured()) throw new Error("The air handler address isn't set yet.");
     const c = client(), out = { t: 0, gaps: [] };
@@ -165,6 +167,7 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
       }
     }
     for (const r of refused) out.gaps.push(r);
+    if (!KINDS.some((K) => Object.keys(out[K.k]).length)) throw new Error("The air handler didn't send any values.");
     out.t = Date.now();
     return out;
   }
