@@ -2016,6 +2016,38 @@ details.skip>summary.gh,details.more>summary.gh{cursor:pointer}
 .mt-st.heat{background:color-mix(in srgb,var(--o) 15%,transparent);color:var(--o)}
 .mt-st.ok{background:var(--ok-soft);color:var(--ok)}.mt-st.bad{background:color-mix(in srgb,var(--r) 12%,transparent);color:var(--r)}
 .mt-now{font-size:44px;font-weight:700;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+.ahu{background:linear-gradient(159deg,#271252 0%,#36206b 55%,#2b1757 100%);border-radius:22px;padding:18px 18px 16px;color:#efeaf8;box-shadow:0 12px 34px rgba(26,12,52,.3)}
+.ahu-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ahu-name{display:flex;align-items:center;gap:9px;font-weight:600;font-size:15px}
+.ahu-dot{width:9px;height:9px;border-radius:50%;background:#37d17a;box-shadow:0 0 0 4px rgba(55,209,122,.16)}
+.ahu-dot.off{background:#9a8fb5;box-shadow:0 0 0 4px rgba(154,143,181,.14)}
+.ahu-mode{font-size:13px;font-weight:600;padding:5px 13px;border-radius:999px;background:rgba(255,255,255,.1);color:#ded5f3}
+.ahu-cool .ahu-mode{background:rgba(120,160,255,.24);color:#b7ccff}
+.ahu-heat .ahu-mode{background:rgba(255,130,190,.24);color:#ffbadd}
+.ahu-fan .ahu-mode{background:rgba(176,140,255,.24);color:#d6c2ff}
+.ahu-off .ahu-mode{background:rgba(255,255,255,.08);color:#c4bcd8}
+.ahu-hero{text-align:center;padding:16px 0 20px}
+.ahu-big{font-size:72px;font-weight:700;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums;color:#c9b6ff}
+.ahu-big span{font-size:30px;font-weight:600;color:#a699c4;margin-left:1px}
+.ahu-heroL{color:#a699c4;font-size:13.5px;margin-top:7px}
+.ahu-cool .ahu-big{color:#b7ccff}.ahu-heat .ahu-big{color:#ffbadd}.ahu-fan .ahu-big{color:#d6c2ff}.ahu-off .ahu-big{color:#d7d0e6}
+.ahu-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+.ahu-t{background:rgba(255,255,255,.07);border-radius:14px;padding:11px 10px;display:flex;flex-direction:column;gap:4px}
+.ahu-l{font-size:11.5px;color:#a699c4;font-weight:600}
+.ahu-v{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;color:#f3eefc}
+.ahu-v i{font-style:normal;font-size:12px;color:#a699c4;margin-left:1px}
+.ahu-t.na .ahu-v{color:#a699c4;font-size:18px}
+.ahu-f{font-size:10.5px;color:#ff9db9}
+.ahu-sec{margin:16px 0 9px;font-size:13px;font-weight:600;color:#d2c8e8}
+.ahu-bands{display:flex;flex-wrap:wrap;gap:7px}
+.ahu-bd{font-size:12.5px;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.08);color:#bcb2d4;font-variant-numeric:tabular-nums}
+.ahu-bd b{color:#efeaf8;margin-left:2px;font-weight:700}
+.ahu-bd.on{background:rgba(55,209,122,.17);color:#8ee8b3}.ahu-bd.on b{color:#b6f1cf}
+.ahu-bd.at{box-shadow:0 0 0 2px rgba(220,205,255,.7)}
+.ahu-foot{margin-top:15px;font-size:12px;color:#9c90ba;line-height:1.5}
+@media (max-width:600px){.ahu{padding:15px 14px 14px}.ahu-stats{grid-template-columns:repeat(3,1fr);gap:8px}.ahu-big{font-size:58px}.ahu-big span{font-size:25px}.ahu-t{padding:10px}.ahu-v{font-size:19px}}
+.ahu-t{padding:11px;gap:4px}.ahu-v{font-size:25px}.ahu-v i{font-size:14px}}
+
 .mt-now span{font-size:20px;font-weight:600;color:var(--muted);margin-left:2px}
 .mt-set{display:flex;align-items:center;gap:10px;background:var(--fill);border-radius:12px;padding:6px 6px 6px 12px}
 .mt-set span{flex:1;font-size:14px;color:var(--muted)}.mt-set b{color:var(--fg);font-size:16px}
@@ -5400,7 +5432,40 @@ function huHtml(){huLoad();const L=MT.list||[];if(!HU.list)return `<p class="non
       <div class="tline"><span class="hint">Must be ready by</span><input type="time" step="900" value="${nd}" data-huneed="${esc(x.id)}" aria-label="Ready by"><span class="hint">Usually ready at ${fmt(ready)} · slowest ${hm2(worst)}</span></div>${tip}${skip?`<p class="gf">${skip===1?"1 day isn't":`${skip} days aren't`} counted: the thermostat was offline or started late.</p>`:""}
       <details class="hu-det"><summary>Each day</summary><table><thead><tr><th>Day</th><th>Preheat took</th><th>Heat started at</th><th>Heat took</th><th>Ready</th></tr></thead><tbody>${rows.map(r=>{const p=pre.find(q=>q.d===r.d);return `<tr><td>${esc(shortDate(r.d).replace(/, \d{4}$/,""))}</td><td>${p?hm2(p.took):"--"}</td><td>${r.startCur.toFixed(1)}°</td><td>${hm2(r.took)}</td><td>${fmt(r.ready%1440)}${why(r)?`<br><small class="hint">${why(r)}, not counted</small>`:""}</td></tr>`}).join("")}</tbody></table></details></div>`}).join("")}</div>`}
 document.addEventListener("change",ev=>{const t=ev.target;if(!t.dataset||t.dataset.huneed===undefined)return;S.mtemp={...mtCfg(),need:{...((S.mtemp||{}).need||{}),[t.dataset.huneed]:t.value}};commit("Changed when a mikva pool must be ready");renderMt.force=true;renderMt()});
+// ---- Mikva air handler (Siemens Climatix, read only over Modbus) ----
+let AHU=null,AHU_AT=0,AHU_LOADING=false;
+function ahuDemo(){const d=new Date();return {ok:true,configured:true,supplyAir:58.5,returnAir:72.4,ambient:68.1,outside:41.5,ambientRH:38.2,coil:60.3,clock:{y:d.getFullYear(),mo:d.getMonth()+1,d:d.getDate(),h:((d.getHours()+11)%12)+1,mi:d.getMinutes(),s:d.getSeconds()},activeBands:5,bands:[{n:1,hour:3,min:0,on:true},{n:2,hour:12,min:0,on:false},{n:3,hour:19,min:0,on:false},{n:4,hour:16,min:0,on:true},{n:5,hour:20,min:0,on:false}]};}
+async function ahuLoad(force){if(AHU_LOADING)return;if(AHU&&!force&&Date.now()-AHU_AT<15000)return;
+  if(!ON_BOX){AHU=ahuDemo();AHU_AT=Date.now();if(MTT==="air")renderMt();return}
+  AHU_LOADING=true;try{AHU=await (await fetch("api/ahu")).json();}catch(e){AHU={ok:false,configured:true,error:"The box couldn't reach the air handler."};}AHU_AT=Date.now();AHU_LOADING=false;if(MTT==="air")renderMt();}
+const ahu12=(h,m)=>`${((h+11)%12)+1}:${String(m).padStart(2,"0")} ${h<12?"AM":"PM"}`;
+function ahuTile(label,v,unit){const na=v==null;return `<div class="ahu-t${na?" na":""}"><span class="ahu-l">${label}</span><span class="ahu-v">${na?"—":v.toFixed(1)}${na?"":`<i>${unit}</i>`}</span>${na?`<span class="ahu-f">sensor fault</span>`:""}</div>`;}
+// the unit's on/off right now, from the day's switch points (the last band on or before now)
+function ahuNow(bands){if(!bands||!bands.length)return null;const d=new Date(),m=d.getHours()*60+d.getMinutes();
+  const s=bands.map(b=>({...b,t:b.hour*60+b.min})).sort((x,y)=>x.t-y.t);let cur=s[s.length-1];for(const b of s){if(b.t<=m)cur=b;else break;}return cur;}
+// a read only guess at what it's doing, from the supply air against the return air
+function ahuMode(a){const s=a.supplyAir,r=a.returnAir!=null?a.returnAir:a.ambient;if(s==null||r==null)return {k:"fan",label:"Running"};
+  if(s<=r-2)return {k:"cool",label:"Cooling"};if(s>=r+2)return {k:"heat",label:"Heating"};return {k:"fan",label:"Fan only"};}
+function ahuHtml(){ahuLoad();const a=AHU;
+  if(!a){return `<p class="gf top">Reading the air handler…</p>`;}
+  if(a.configured===false){return `<div class="mk-card"><b>Air handler not set up</b><p class="gf">Add its address under Settings, Controllers to show its readings here.</p></div>`;}
+  if(!a.ok){return `<div class="mk-card mk-warn"><b>Can't reach the air handler</b><p>${esc(a.error||"No answer")}</p><button class="btn sm" type="button" data-ahure>Try again</button></div>`;}
+  const bands=(a.bands||[]),nb=ahuNow(bands),on=nb?nb.on:null;
+  const mode=on===false?{k:"off",label:"Off now"}:ahuMode(a);
+  const hero=a.ambient!=null?a.ambient:(a.returnAir!=null?a.returnAir:a.supplyAir);
+  const tiles=[ahuTile("Supply air",a.supplyAir,"°"),ahuTile("Return air",a.returnAir,"°"),ahuTile("Outside",a.outside,"°"),ahuTile("Humidity",a.ambientRH,"%"),ahuTile("Coil",a.coil,"°")].join("");
+  const sched=bands.length?`<div class="ahu-sec">The unit's own on/off times</div><div class="ahu-bands">${bands.map(bd=>`<span class="ahu-bd ${bd.on?"on":"off"}${nb&&bd.n===nb.n?" at":""}">${ahu12(bd.hour,bd.min)} <b>${bd.on?"On":"Off"}</b></span>`).join("")}</div>`:"";
+  const when=a.at?new Date(a.at):null;
+  return `<div class="ahu ahu-${mode.k}">
+    <div class="ahu-head"><div class="ahu-name"><span class="ahu-dot ${on===false?"off":"on"}"></span>Mikva air handler</div><span class="ahu-mode">${mode.label}</span></div>
+    <div class="ahu-hero"><div class="ahu-big">${hero!=null?hero.toFixed(1):"—"}<span>°</span></div><div class="ahu-heroL">Room temperature</div></div>
+    <div class="ahu-stats">${tiles}</div>
+    ${sched}
+    <div class="ahu-foot">Reading only, nothing is changed from here. Shul Manager will set the on/off times by the Jewish calendar in a later step.${when?` · Read ${when.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`:""}</div>
+  </div>`;}
 function renderMt(){const b=$("#mtBody");if(!b)return;const ae=document.activeElement;if(ae&&b.contains(ae)&&/SELECT|INPUT/.test(ae.tagName)&&ae.type!=="checkbox"&&!renderMt.force){renderMt.later=true;return}renderMt.force=false;const sy=window.scrollY;requestAnimationFrame(()=>{if(Math.abs(window.scrollY-sy)>2)window.scrollTo(0,sy)});mtLoad();const c=mtCfg(),L=MT.list||[];
+  // the Air handler tab stands on its own: it must show even while the pools are still loading
+  if(MTT==="air"){const vo=!isAdmin();const sg=`<div class="mk-seg" role="tablist">${[["now","Now"],["air","Air handler"],["sched","Schedule"],["heat","Heat-up"],["log","Log"],["alerts","Alerts"]].filter(x=>!vo||!["sched","alerts"].includes(x[0])).map(([k,t])=>`<button type="button" class="${MTT===k?"on":""}" data-mtt="${k}">${t}</button>`).join("")}</div>`;b.innerHTML=sg+ahuHtml();return}
   if(MT.err&&!L.length){b.innerHTML=`<div class="mk-card mk-warn"><b>Can't read the thermostats</b><p>${esc(MT.err)}</p><button class="btn sm" type="button" data-mtre>Try again</button></div>`;return}
   if(!L.length){b.innerHTML=`<p class="gf top">Reading the thermostats…</p>`;return}
   // the thermostats follow their own schedule (Meross app): low set points mean the pool is resting
@@ -5424,13 +5489,13 @@ function renderMt(){const b=$("#mtBody");if(!b)return;const ae=document.activeEl
     <label class="row swrow"><span class="rt"><b>When a thermostat goes offline</b><span>At any hour, after 10 minutes</span></span><input type="checkbox" class="switch" data-mtc="offline"${c.offline?" checked":""}></label>`:""}
     </div><h3 class="gh mk-h">Who gets these</h3><div class="glist mt-who">${mtWhoRows()}</div><p class="gf">"Won't be ready on time" and "offline" can go out at any hour; the hours above are for the other two. Each alert goes out once, then again only if it's still a problem an hour later. Each person also needs to agree to texts under Settings, Text messages.</p>`;
   const viewOnly=!isAdmin();if(viewOnly&&(MTT==="sched"||MTT==="alerts"))MTT="now";
-  const seg=`<div class="mk-seg" role="tablist">${[["now","Now"],["sched","Schedule"],["heat","Heat-up"],["log","Log"],["alerts","Alerts"]].filter(x=>!viewOnly||!["sched","alerts"].includes(x[0])).map(([k,t])=>`<button type="button" class="${MTT===k?"on":""}" data-mtt="${k}">${t}</button>`).join("")}</div>`;
+  const seg=`<div class="mk-seg" role="tablist">${[["now","Now"],["air","Air handler"],["sched","Schedule"],["heat","Heat-up"],["log","Log"],["alerts","Alerts"]].filter(x=>!viewOnly||!["sched","alerts"].includes(x[0])).map(([k,t])=>`<button type="button" class="${MTT===k?"on":""}" data-mtt="${k}">${t}</button>`).join("")}</div>`;
   if(MTT==="sched"){b.innerHTML=seg+(MT.allow?"":`<p class="gf top mk-ro">Showing the thermostat schedules. Saving them from here is off. A super admin can turn it on under Settings, Controllers.</p>`)+msHtml();return}
   if(MTT==="heat"){b.innerHTML=seg+huHtml();return}
   if(MTT==="log"){if(!MTL.rows&&!MTL.loading)setTimeout(mtlLoad);b.innerHTML=seg+mtlHtml();return}
   if(MTT==="alerts"){b.innerHTML=seg+al.replace('<h3 class="gh mk-h">Alerts</h3>','');return}
   b.innerHTML=seg+(viewOnly?"":ro)+`<div class="mt-grid${viewOnly?" mt-view":""}">${cards}</div><p class="gf">Each thermostat follows its schedule (for example heating to 106° from 2 AM, resting at 68° in the day). A change by hand, here or in the Meross app, lasts until the next change in its schedule, unless you tap Keep it.</p><h3 class="gh mk-h">Last 24 hours</h3>${mtChart(L)}`}
-document.addEventListener("click",async ev=>{const t=ev.target;if(t.closest("[data-mtre]")){MT.err="";mtLoad(true);return}
+document.addEventListener("click",async ev=>{const t=ev.target;if(t.closest("[data-ahure]")){ahuLoad(true);return}if(t.closest("[data-mtre]")){MT.err="";mtLoad(true);return}
   const bk=t.closest("[data-mtback]");if(bk){const x=MT.list[+bk.dataset.mtback];if(!MT.allow&&!(S.ctrl&&S.ctrl.mtempWrites)){toast("Changing the thermostats from here is off. Turn on Mikva thermostats under Settings, Controllers.");return}
     if(ON_BOX){bk.disabled=true;let j;try{j=await (await fetch("api/mtemp/resume",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:x.id})})).json()}catch(e){j={ok:false,error:"Can't reach the box."}}bk.disabled=false;if(!j.ok){toast(j.error||"Not changed");return}}
     x.sched=true;x.hand=null;ctrlNote(`Mikva ${x.name}: back to its schedule`);renderMt();MT.t=0;setTimeout(()=>mtLoad(true),4000);return}

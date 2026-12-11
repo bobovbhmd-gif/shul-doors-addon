@@ -1,0 +1,49 @@
+// The mikva air handler reader (Modbus TCP, read only). Scales by 10, flags sensor faults,
+// reads the unit's own time bands, and caps bands to the active count.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { req } from "../helpers.mjs";
+const { createAhu, _t } = req("./lib/ahu.js");
+const fake = fileURLToPath(new URL("../fakes/ahu-device.cjs", import.meta.url));
+
+async function withUnit(fn){
+  const port = 14500 + Math.floor(Math.random()*400);
+  const p = spawn(process.execPath,[fake,String(port)]);
+  await new Promise(r=>p.stdout.once("data",r));
+  try { return await fn(port); } finally { p.kill(); }
+}
+
+test("scaling and sensor-fault helpers", () => {
+  assert.equal(_t.temp(585), 58.5);      // reading x10
+  assert.equal(_t.temp(65496), null);    // -40 open sensor -> fault
+  assert.equal(_t.pct(382), 38.2);
+  assert.equal(_t.signed(65496), -40);
+});
+
+test("reads temperatures, humidity and bands from the unit", async () => {
+  await withUnit(async (port) => {
+    const a = createAhu({ host: "127.0.0.1", port });
+    assert.deepEqual(await a.test(), { ok: true });
+    const r = await a.read();
+    assert.equal(r.ok, true);
+    assert.equal(r.supplyAir, 58.5);
+    assert.equal(r.returnAir, 72.4);
+    assert.equal(r.ambient, 68.1);
+    assert.equal(r.outside, 41.5);
+    assert.equal(r.ambientRH, 38.2);
+    assert.equal(r.activeBands, 5);
+    assert.equal(r.bands.length, 5);                       // capped to the active count
+    assert.deepEqual(r.bands[0], { n: 1, hour: 3, min: 0, on: true });
+    assert.deepEqual(r.bands[3], { n: 4, hour: 16, min: 0, on: true });
+  });
+});
+
+test("an unset address is a friendly error, not a crash", async () => {
+  const a = createAhu({ host: "" });
+  assert.equal(a.configured(), false);
+  const t = await a.test();
+  assert.equal(t.ok, false);
+  await assert.rejects(() => a.read(), /isn't set/);
+});

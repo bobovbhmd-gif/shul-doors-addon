@@ -85,6 +85,8 @@ const BUGS = [
   ["lib/mikva.js", "for (let i = 0; i < 2; i++)", "for (let i = 0; i < 1; i++)", "a slow custom schedule file isn't tried again"],
   ["lib/mikva.js", "presetsWhy: pre.why || \"\"", "presetsWhy: \"\"", "an unread custom schedule file shows as none found"],
   ["lib/mikva.js", "/\\/([\\w.-]+\\.html?)?$/i", "/\\/(index\\.html?)?$/i", "a page name after the controller address breaks it"],
+  // mikva air handler (Modbus)
+  ["lib/ahu.js", "const s = signed(w); return s <= -40 ? null : Math.round(s) / 10;", "const s = signed(w); return s <= -40 ? null : Math.round(s);", "air handler temperatures not scaled by 10"],
 ];
 const UI_BUGS = [
   ["public/index.html", "if(S.yieldWhile||!isAdmin()||", "if(!isAdmin()||", "the override switch card stays after switching", "ui"],
