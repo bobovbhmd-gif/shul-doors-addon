@@ -88,6 +88,8 @@ const BUGS = [
   // mikva air handler (Modbus)
   ["lib/ahu.js", "if (/Modbus error 1$/.test(e.message) && s === 0) { noKind.add(K.k); break; }", "", "a kind the unit doesn't offer is asked for piece by piece every scan"],
   ["lib/ahu.js", "catch (e) { if (dead(e)) throw e; refused.add(K.k + x); }", "catch (e) { if (dead(e)) throw e; }", "refused ranges aren't remembered (and not reported)"],
+  ["lib/ahu.js", "const dead = (e) => !/^Modbus error \\d+$/.test(e.message);", "const dead = (e) => /didn't answer|refused|ECONN|EHOST|ENET/.test(e.message);", "a wrong address reads as an empty unit"],
+  ["lib/ahulog.js", "const fresh = !fs.existsSync(f(file)) || fullDay !== day", "const fresh = !fs.existsSync(f(file))", "after a restart the values that never move are missing from the log"],
   ["lib/ahulog.js", "else if (any) fs.appendFileSync", "else fs.appendFileSync", "the log writes a line even when nothing changed"],
   ["lib/ahulog.js", "if (first.has(sig) && !lab.name && !KNOWN[key]) { first.get(sig).also.push(a); continue; }", "", "copies of a value aren't folded under it"],
   ["lib/ahulog.js", "if (mark && mark[kind] && mark[kind][a] !== undefined && mark[kind][a] !== v) r.was = mark[kind][a];", "", "moved since the mark shows nothing"],

@@ -61,3 +61,9 @@ test("a full scan reads all four kinds, skips a kind the unit doesn't offer and 
     assert.equal(s.h[2510], 0); assert.equal(s.h[2499], 0);
   });
 });
+
+test("a wrong address stops the full scan at once instead of reading nothing (seen with a typo in the address)", async () => {
+  const a = createAhu({ host: "no-such-unit.invalid" });
+  const slow = new Promise((_, no) => setTimeout(() => no(new Error("still scanning after 8 seconds")), 8000).unref());
+  await assert.rejects(() => Promise.race([a.scanAll(), slow]), (e) => { assert.doesNotMatch(e.message, /^Modbus error|still scanning/); return true; });
+});
