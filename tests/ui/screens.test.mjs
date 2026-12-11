@@ -57,7 +57,7 @@ async function newPage(w, h) {
   return page;
 }
 
-const TABS = ["home", "doors", "rules", "events", "preview", "open", "activity", "msgs", "setup", "parking", "mikvah", "lights", "codes", "lockdown", "climate"];
+const TABS = ["home", "doors", "rules", "events", "preview", "open", "activity", "msgs", "setup", "parking", "mikvah", "mair", "lights", "codes", "lockdown", "climate"];
 
 for (const [w, h, label] of [[390, 844, "phone"], [820, 1180, "tablet"], [1280, 900, "pc"]]) {
   test(`main screens on a ${label} (${w}px)`, async () => {
@@ -255,7 +255,7 @@ test("Mikva air handler tab: readings, a failed sensor says No reading, on/off t
     bands: [{ n: 1, hour: 3, min: 0, on: true }, { n: 2, hour: 19, min: 0, on: false }, { n: 3, hour: 16, min: 0, on: true }] }) }));
   await page.goto(`http://127.0.0.1:${port}/`);
   await page.waitForFunction(() => typeof showTab === "function");
-  await page.evaluate(() => { showTab("mtemp"); MTT = "air"; renderMt(); });
+  await page.evaluate(() => { showTab("mair"); });
   await page.waitForSelector(".ahu");
   const t = await page.locator(".ahu").innerText();
   assert.match(t, /68\.1/);
@@ -282,7 +282,7 @@ test("Air handler, All readings: copies folded, moved since the mark, name a val
   await page.route(`http://127.0.0.1:${port}/api/ahu/label`, (r) => { saved = JSON.parse(r.request().postData()); r.fulfill({ contentType: "application/json", body: '{"ok":true}' }); });
   await page.goto(`http://127.0.0.1:${port}/`);
   await page.waitForFunction(() => typeof showTab === "function");
-  await page.evaluate(() => { showTab("mtemp"); MTT = "air"; renderMt(); });
+  await page.evaluate(() => { showTab("mair"); });
   await page.click("[data-ahropen]");
   await page.waitForSelector(".ahr-row");
   let t = await page.locator(".ahr-list").innerText();

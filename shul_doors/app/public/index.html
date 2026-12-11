@@ -2589,6 +2589,7 @@ button.hv-tile{cursor:pointer}button.hv-tile:hover{background:color-mix(in srgb,
   <section id="tab-parking" hidden><div id="pkBody"></div></section>
   <section id="tab-mikvah" hidden><div id="mkBody"></div></section>
   <section id="tab-mtemp" hidden><div id="mtBody"></div></section>
+  <section id="tab-mair" hidden><div id="ahBody"></div></section>
   <section id="tab-climate" class="cmx" hidden><div id="hvBody"></div></section>
   <section id="tab-lights" hidden><div id="ltBody"></div></section>
   <section id="tab-lockdown" hidden>
@@ -5452,8 +5453,8 @@ document.addEventListener("change",ev=>{const t=ev.target;if(!t.dataset||t.datas
 let AHU=null,AHU_AT=0,AHU_LOADING=false;
 function ahuDemo(){const d=new Date();return {ok:true,configured:true,supplyAir:58.5,returnAir:72.4,ambient:68.1,outside:41.5,ambientRH:38.2,coil:60.3,clock:{y:d.getFullYear(),mo:d.getMonth()+1,d:d.getDate(),h:((d.getHours()+11)%12)+1,mi:d.getMinutes(),s:d.getSeconds()},activeBands:5,bands:[{n:1,hour:3,min:0,on:true},{n:2,hour:12,min:0,on:false},{n:3,hour:19,min:0,on:false},{n:4,hour:16,min:0,on:true},{n:5,hour:20,min:0,on:false}]};}
 async function ahuLoad(force){if(AHU_LOADING)return;if(AHU&&!force&&Date.now()-AHU_AT<15000)return;
-  if(!ON_BOX){AHU=ahuDemo();AHU_AT=Date.now();if(MTT==="air")renderMt();return}
-  AHU_LOADING=true;try{AHU=await (await fetch("api/ahu")).json();}catch(e){AHU={ok:false,configured:true,error:"The box couldn't reach the air handler."};}AHU_AT=Date.now();AHU_LOADING=false;if(MTT==="air")renderMt();}
+  if(!ON_BOX){AHU=ahuDemo();AHU_AT=Date.now();if(!$("#tab-mair").hidden)renderAh();return}
+  AHU_LOADING=true;try{AHU=await (await fetch("api/ahu")).json();}catch(e){AHU={ok:false,configured:true,error:"The box couldn't reach the air handler."};}AHU_AT=Date.now();AHU_LOADING=false;if(!$("#tab-mair").hidden)renderAh();}
 const ahu12=(h,m)=>`${((h+11)%12)+1}:${String(m).padStart(2,"0")} ${h<12?"AM":"PM"}`;
 function ahuTile(label,v,unit){const na=v==null;return `<div class="ahu-t${na?" na":""}"><span class="ahu-l">${label}</span><span class="ahu-v">${na?"No reading":v.toFixed(1)}${na?"":`<i>${unit}</i>`}</span>${na?`<span class="ahu-f">sensor fault</span>`:""}</div>`;}
 function ahuHtml(){ahuLoad();const a=AHU;
@@ -5485,9 +5486,9 @@ function ahrDemo(){const t=Date.now();return {configured:true,since:t-3*864e5,at
   {k:"h",a:480,v:720,min:720,max:720,n:0,name:"",known:false,ok:false},
   {k:"c",a:122,v:1,min:0,max:1,n:44,name:"",known:false,ok:false,also:[]}]}}
 async function ahrLoad(how){if(AHR_BUSY)return;AHR_BUSY=true;
-  if(!ON_BOX){AHR=AHR||ahrDemo();AHR_BUSY=false;if(MTT==="air")renderMt();return}
+  if(!ON_BOX){AHR=AHR||ahrDemo();AHR_BUSY=false;if(!$("#tab-mair").hidden)renderAh();return}
   try{const r=await fetch(how==="read"?"api/ahu/read":"api/ahu/regs",how==="read"?{method:"POST"}:{});AHR=await r.json();}catch(e){AHR={error:"The box didn't answer."}}
-  AHR_BUSY=false;if(MTT==="air"&&AHUV==="regs")renderMt();}
+  AHR_BUSY=false;if(!$("#tab-mair").hidden)renderAh();}
 const ahrVal=(r,v)=>r.k==="h"||r.k==="i"?(v/10).toFixed(1):(v?"On":"Off");
 const ahrRaw=(r,v)=>r.k==="h"||r.k==="i"?` <i>(${v})</i>`:"";
 const ahrTime=t=>new Date(t).toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"});
@@ -5521,23 +5522,23 @@ function ahrHtml(){if(!AHR){ahrLoad();return `<p class="gf top">Reading…</p>`}
       <div class="ahr-list">${shown.length?shown.map(ahrRow).join(""):`<p class="ahr-note">${empty}</p>`}${F.length>shown.length?`<p class="ahr-note">Showing the first 400 of ${F.length}.</p>`:""}</div>
     </div></div>`}
 document.addEventListener("click",async ev=>{const t=ev.target;
-  if(t.closest("[data-ahropen]")){AHUV="regs";AHR_ED=null;AHR=null;renderMt();return}
-  if(t.closest("[data-ahrback]")){AHUV="card";AHR_ED=null;renderMt();return}
-  const f=t.closest("[data-ahrf]");if(f){AHR_F=f.dataset.ahrf;renderMt();return}
+  if(t.closest("[data-ahropen]")){AHUV="regs";AHR_ED=null;AHR=null;renderAh();return}
+  if(t.closest("[data-ahrback]")){AHUV="card";AHR_ED=null;renderAh();return}
+  const f=t.closest("[data-ahrf]");if(f){AHR_F=f.dataset.ahrf;renderAh();return}
   if(t.closest("[data-ahrnow]")){toast("Reading the unit…");await ahrLoad("read");return}
-  if(t.closest("[data-ahrmark]")){if(ON_BOX){const r=await (await fetch("api/ahu/mark",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"})).json();if(!r.ok){toast(r.error||"Couldn't mark");return}}else AHR.mark={t:Date.now()};AHR_F="mark";toast("Marked. Now change one thing on the unit's own screen.");await ahrLoad();renderMt();return}
-  if(t.closest("[data-ahrclear]")){if(ON_BOX)await fetch("api/ahu/mark",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clear:true})});else AHR.mark=null;AHR_F="moving";await ahrLoad();renderMt();return}
+  if(t.closest("[data-ahrmark]")){if(ON_BOX){const r=await (await fetch("api/ahu/mark",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"})).json();if(!r.ok){toast(r.error||"Couldn't mark");return}}else AHR.mark={t:Date.now()};AHR_F="mark";toast("Marked. Now change one thing on the unit's own screen.");await ahrLoad();renderAh();return}
+  if(t.closest("[data-ahrclear]")){if(ON_BOX)await fetch("api/ahu/mark",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clear:true})});else AHR.mark=null;AHR_F="moving";await ahrLoad();renderAh();return}
   if(t.closest("[data-ahrcsv]")){try{const r=await fetch("api/ahu/log.csv?days=30");const bl=await r.blob();const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="air-handler-readings.csv";document.body.appendChild(a);a.click();a.remove();}catch(e){toast("Couldn't download the log")}return}
-  const e=t.closest("[data-ahred]");if(e){AHR_ED=AHR_ED===e.dataset.ahred?null:e.dataset.ahred;renderMt();const i=$("#ahrName");if(i)i.focus();return}
-  if(t.closest("[data-ahrcancel]")){AHR_ED=null;renderMt.force=true;renderMt();return}
+  const e=t.closest("[data-ahred]");if(e){AHR_ED=AHR_ED===e.dataset.ahred?null:e.dataset.ahred;renderAh();const i=$("#ahrName");if(i)i.focus();return}
+  if(t.closest("[data-ahrcancel]")){AHR_ED=null;renderAh.force=true;renderAh();return}
   const sv=t.closest("[data-ahrsave]");if(sv){const key=sv.dataset.ahrsave,k=key[0],a=+key.slice(1),name=$("#ahrName").value.trim(),ok=$("#ahrOk").checked;
     if(ON_BOX){const r=await fetch("api/ahu/label",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({k,a,name,ok})});if(!r.ok){toast("Couldn't save");return}}
     const row=(AHR.regs||[]).find(x=>x.k+x.a===key);if(row){row.name=name||(row.known?row.name:"");row.ok=ok}
-    AHR_ED=null;renderMt.force=true;await ahrLoad();renderMt();toast("Saved");return}
+    AHR_ED=null;renderAh.force=true;await ahrLoad();renderAh();toast("Saved");return}
 });
+function renderAh(){const b=$("#ahBody");if(!b)return;const ae=document.activeElement;if(ae&&b.contains(ae)&&ae.tagName==="INPUT"&&ae.type!=="checkbox"&&!renderAh.force)return;renderAh.force=false;
+  b.innerHTML=AHUV==="regs"&&isAdmin()?ahrHtml():ahuHtml()+ahuMore()}
 function renderMt(){const b=$("#mtBody");if(!b)return;const ae=document.activeElement;if(ae&&b.contains(ae)&&/SELECT|INPUT/.test(ae.tagName)&&ae.type!=="checkbox"&&!renderMt.force){renderMt.later=true;return}renderMt.force=false;const sy=window.scrollY;requestAnimationFrame(()=>{if(Math.abs(window.scrollY-sy)>2)window.scrollTo(0,sy)});mtLoad();const c=mtCfg(),L=MT.list||[];
-  // the Air handler tab stands on its own: it must show even while the pools are still loading
-  if(MTT==="air"){const vo=!isAdmin();const sg=`<div class="mk-seg" role="tablist">${[["now","Now"],["air","Air handler"],["sched","Schedule"],["heat","Heat-up"],["log","Log"],["alerts","Alerts"]].filter(x=>!vo||!["sched","alerts"].includes(x[0])).map(([k,t])=>`<button type="button" class="${MTT===k?"on":""}" data-mtt="${k}">${t}</button>`).join("")}</div>`;b.innerHTML=sg+(AHUV==="regs"&&isAdmin()?ahrHtml():ahuHtml()+ahuMore());return}
   if(MT.err&&!L.length){b.innerHTML=`<div class="mk-card mk-warn"><b>Can't read the thermostats</b><p>${esc(MT.err)}</p><button class="btn sm" type="button" data-mtre>Try again</button></div>`;return}
   if(!L.length){b.innerHTML=`<p class="gf top">Reading the thermostats…</p>`;return}
   // the thermostats follow their own schedule (Meross app): low set points mean the pool is resting
@@ -5561,7 +5562,7 @@ function renderMt(){const b=$("#mtBody");if(!b)return;const ae=document.activeEl
     <label class="row swrow"><span class="rt"><b>When a thermostat goes offline</b><span>At any hour, after 10 minutes</span></span><input type="checkbox" class="switch" data-mtc="offline"${c.offline?" checked":""}></label>`:""}
     </div><h3 class="gh mk-h">Who gets these</h3><div class="glist mt-who">${mtWhoRows()}</div><p class="gf">"Won't be ready on time" and "offline" can go out at any hour; the hours above are for the other two. Each alert goes out once, then again only if it's still a problem an hour later. Each person also needs to agree to texts under Settings, Text messages.</p>`;
   const viewOnly=!isAdmin();if(viewOnly&&(MTT==="sched"||MTT==="alerts"))MTT="now";
-  const seg=`<div class="mk-seg" role="tablist">${[["now","Now"],["air","Air handler"],["sched","Schedule"],["heat","Heat-up"],["log","Log"],["alerts","Alerts"]].filter(x=>!viewOnly||!["sched","alerts"].includes(x[0])).map(([k,t])=>`<button type="button" class="${MTT===k?"on":""}" data-mtt="${k}">${t}</button>`).join("")}</div>`;
+  const seg=`<div class="mk-seg" role="tablist">${[["now","Now"],["sched","Schedule"],["heat","Heat-up"],["log","Log"],["alerts","Alerts"]].filter(x=>!viewOnly||!["sched","alerts"].includes(x[0])).map(([k,t])=>`<button type="button" class="${MTT===k?"on":""}" data-mtt="${k}">${t}</button>`).join("")}</div>`;
   if(MTT==="sched"){b.innerHTML=seg+(MT.allow?"":`<p class="gf top mk-ro">Showing the thermostat schedules. Saving them from here is off. A super admin can turn it on under Settings, Controllers.</p>`)+msHtml();return}
   if(MTT==="heat"){b.innerHTML=seg+huHtml();return}
   if(MTT==="log"){if(!MTL.rows&&!MTL.loading)setTimeout(mtlLoad);b.innerHTML=seg+mtlHtml();return}
@@ -8206,7 +8207,7 @@ function buildBnav(){const bar=document.querySelector(".bnav");if(!bar)return;
 }
 
 // pages that share one menu item get tabs under the title
-const PAGE_TABS=[[["mikvah","Magnet"],["mtemp","Temperature"]],[["rules","Rules"],["special","Special times"]],[["activity","History"],["live","Live"],["reports","Reports"]],[["preview","Day"],["sheet","Week sheet"]]];
+const PAGE_TABS=[[["mikvah","Magnet"],["mtemp","Temperature"],["mair","Air handler"]],[["rules","Rules"],["special","Special times"]],[["activity","History"],["live","Live"],["reports","Reports"]],[["preview","Day"],["sheet","Week sheet"]]];
 function tabOk(k){if(k==="mikvah")return isAdmin();if(k==="special")return isAdmin()||can("rabbi");if(k==="live")return isAdmin();if(k==="reports")return isAdmin()&&!SIMPLE;if(k==="activity")return !SIMPLE;return true}
 // everything about doors lives under Doors, with a tab for each part
 const DOOR_TABS=[["board","Overview",["board"]],["open","Open a door",["open"]],["doors","Doors",["doors"]],["preview","Schedule",["preview","sheet"]],["rules","Rules",["rules","special"]],["codes","Guest codes",["codes"]],["activity","Activity",["activity","live","reports"]]];
@@ -8225,7 +8226,7 @@ document.addEventListener("click",ev=>{const b=ev.target.closest("#pageTabs [dat
 function actFirst(){return ["activity","live","reports"].find(tabOk)}
 function fixActNav(){const n=$("#actNav");if(n)n.hidden=!actFirst()}
 
-const TITLES={home:"Home",climate:"HVAC",lights:"Lighting",parking:"Parking lot",mtemp:"Mikva",mikvah:"Mikva",open:"Doors",lockdown:"Lockdown",people:"People",live:"Doors",board:"Doors",doors:"Doors",preview:"Doors",sheet:"Doors",rules:"Doors",events:"Events",special:"Doors",codes:"Doors",msgs:"Messages",reports:"Doors",activity:"Doors",setup:"Settings"};
+const TITLES={home:"Home",climate:"HVAC",lights:"Lighting",parking:"Parking lot",mtemp:"Mikva",mikvah:"Mikva",mair:"Mikva",open:"Doors",lockdown:"Lockdown",people:"People",live:"Doors",board:"Doors",doors:"Doors",preview:"Doors",sheet:"Doors",rules:"Doors",events:"Events",special:"Doors",codes:"Doors",msgs:"Messages",reports:"Doors",activity:"Doors",setup:"Settings"};
 document.querySelectorAll(".navbtn[data-tab]").forEach(b=>b.onclick=()=>showTab(b.dataset.tab==="activity"?actFirst()||"board":b.dataset.tab));
 function navPlace(){const nav=$("#sideNav"),slot=$("#tnavSlot"),hd=document.querySelector(".topbar");if(!nav||!slot||!hd)return;const top=matchMedia("(min-width:560px)").matches;
   if(top&&nav.parentElement!==slot){slot.appendChild(nav);document.body.classList.remove("drawer");const sc=$("#scrim");if(sc)sc.hidden=true}else if(!top&&nav.parentElement===slot)hd.after(nav);
@@ -8240,7 +8241,7 @@ $("#moreBtn").onclick=()=>setDrawer(true);
 $("#scrim").onclick=()=>setDrawer(false);
 document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>showTab(b.dataset.go));
 addEventListener("keydown",ev=>{if(ev.key==="Escape")setDrawer(false)});
-const SUBS={parking:"The two parking lot entrances: who can get in, and when",mtemp:"The water temperature in each pool",mikvah:"The mikva door magnet. It runs on its own, even if this box is off",lockdown:"For an emergency. No one gets in, not even with a card or PIN, until you end it",open:"Tap a door, then buzz it or open it for a few minutes",people:"Everyone with a card or PIN in Protector.Net",live:"Who is coming in, at every door, as it happens",board:"",doors:"Live status of every door. Tap one to change it.",preview:"What every door does, hour by hour",sheet:"One week on one page, ready to print or email",rules:"The standing instructions the doors follow",events:"Weddings, sheva brachos and the shul's own dates",codes:"PINs for visitors that expire on their own",msgs:"Ask a teammate to make a change",reports:"How the doors are used",activity:"What changed, and what the doors were doing at any moment",setup:""};
+const SUBS={parking:"The two parking lot entrances: who can get in, and when",mtemp:"The water temperature in each pool",mair:"The air handler that heats and cools the mikva",mikvah:"The mikva door magnet. It runs on its own, even if this box is off",lockdown:"For an emergency. No one gets in, not even with a card or PIN, until you end it",open:"Tap a door, then buzz it or open it for a few minutes",people:"Everyone with a card or PIN in Protector.Net",live:"Who is coming in, at every door, as it happens",board:"",doors:"Live status of every door. Tap one to change it.",preview:"What every door does, hour by hour",sheet:"One week on one page, ready to print or email",rules:"The standing instructions the doors follow",events:"Weddings, sheva brachos and the shul's own dates",codes:"PINs for visitors that expire on their own",msgs:"Ask a teammate to make a change",reports:"How the doors are used",activity:"What changed, and what the doors were doing at any moment",setup:""};
 /* back: every page and HVAC/Lighting tab you leave goes on a short list; Back returns to the last one */
 let NAVH=[],NAVB=false;
 function navSnap(){return {t:CUR_TAB,hvt:typeof HVT!=="undefined"?HVT:"",ltt:typeof LTT!=="undefined"?LTT:""}}
@@ -8252,14 +8253,14 @@ function navBack(){const x=NAVH.pop();if(!x){navDraw();return}NAVB=true;try{if(x
 document.addEventListener("click",ev=>{if(ev.target.closest("#navBack")){ev.preventDefault();navBack()}});
 // HVAC and Lighting tabs count as places too
 document.addEventListener("click",ev=>{const e=ev.target.closest("[data-hvt],[data-ltt]");if(!e)return;const x=navSnap();if((e.dataset.hvt&&e.dataset.hvt!==x.hvt)||(e.dataset.ltt&&e.dataset.ltt!==x.ltt))navPush()},true);
-function showTab(t){if(t!==CUR_TAB)navPush();if((t==="mikvah"||t==="mtemp")&&!isAdmin())t=can("mtview")?"mtemp":"home";if(t==="climate"&&!hvAny())t="home";if(t==="parking"&&!isAdmin())t="open";if(t==="lights"&&!isAdmin())t="home";CUR_TAB=t;useCount(t);if(t!=="doors"&&typeof SELMODE!=="undefined"&&SELMODE){SELMODE=false;DSEL.clear();document.body.classList.remove("selmode")}document.querySelectorAll(".navbtn[data-tab]").forEach(x=>x.classList.toggle("on",x.dataset.tab===t||(x.dataset.also||"").split(" ").includes(t)));
+function showTab(t){if(t!==CUR_TAB)navPush();if((t==="mikvah"||t==="mtemp")&&!isAdmin())t=can("mtview")?"mtemp":"home";if(t==="mair"&&!isAdmin())t=can("mtview")?"mair":"home";if(t==="climate"&&!hvAny())t="home";if(t==="parking"&&!isAdmin())t="open";if(t==="lights"&&!isAdmin())t="home";CUR_TAB=t;useCount(t);if(t!=="doors"&&typeof SELMODE!=="undefined"&&SELMODE){SELMODE=false;DSEL.clear();document.body.classList.remove("selmode")}document.querySelectorAll(".navbtn[data-tab]").forEach(x=>x.classList.toggle("on",x.dataset.tab===t||(x.dataset.also||"").split(" ").includes(t)));
   drawPageTabs(t);
   const inBar=[...document.querySelectorAll(".bnav [data-tab]")].some(x=>x.dataset.tab===t||(x.dataset.also||"").split(" ").includes(t));
   $("#moreBtn").classList.toggle("on",!inBar);
   $("#pageTitle").textContent=TITLES[t]||"";$("#pageSub").textContent=SUBS[t]||"";$("#pageSub").hidden=!SUBS[t];
   document.querySelectorAll("#pageAct [data-for]").forEach(b=>b.hidden=b.dataset.for!==t||(b.dataset.tcv&&b.dataset.tcv!==TCV)||(b.id==="gdNew"&&(sched()==="none"||!visDoors().some(d=>perm(d.id)==="edit"))));
   setDrawer(false);hideTip();
-  ["home","board","open","parking","mikvah","mtemp","climate","lights","lockdown","doors","live","people","preview","rules","events","special","codes","sheet","reports","msgs","activity","setup"].forEach(k=>$("#tab-"+k).hidden=k!==t);if(t==="home")renderHome();liveRun(t==="live");if(t==="open")renderOpen();if(t==="mikvah")renderMk();if(t==="parking")renderPk();if(t==="mtemp")renderMt();document.body.classList.toggle("hvdark",t==="climate");if(t==="climate")renderHv();if(t==="lights"){LTS=null;LTSE=null;renderLt()}if(t==="lockdown")renderLockBits();if(t==="doors")renderBoard();if(t==="codes"&&ON_BOX)renderCodes();if(t==="people")ppFetch(false);
+  ["home","board","open","parking","mikvah","mtemp","mair","climate","lights","lockdown","doors","live","people","preview","rules","events","special","codes","sheet","reports","msgs","activity","setup"].forEach(k=>$("#tab-"+k).hidden=k!==t);if(t==="home")renderHome();liveRun(t==="live");if(t==="open")renderOpen();if(t==="mikvah")renderMk();if(t==="parking")renderPk();if(t==="mtemp")renderMt();if(t==="mair"){AHUV="card";renderAh()}document.body.classList.toggle("hvdark",t==="climate");if(t==="climate")renderHv();if(t==="lights"){LTS=null;LTSE=null;renderLt()}if(t==="lockdown")renderLockBits();if(t==="doors")renderBoard();if(t==="codes"&&ON_BOX)renderCodes();if(t==="people")ppFetch(false);
   if(t==="codes")setTCV(TCV);if(t==="reports")renderReports();if(t==="activity")renderLog();if(t==="setup"){$("#split").classList.remove("detail");renderSetupIndex()}
   scrollTo({top:0})}
 let SP=null;
