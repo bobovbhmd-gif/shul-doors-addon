@@ -8,8 +8,8 @@ const path = require("path");
 
 // names confirmed against the unit's own screens (see the handover notes)
 const KNOWN = {
-  h100: "Supply air", h417: "Return air", h442: "Room", h422: "Outside", h1005: "Room humidity",
-  h646: "Coil", h647: "Coil (second)", h670: "Unit clock: year", h671: "Unit clock: month", h672: "Unit clock: day",
+  h100: "Supply air", h417: "Return air (the room)", h442: "Outside (Ambient on the unit)", h422: "Air after the coil",
+  h670: "Unit clock: year", h671: "Unit clock: month", h672: "Unit clock: day",
   h673: "Unit clock: hour", h674: "Unit clock: minute", h675: "Unit clock: second", h215: "Active on/off times",
 };
 for (let i = 0; i < 16; i++) { KNOWN["h" + (216 + i * 3)] = `On/off time ${i + 1}: hour`; KNOWN["h" + (217 + i * 3)] = `On/off time ${i + 1}: minute`; KNOWN["h" + (218 + i * 3)] = `On/off time ${i + 1}: on or off`; }

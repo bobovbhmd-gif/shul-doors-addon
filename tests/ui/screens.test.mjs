@@ -251,15 +251,16 @@ test("Mikva temperature: a special day saves from the Save button at the bottom 
 test("Mikva air handler tab: readings, a failed sensor says No reading, on/off times in clock order (phone)", async () => {
   const page = await newPage(390, 844);
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
-  await page.route(`http://127.0.0.1:${port}/api/ahu`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, at: Date.now(), supplyAir: 58.5, returnAir: 72.4, ambient: 68.1, outside: null, ambientRH: 38.2, coil: 60.3,
+  await page.route(`http://127.0.0.1:${port}/api/ahu`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, at: Date.now(), supplyAir: 58.5, returnAir: 72.4, afterCoil: 60.3, outside: null,
     bands: [{ n: 1, hour: 3, min: 0, on: true }, { n: 2, hour: 19, min: 0, on: false }, { n: 3, hour: 16, min: 0, on: true }] }) }));
   await page.goto(`http://127.0.0.1:${port}/`);
   await page.waitForFunction(() => typeof showTab === "function");
   await page.evaluate(() => { showTab("mair"); });
   await page.waitForSelector(".ahu");
   const t = await page.locator(".ahu").innerText();
-  assert.match(t, /68\.1/);
+  assert.match(t, /72\.4\s*°?\s*Room \(return air\)/);
   assert.match(t, /Outside\s*No reading/);
+  assert.doesNotMatch(t, /Humidity|Coil/);
   const times = await page.locator(".ahu-bd").allInnerTexts();
   assert.deepEqual(times.map((x) => x.replace(/\s+/g, " ").trim()), ["3:00 AM On", "4:00 PM On", "7:00 PM Off"]);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
@@ -275,7 +276,7 @@ test("Air handler, All readings: copies folded, moved since the mark, name a val
     { k: "h", a: 100, v: 590, min: 585, max: 590, n: 4, name: "Supply air", known: true, ok: false, also: [200, 206] },
     { k: "h", a: 480, v: 730, min: 720, max: 730, n: 1, name: saved ? saved.name : "", known: false, ok: !!(saved && saved.ok), also: [], ...(marked ? { was: 720 } : {}) },
     { k: "c", a: 122, v: 1, min: 0, max: 1, n: 3, name: "", known: false, ok: false, also: [] }] });
-  await page.route(`http://127.0.0.1:${port}/api/ahu`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, at: Date.now(), supplyAir: 59, returnAir: 72.4, ambient: 68.1, outside: 41.5, ambientRH: 38.2, coil: 60.3, bands: [] }) }));
+  await page.route(`http://127.0.0.1:${port}/api/ahu`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, at: Date.now(), supplyAir: 59, returnAir: 72.4, afterCoil: 60.3, outside: 41.5, bands: [] }) }));
   await page.route(`http://127.0.0.1:${port}/api/ahu/regs`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(regs()) }));
   await page.route(`http://127.0.0.1:${port}/api/ahu/read`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(regs()) }));
   await page.route(`http://127.0.0.1:${port}/api/ahu/mark`, (r) => { marked = true; r.fulfill({ contentType: "application/json", body: '{"ok":true}' }); });

@@ -5,8 +5,8 @@ const regs=new Array(10001).fill(0);
 const set=(a,v)=>regs[a]=((v%65536)+65536)%65536;
 set(100,585);            // supply air 58.5
 set(417,724);            // return air 72.4
-set(442,681);            // ambient 68.1
-set(422,415);            // outside 41.5
+set(442,538);            // outside ("Ambient" on the unit) 53.8
+set(422,646);            // after the coil 64.6
 set(646,603);set(647,601); // coil 60.3
 set(1005,382);           // ambient RH 38.2%
 set(670,2026);set(671,12);set(672,11);set(673,12);set(674,29);set(675,5); // clock
