@@ -5440,18 +5440,13 @@ async function ahuLoad(force){if(AHU_LOADING)return;if(AHU&&!force&&Date.now()-A
   AHU_LOADING=true;try{AHU=await (await fetch("api/ahu")).json();}catch(e){AHU={ok:false,configured:true,error:"The box couldn't reach the air handler."};}AHU_AT=Date.now();AHU_LOADING=false;if(MTT==="air")renderMt();}
 const ahu12=(h,m)=>`${((h+11)%12)+1}:${String(m).padStart(2,"0")} ${h<12?"AM":"PM"}`;
 function ahuTile(label,v,unit){const na=v==null;return `<div class="ahu-t${na?" na":""}"><span class="ahu-l">${label}</span><span class="ahu-v">${na?"No reading":v.toFixed(1)}${na?"":`<i>${unit}</i>`}</span>${na?`<span class="ahu-f">sensor fault</span>`:""}</div>`;}
-// the unit's on/off right now, from the day's switch points (the last band on or before now)
-function ahuNow(bands){if(!bands||!bands.length)return null;const d=new Date(),m=d.getHours()*60+d.getMinutes();
-  const s=bands.map(b=>({...b,t:b.hour*60+b.min})).sort((x,y)=>x.t-y.t);let cur=s[s.length-1];for(const b of s){if(b.t<=m)cur=b;else break;}return cur;}
-// a read only guess at what it's doing, from the supply air against the return air
-function ahuMode(a){const s=a.supplyAir,r=a.returnAir!=null?a.returnAir:a.ambient;if(s==null||r==null)return {k:"fan",label:"Running"};
-  if(s<=r-2)return {k:"cool",label:"Cooling"};if(s>=r+2)return {k:"heat",label:"Heating"};return {k:"fan",label:"Fan only"};}
 function ahuHtml(){ahuLoad();const a=AHU;
   if(!a){return `<p class="gf top">Reading the air handler…</p>`;}
   if(a.configured===false){return `<div class="mk-card"><b>Air handler not set up</b><p class="gf">Add its address under Settings, Controllers to show its readings here.</p></div>`;}
   if(!a.ok){return `<div class="mk-card mk-warn"><b>Can't reach the air handler</b><p>${esc(a.error||"No answer")}</p><button class="btn sm" type="button" data-ahure>Try again</button></div>`;}
-  const bands=(a.bands||[]),nb=ahuNow(bands),on=nb?nb.on:null;
-  const mode=on===false?{k:"off",label:"Off now"}:ahuMode(a);
+  // only what is confirmed on the unit: the mode and which weekdays each time runs aren't found yet,
+  // so no "Cooling" or "Off now" guesses
+  const bands=(a.bands||[]),nb=null,on=null,mode={k:"fan",label:"Reading only"};
   const hero=a.ambient!=null?a.ambient:(a.returnAir!=null?a.returnAir:a.supplyAir);
   const tiles=[ahuTile("Supply air",a.supplyAir,"°"),ahuTile("Return air",a.returnAir,"°"),ahuTile("Outside",a.outside,"°"),ahuTile("Humidity",a.ambientRH,"%"),ahuTile("Coil",a.coil,"°")].join("");
   const sched=bands.length?`<div class="ahu-sec">The unit's own on/off times</div><div class="ahu-bands">${bands.slice().sort((x,y)=>x.hour*60+x.min-(y.hour*60+y.min)).map(bd=>`<span class="ahu-bd ${bd.on?"on":"off"}${nb&&bd.n===nb.n?" at":""}">${ahu12(bd.hour,bd.min)} <b>${bd.on?"On":"Off"}</b></span>`).join("")}</div>`:"";
@@ -5461,7 +5456,7 @@ function ahuHtml(){ahuLoad();const a=AHU;
     <div class="ahu-hero"><div class="ahu-big">${hero!=null?hero.toFixed(1)+"<span>°</span>":"<span>No reading</span>"}</div><div class="ahu-heroL">Room temperature</div></div>
     <div class="ahu-stats">${tiles}</div>
     ${sched}
-    <div class="ahu-foot">Reading only, nothing is changed from here. Shul Manager will set the on/off times by the Jewish calendar in a later step.${when?`<br>Read at ${when.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`:""}</div>
+    <div class="ahu-foot">Nothing is changed from here. The days each time runs on aren't read yet. Shul Manager will set the on/off times by the Jewish calendar in a later step.${when?`<br>Read at ${when.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`:""}</div>
   </div>`;}
 function renderMt(){const b=$("#mtBody");if(!b)return;const ae=document.activeElement;if(ae&&b.contains(ae)&&/SELECT|INPUT/.test(ae.tagName)&&ae.type!=="checkbox"&&!renderMt.force){renderMt.later=true;return}renderMt.force=false;const sy=window.scrollY;requestAnimationFrame(()=>{if(Math.abs(window.scrollY-sy)>2)window.scrollTo(0,sy)});mtLoad();const c=mtCfg(),L=MT.list||[];
   // the Air handler tab stands on its own: it must show even while the pools are still loading
