@@ -9,6 +9,8 @@ const path = require("path");
 // names confirmed against the unit's own screens (see the handover notes)
 const KNOWN = {
   h100: "Supply air", h417: "Return air (the room)", h442: "Outside (Ambient on the unit)", h422: "Air after the coil",
+  h434: "Room humidity", h438: "Room dew point", h446: "Outside humidity", h450: "Outside dew point",
+  h481: "Status (3 Cooling, 5 Off)", h596: "Fan",
   h670: "Unit clock: year", h671: "Unit clock: month", h672: "Unit clock: day",
   h673: "Unit clock: hour", h674: "Unit clock: minute", h675: "Unit clock: second", h215: "Active on/off times",
 };

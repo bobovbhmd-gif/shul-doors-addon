@@ -24,7 +24,7 @@ const { createPelican } = require("./lib/pelican");
 const { createHvac } = require("./lib/hvac");
 const { createWeather } = require("./lib/weather");
 const { createLights } = require("./lib/lights");
-const { createAhu } = require("./lib/ahu");
+const { createAhu, _t: ahuT } = require("./lib/ahu");
 const { createAhuLog } = require("./lib/ahulog");
 const { createMtemp, createTempLog, usualRate, nyParts, nextChange } = require("./lib/mtemp");
 const sched = require("./lib/sched");
@@ -548,7 +548,27 @@ const LT_MODE = ["read", "pilot", "live"].includes(opts.light_mode) ? opts.light
 const ahu = createAhu({ host: opts.ahu_host, port: opts.ahu_port, unitId: opts.ahu_unit, log });
 // every value it shares, read every 2 minutes and kept 30 days, to find out what each one is (read only)
 const ahuLog = createAhuLog({ ahu, dir: file("ahulog"), log, labels: () => (state && state.ahuLabels) || {} });
-if (ahu.configured()) { setTimeout(() => ahuLog.tick(), 20000).unref(); setInterval(() => ahuLog.tick(), +process.env.SD_AHU_LOG_MS || 120000).unref(); }
+// the unit's clock: its on/off times run by it. Checked on every log read; more than 5 minutes off
+// texts the alert contacts, and once the "Set unit clock now" test worked the admin can let
+// Shul Manager set it right by itself.
+const ahuOffText = (m) => { const a = Math.abs(m), h = Math.floor(a / 60), mi = a % 60; return [h ? `${h} hour${h > 1 ? "s" : ""}` : "", mi ? `${mi} minute${mi > 1 ? "s" : ""}` : ""].filter(Boolean).join(" ") + (m > 0 ? " ahead" : " behind"); };
+let ahuFixAt = 0;
+async function ahuClockCheck(snap) {
+  const h = (snap && snap.h) || {}, clock = { y: h[670], mo: h[671], d: h[672], h: h[673], mi: h[674], s: h[675] };
+  const off = ahuT.clockOff(clock, snap.t);
+  if (off === null || Math.abs(off) <= 5) return;
+  const cf = (state && state.ahuClock) || {}, a = (state && state.alerts) || {};
+  if (cf.auto && cf.test && cf.test.ok && Date.now() - ahuFixAt > 30 * 60e3) {
+    ahuFixAt = Date.now();
+    let r; try { r = await ahu.setClock(); } catch (e) { r = { ok: false, error: e.message }; }
+    log(r.ok ? "info" : "warn", `air handler clock was ${ahuOffText(off)}: ${r.ok ? "set right" : r.error}`);
+    if (sms && a.push) await sms.alertOnce(state, "ahuclockfix:" + Math.round(Date.now() / 60e3), r.ok ? `The mikva air handler's clock was ${ahuOffText(off)}. Shul Manager set it right.` : `The mikva air handler's clock is ${ahuOffText(off)} and Shul Manager couldn't set it: ${String(r.error).slice(0, 160)}`, "problem", 0);
+    return;
+  }
+  if (sms && a.push) await sms.alertOnce(state, "ahuclock", `The mikva air handler's clock is ${ahuOffText(off)}, so it turns on and off at the wrong times. To fix it: Shul Manager, Mikva, Air handler, Set unit clock now.`, "problem");
+}
+async function ahuTick() { const snap = await ahuLog.tick(); if (snap) await ahuClockCheck(snap).catch((e) => log("warn", "air handler clock check: " + e.message)); }
+if (ahu.configured()) { setTimeout(() => ahuTick(), 20000).unref(); setInterval(() => ahuTick(), +process.env.SD_AHU_LOG_MS || 120000).unref(); }
 
 const lights = createLights({ pelican, saveState: () => { try { backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version }); } catch (e) { log("warn", "lights: " + e.message); } }, engine: { info: (d) => engine.info(d), addDays: (d, n) => engine.addDays(d, n), cond: (n, x, d, sec) => engine.cond(n, x, d, sec) }, getState: () => state, getStore: () => store, save: () => writeJson("store.json", store),
   mode: () => LT_MODE, pilot: () => String(opts.light_pilot || "").split(/[,\n]+/).map((x) => x.trim()).filter(Boolean), log, note: (who, t) => activityNote(who, t), nyParts });
@@ -860,7 +880,7 @@ async function ctrlApi(req, res, p, u) {
     }
     if (req.method === "GET" && p === "/api/ahu") {
       if (!ahu.configured()) return send(res, 200, { ok: false, configured: false, error: "The air handler address isn't set yet. Add it under Settings, Controllers." });
-      try { return send(res, 200, await ahu.read()); }
+      try { const cf = state.ahuClock || {}; return send(res, 200, { ...(await ahu.read()), clockFix: { auto: !!cf.auto, test: cf.test || null } }); }
       catch (e) { return send(res, 200, { ok: false, configured: true, error: e.message }); }
     }
     // the readings log: every value, mark and compare, names, the log as a spreadsheet (super admin only)
@@ -876,6 +896,22 @@ async function ctrlApi(req, res, p, u) {
         if (!name && !b.ok) delete state.ahuLabels[key]; else state.ahuLabels[key] = { name, ok: !!b.ok };
         backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version });
         return send(res, 200, { ok: true });
+      }
+      if (req.method === "POST" && p === "/api/ahu/clock") {
+        // the one write to the unit: its clock, set to the real time, then read back
+        let r; try { r = await ahu.setClock(); } catch (e) { r = { ok: false, error: e.message }; }
+        log(r.ok ? "info" : "warn", `air handler clock set by ${haUser(req) || "an admin"}: ${r.ok ? "worked" : r.error}`);
+        state.ahuClock = { ...(state.ahuClock || {}), test: { at: Date.now(), ok: !!r.ok } };
+        if (!r.ok) state.ahuClock.auto = false;
+        backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version });
+        return send(res, 200, r);
+      }
+      if (req.method === "POST" && p === "/api/ahu/clockauto") {
+        const b = (await readBody(req)) || {}, cf = state.ahuClock || {};
+        if (b.on && !(cf.test && cf.test.ok)) return send(res, 400, { error: "Press Set unit clock now first and check the unit's screen. The automatic fix can be turned on once that worked." });
+        state.ahuClock = { ...cf, auto: !!b.on };
+        backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version });
+        return send(res, 200, { ok: true, auto: !!b.on });
       }
       if (req.method === "GET" && p === "/api/ahu/log.csv") return send(res, 200, ahuLog.csv(Math.min(30, Math.max(1, +u.searchParams.get("days") || 7))), "text/csv; charset=utf-8");
     }
