@@ -8,9 +8,9 @@ import { req } from "../helpers.mjs";
 const { createAhu, _t } = req("./lib/ahu.js");
 const fake = fileURLToPath(new URL("../fakes/ahu-device.cjs", import.meta.url));
 
-async function withUnit(fn){
+async function withUnit(fn, ...args){
   const port = 14500 + Math.floor(Math.random()*400);
-  const p = spawn(process.execPath,[fake,String(port)]);
+  const p = spawn(process.execPath,[fake,String(port),...args]);
   await new Promise(r=>p.stdout.once("data",r));
   try { return await fn(port); } finally { p.kill(); }
 }
@@ -66,4 +66,54 @@ test("a wrong address stops the full scan at once instead of reading nothing (se
   const a = createAhu({ host: "no-such-unit.invalid" });
   const slow = new Promise((_, no) => setTimeout(() => no(new Error("still scanning after 8 seconds")), 8000).unref());
   await assert.rejects(() => Promise.race([a.scanAll(), slow]), (e) => { assert.doesNotMatch(e.message, /^Modbus error|still scanning/); return true; });
+});
+
+test("reads the humidity, dew points, status, fan and how far off the unit's clock is", async () => {
+  await withUnit(async (port) => {
+    const r = await createAhu({ host: "127.0.0.1", port }).read();
+    assert.equal(r.roomRH, 24.9); assert.equal(r.roomDew, 42);
+    assert.equal(r.outsideRH, 51.3); assert.equal(r.outsideDew, 29.2);
+    assert.equal(r.status, 3); assert.equal(r.statusText, "Cooling");
+    assert.equal(r.fan, 90);
+    assert.ok(Math.abs(r.clockOff) <= 1, "clock on time: " + r.clockOff);
+  });
+});
+
+test("clockOff: a clock 6 hours ahead (Dec 12) and one 3 minutes behind", () => {
+  const now = Date.UTC(2026, 11, 12, 15, 17, 0);           // 10:17 AM in New York (winter clock)
+  assert.equal(_t.clockOff({ y: 2026, mo: 12, d: 12, h: 16, mi: 17, s: 0 }, now), 360);
+  assert.equal(_t.clockOff({ y: 2026, mo: 12, d: 12, h: 10, mi: 14, s: 0 }, now), -3);
+  assert.equal(_t.clockOff({ y: 2026, mo: 12, d: 13, h: 0, mi: 17, s: 0 }, now), 840);   // the day counts too
+  assert.equal(_t.clockOff(null, now), null);
+  assert.equal(_t.STATUS[5], "Off");
+});
+
+test("Set unit clock now: a clock 6 hours ahead is set to the real time and read back", async () => {
+  await withUnit(async (port) => {
+    const a = createAhu({ host: "127.0.0.1", port });
+    assert.equal((await a.read()).clockOff, 360);
+    const r = await a.setClock();
+    assert.equal(r.ok, true, r.error);
+    assert.equal(r.before.off, 360);
+    assert.ok(Math.abs(r.after.off) <= 1);
+    assert.ok(Math.abs((await a.read()).clockOff) <= 1);
+    assert.equal((await a.read()).supplyAir, 58.5);          // nothing else changed
+  }, "still", "ahead");
+});
+
+test("Set unit clock now: a unit that refuses writes says so and nothing changes", async () => {
+  await withUnit(async (port) => {
+    const a = createAhu({ host: "127.0.0.1", port });
+    await assert.rejects(a.setClock(), /refused the new time/);
+    assert.equal((await a.read()).clockOff, 360);
+  }, "still", "ahead", "nowrite");
+});
+
+test("Set unit clock now: a unit that takes the write but keeps its clock says it didn't work", async () => {
+  await withUnit(async (port) => {
+    const r = await createAhu({ host: "127.0.0.1", port }).setClock();
+    assert.equal(r.ok, false);
+    assert.match(r.error, /didn't change/);
+    assert.equal(r.after.off, 360);
+  }, "still", "ahead", "ignore");
 });

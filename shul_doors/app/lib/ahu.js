@@ -1,7 +1,8 @@
 "use strict";
 // The mikva air handler (Polar AHU, Siemens Climatix POL69), over Modbus TCP on the shul LAN.
-// Read only for now: it reads the holding registers and reports temperatures, humidity and the
-// unit's own time bands. Writing the schedule is a later step and is kept behind a switch.
+// It reads the holding registers and reports temperatures, humidity and the unit's own time bands.
+// The only thing it ever writes is the unit's clock, and only when an admin asks (the "Set unit
+// clock now" button) or, once that worked, when the automatic clock fix is turned on.
 //
 // What was proven out on the unit (see the handoff notes):
 //  - Modbus TCP, port 502, no login. All data is in holding registers (function 3).
@@ -10,6 +11,7 @@
 //    65496 = -40. Those are shown as "sensor fault", not as a real reading.
 //  - The unit id is ignored (1-5 all return the same board), so any id works.
 const net = require("net");
+const time = require("./time");
 
 // ----- a tiny Modbus TCP client (read holding, write holding). No third party code. -----
 function modbusTcp({ host, port = 502, unitId = 1, timeoutMs = 4000 }) {
@@ -59,10 +61,17 @@ function modbusTcp({ host, port = 502, unitId = 1, timeoutMs = 4000 }) {
       for (let i = 0; i < body[0]; i += 2) out.push(body.readUInt16BE(1 + i));
       return out;
     },
-    // write one holding register (function 6). Not used yet; kept for the schedule writer.
+    // write one holding register (function 6)
     async writeHolding(addr, value) {
       const p = Buffer.alloc(4); p.writeUInt16BE(addr, 0); p.writeUInt16BE(value & 0xffff, 2);
       await request(6, p); return true;
+    },
+    // write several holding registers in one go (function 16)
+    async writeMany(start, values) {
+      const p = Buffer.alloc(5 + values.length * 2);
+      p.writeUInt16BE(start, 0); p.writeUInt16BE(values.length, 2); p[4] = values.length * 2;
+      values.forEach((v, i) => p.writeUInt16BE(v & 0xffff, 5 + i * 2));
+      await request(16, p); return true;
     },
   };
 }
@@ -71,6 +80,14 @@ function modbusTcp({ host, port = 502, unitId = 1, timeoutMs = 4000 }) {
 const signed = (w) => (w > 32767 ? w - 65536 : w);
 // the controller's open-sensor default is -40 (and anything colder), which these indoor sensors never read
 const temp = (w) => { const s = signed(w); return s <= -40 ? null : Math.round(s) / 10; };   // null = sensor fault
+const STATUS = { 3: "Cooling", 5: "Off" };
+// minutes the unit's clock is ahead (+) or behind (-) the real New York time
+function clockOff(clock, now = Date.now()) {
+  if (!clock || !clock.y || !clock.mo || !clock.d) return null;
+  const date = `${clock.y}-${String(clock.mo).padStart(2, "0")}-${String(clock.d).padStart(2, "0")}`;
+  const t = time.localToUtc(date, clock.h * 60 + clock.mi) + (clock.s || 0) * 1000;
+  return Number.isFinite(t) ? Math.round((t - now) / 60000) : null;
+}
 const pct = (w) => { const s = signed(w); return s < 0 || s > 1200 ? null : Math.round(s) / 10; };
 
 // the registers confirmed live against the unit's own screens
@@ -81,7 +98,11 @@ const R = {
   returnAir: 417,      // the room's air coming back: shown as the room temperature
   outside: 442,        // "Ambient Temp" on the unit's screen
   afterCoil: 422,
-  clock: 670,          // 670-675: year, month, day, hour(12h), minute, second
+  // from the Dec 11-12 log: each humidity and its dew point agree by the dew point formula all day
+  roomRH: 434, roomDew: 438, outsideRH: 446, outsideDew: 450,
+  status: 481,         // 3 = Cooling (matched the unit's screen), 5 = Off (matched its off times), others unknown
+  fan: 596,            // 90.0 while the unit runs, 0 when off (the 90.0 by the fan on the unit's screen)
+  clock: 670,          // 670-675: year, month, day, hour (0-23), minute, second
   bandCount: 215,
   bandsFrom: 216,      // 16 bands, 3 regs each: hour, minute, mode(1=on,0=off)
 };
@@ -98,7 +119,7 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     const b100 = await c.readHolding(100, 120);     // 100..219  (covers supply + band count 215)
     const bBands = await c.readHolding(216, 48);     // 216..263  (16 bands x 3)
     const b400 = await c.readHolding(400, 125);      // 400..524  (return 417, after the coil 422, outside 442)
-    const b640 = await c.readHolding(640, 40);       // 640..679  (coils + clock 670..675)
+    const b590 = await c.readHolding(590, 90);       // 590..679  (fan 596, clock 670..675)
     const at = (base, arr, reg) => arr[reg - base];
 
     const bands = [];
@@ -109,7 +130,7 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
       if (h > 23 || m > 59) continue;                // unused slot
       bands.push({ n: i + 1, hour: h, min: m, on: mode === 1 });
     }
-    const cl = b640.slice(R.clock - 640, R.clock - 640 + 6);
+    const cl = b590.slice(R.clock - 590, R.clock - 590 + 6);
     const clock = (cl[0] && cl[2]) ? { y: cl[0], mo: cl[1], d: cl[2], h: cl[3], mi: cl[4], s: cl[5] } : null;
 
     return {
@@ -118,7 +139,11 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
       returnAir: temp(at(400, b400, R.returnAir)),
       outside: temp(at(400, b400, R.outside)),
       afterCoil: temp(at(400, b400, R.afterCoil)),
-      clock,
+      roomRH: pct(at(400, b400, R.roomRH)), roomDew: temp(at(400, b400, R.roomDew)),
+      outsideRH: pct(at(400, b400, R.outsideRH)), outsideDew: temp(at(400, b400, R.outsideDew)),
+      status: at(400, b400, R.status), statusText: STATUS[at(400, b400, R.status)] || null,
+      fan: pct(at(590, b590, R.fan)),
+      clock, clockOff: clockOff(clock),
       activeBands: typeof count === "number" && count <= 16 ? count : null,
       bands,
     };
@@ -169,6 +194,28 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     return out;
   }
 
+  // read only the clock
+  async function readClock() {
+    const cl = await client().readHolding(R.clock, 6);
+    const clock = { y: cl[0], mo: cl[1], d: cl[2], h: cl[3], mi: cl[4], s: cl[5] };
+    return { clock, off: clockOff(clock) };
+  }
+  // set the unit's clock to the real New York time, then read it back to see it took.
+  // Function 16 (all six at once); a unit that refuses it (Modbus error 1) gets them one by one.
+  async function setClock(now = Date.now) {
+    if (!configured()) throw new Error("The air handler address isn't set yet.");
+    const before = await readClock();
+    const p = time.parts(now()), vals = [p.y, p.m, p.d, p.h, p.mi, p.s], c = client();
+    try { await c.writeMany(R.clock, vals); }
+    catch (e) {
+      if (!/^Modbus error 1$/.test(e.message)) throw new Error(/^Modbus error/.test(e.message) ? `The unit refused the new time (${e.message}).` : e.message);
+      for (let i = 0; i < 6; i++) await c.writeHolding(R.clock + i, vals[i]);
+    }
+    const after = await readClock();
+    const ok = after.off !== null && Math.abs(after.off) <= 1;
+    return { ok, before, after, error: ok ? "" : "The unit took the new time but its clock didn't change. These clock readings may be display only." };
+  }
+
   // light touch for the Settings "Test" button: just see if it answers
   async function test() {
     if (!configured()) return { ok: false, error: "Set the air handler address first." };
@@ -176,7 +223,7 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     catch (e) { return { ok: false, error: e.message }; }
   }
 
-  return { configured, read, scanAll, test, _R: R, _modbus: modbusTcp };
+  return { configured, read, scanAll, test, readClock, setClock, _R: R, _modbus: modbusTcp };
 }
 
-module.exports = { createAhu, modbusTcp, _t: { signed, temp, pct, R } };
+module.exports = { createAhu, modbusTcp, _t: { signed, temp, pct, R, clockOff, STATUS } };

@@ -9,7 +9,13 @@ set(442,538);            // outside ("Ambient" on the unit) 53.8
 set(422,646);            // after the coil 64.6
 set(646,603);set(647,601); // coil 60.3
 set(1005,382);           // ambient RH 38.2%
-set(670,2026);set(671,12);set(672,11);set(673,12);set(674,29);set(675,5); // clock
+set(434,249);set(438,420);set(446,513);set(450,292); // room RH, room dew point, outside RH, outside dew point
+set(481,3);set(596,900);  // status 3 = Cooling, fan 90.0
+// clock: the real New York time, or 6 hours ahead with "ahead" as the 4th argument (like Dec 12)
+{const ahead=process.argv[4]==="ahead"?6*3600e3:0;const p={};for(const x of new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(new Date(Date.now()+ahead)))p[x.type]=x.value;
+ set(670,+p.year);set(671,+p.month);set(672,+p.day);set(673,+p.hour%24);set(674,+p.minute);set(675,+p.second);}
+// writes are accepted only on the clock (670..675); anything else is refused (Modbus error 2). "nowrite" refuses all writes; "ignore" accepts them but changes nothing (display only clock).
+const writable=(a,n)=>process.argv[5]!=="nowrite"&&a>=670&&a+n<=676;
 set(215,5);              // 5 active bands
 const bands=[[3,0,1],[12,0,0],[19,0,0],[16,0,1],[20,0,0]];
 bands.forEach((b,i)=>{set(216+i*3,b[0]);set(216+i*3+1,b[1]);set(216+i*3+2,b[2]);});
@@ -29,8 +35,13 @@ net.createServer(sock=>{
  sock.on("data",d=>{buf=Buffer.concat([buf,d]);
   while(buf.length>=12){const len=buf.readUInt16BE(4);if(buf.length<6+len)break;
    const tid=buf.readUInt16BE(0),uid=buf[6],fn=buf[7];
-   const start=buf.readUInt16BE(8),cnt=buf.readUInt16BE(10);buf=buf.subarray(6+len);
+   const start=buf.readUInt16BE(8),cnt=buf.readUInt16BE(10);const buf0=buf;buf=buf.subarray(6+len);
    if((fn===3||fn===1)&&gap(start,cnt)&&fn===3){const h=Buffer.alloc(9);h.writeUInt16BE(tid,0);h.writeUInt16BE(0,2);h.writeUInt16BE(3,4);h[6]=uid;h[7]=0x83;h[8]=2;sock.write(h);continue;}
+   if(fn===6||fn===16){const n=fn===6?1:cnt;const ok=writable(start,n);
+    if(ok&&process.argv[5]!=="ignore"){if(fn===6)set(start,cnt);else for(let i=0;i<cnt;i++)set(start+i,buf0.readUInt16BE(13+i*2));}
+    const h=Buffer.alloc(ok?12:9);h.writeUInt16BE(tid,0);h.writeUInt16BE(0,2);h.writeUInt16BE(ok?6:3,4);h[6]=uid;
+    if(ok){h[7]=fn;h.writeUInt16BE(start,8);h.writeUInt16BE(fn===6?cnt:cnt,10);}else{h[7]=0x80|fn;h[8]=2;}
+    sock.write(h);continue;}
    if(fn===4){const h=Buffer.alloc(9);h.writeUInt16BE(tid,0);h.writeUInt16BE(0,2);h.writeUInt16BE(3,4);h[6]=uid;h[7]=0x84;h[8]=1;sock.write(h);continue;}  // no input registers on this unit
    if(fn===1||fn===2){const src=fn===1?coils:dins;const nb=Math.ceil(cnt/8),body=Buffer.alloc(1+nb);body[0]=nb;for(let i=0;i<cnt;i++)if(src[start+i])body[1+(i>>3)]|=1<<(i&7);
     const h=Buffer.alloc(8);h.writeUInt16BE(tid,0);h.writeUInt16BE(0,2);h.writeUInt16BE(2+body.length,4);h[6]=uid;h[7]=fn;sock.write(Buffer.concat([h,body]));continue;}

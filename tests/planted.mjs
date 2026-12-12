@@ -96,6 +96,11 @@ const BUGS = [
   ["lib/ahulog.js", "n.slice(0, 10) < cut) fs.unlinkSync", "n.slice(0, 10) < \"0\") fs.unlinkSync", "old days of the log are never deleted"],
   ["lib/ahu.js", "  outside: 442,", "  outside: 422,", "Outside shows the air after the coil again"],
   ["lib/ahu.js", "const s = signed(w); return s <= -40 ? null : Math.round(s) / 10;", "const s = signed(w); return s <= -40 ? null : Math.round(s);", "air handler temperatures not scaled by 10"],
+  ["lib/ahu.js", "return Number.isFinite(t) ? Math.round((t - now) / 60000) : null;", "return Number.isFinite(t) ? Math.round((now - t) / 60000) : null;", "a clock ahead reads as behind"],
+  ["lib/ahu.js", "const ok = after.off !== null && Math.abs(after.off) <= 1;", "const ok = true;", "Set unit clock now says it worked without checking the unit"],
+  ["lib/ahu.js", "const p = time.parts(now()), vals", "const p = time.parts(now() + 6 * 3600e3), vals", "the clock is set to the wrong time"],
+  ["lib/ahu.js", "  roomRH: 434,", "  roomRH: 438,", "room humidity shows the dew point"],
+  ["lib/ahu.js", "const STATUS = { 3: \"Cooling\", 5: \"Off\" };", "const STATUS = { 3: \"Off\", 5: \"Cooling\" };", "Cooling and Off swapped"],
 ];
 const UI_BUGS = [
   ["public/index.html", "if(S.yieldWhile||!isAdmin()||", "if(!isAdmin()||", "the override switch card stays after switching", "ui"],
@@ -127,6 +132,8 @@ const UI_BUGS = [
   ["public/index.html", 'if(HVARM!=="qdel:"+id){', 'if(false){', "a scene is deleted on the first tap", "ui"],
   ["public/index.html", '${q.scene?"":`      <div class="hv-er"><span class="lb">Keypad', '${false?"":`      <div class="hv-er"><span class="lb">Keypad', "a scene shows the keypad lock", "ui"],
   ["public/index.html", "${p.doors.length>3?p.doors.length+\" doors\":p.doors.map(doorName).join(\", \")}: ${clashDays(p)}", "${p.doors.length>3?p.doors.length+\" doors\":p.doors.map(doorName).join(\", \")}: ${condText(p.a.inc)}", "the clash box lists every day the rule is set for", "ui"],
+  ["public/index.html", 'data-ahcauto${cf.auto?" checked":""}${tested?"":" disabled"}>', 'data-ahcauto${cf.auto?" checked":""}>', "the automatic clock fix can be turned on before the button was tested", "ui"],
+  ["public/index.html", "bad=off!=null&&Math.abs(off)>5", "bad=false", "a clock 6 hours ahead isn't flagged", "ui"],
   ["public/index.html", ".ptabs{display:flex;gap:22px;margin-top:10px;overflow-x:auto;scrollbar-width:none}", ".ptabs{display:flex;gap:22px;margin-top:10px;scrollbar-width:none}", "tab row no longer scrolls on its own", "ui"],
 ];
 

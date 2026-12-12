@@ -260,9 +260,49 @@ test("Mikva air handler tab: readings, a failed sensor says No reading, on/off t
   const t = await page.locator(".ahu").innerText();
   assert.match(t, /72\.4\s*°?\s*Room \(return air\)/);
   assert.match(t, /Outside\s*No reading/);
-  assert.doesNotMatch(t, /Humidity|Coil/);
+  assert.doesNotMatch(t, /Coil|unit's clock/);
   const times = await page.locator(".ahu-bd").allInnerTexts();
   assert.deepEqual(times.map((x) => x.replace(/\s+/g, " ").trim()), ["3:00 AM On", "4:00 PM On", "7:00 PM Off"]);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("Air handler: humidity, status, a clock 6 hours ahead, Set unit clock now, then the automatic fix (phone)", async () => {
+  const page = await newPage(390, 844);
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  let set = false, auto = null;
+  const data = () => ({ ok: true, at: Date.now(), supplyAir: 61, returnAir: 79.9, afterCoil: 68.3, outside: 46.2, roomRH: 24.9, outsideRH: 51.3, fan: set ? 90 : 0,
+    status: set ? 3 : 5, statusText: set ? "Cooling" : "Off", clock: set ? { y: 2026, mo: 12, d: 12, h: 10, mi: 20, s: 0 } : { y: 2026, mo: 12, d: 12, h: 16, mi: 20, s: 0 },
+    clockOff: set ? 0 : 360, clockFix: { auto: !!auto, test: set ? { at: Date.now(), ok: true } : null }, bands: [] });
+  await page.route(`http://127.0.0.1:${port}/api/ahu`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(data()) }));
+  await page.route(`http://127.0.0.1:${port}/api/ahu/clock`, (r) => { set = true; r.fulfill({ contentType: "application/json", body: '{"ok":true}' }); });
+  await page.route(`http://127.0.0.1:${port}/api/ahu/clockauto`, (r) => { auto = JSON.parse(r.request().postData()).on; r.fulfill({ contentType: "application/json", body: '{"ok":true}' }); });
+  page.on("dialog", (d) => d.accept());
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.waitForFunction(() => typeof showTab === "function");
+  await page.evaluate(() => { showTab("mair"); });
+  await page.waitForSelector(".ahu-ck");
+  let t = await page.locator(".ahu").innerText();
+  assert.match(t, /Room humidity\s*25\s*%/);
+  assert.match(t, /Outside humidity\s*51\s*%/);
+  assert.match(t, /\bOff\b/);
+  assert.match(t, /4:20 PM, Dec 12/);
+  assert.match(t, /6 hours ahead\./);
+  assert.equal(await page.locator("[data-ahcauto]").isDisabled(), true, "no automatic fix before the button worked once");
+  await page.screenshot({ path: new URL("../screens/air-handler-clock-ahead.png", import.meta.url).pathname, fullPage: true });
+  await page.click("[data-ahclock]");
+  await page.waitForFunction(() => /On time/.test(document.querySelector(".ahu-ck")?.innerText || ""));
+  assert.equal(set, true);
+  t = await page.locator(".ahu").innerText();
+  assert.match(t, /Cooling/);
+  assert.match(t, /10:20 AM, Dec 12/);
+  assert.equal(await page.locator("[data-ahcauto]").isDisabled(), false);
+  await page.check("[data-ahcauto]");
+  await page.waitForFunction(() => true);
+  await page.waitForTimeout(200);
+  assert.equal(auto, true);
+  await page.screenshot({ path: new URL("../screens/air-handler-clock-set.png", import.meta.url).pathname, fullPage: true });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   assert.deepEqual(errors, []);
   await page.close();
