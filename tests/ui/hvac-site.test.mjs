@@ -111,6 +111,8 @@ test("the contractor reads everything and changes a setting; a view only contrac
   assert.deepEqual(c.list.map((x) => [x.name, x.fromText, x.toText, x.by, x.where]), [["Supply fan speed", "90%", "85%", "Joe Contractor", "Contractor page"]]);
   const csv = await (await outside(`/api/ahu/report.csv?from=2026-12-01&to=2026-12-01`, { email: "joe@example.com" })).text();
   assert.match(csv, /^Time,Room °F/);
+  assert.match(csv, /\nSettings now \(read [^)]+\)\nSetting,Value,Name on the unit's screen\n/);
+  assert.match(csv, /\nHeat or cool,(Heat only|Cool only|Auto),HeatCoolSwitch\n/);
 });
 
 test("inside Shul Manager: a contractor has no sign-in, and the same page is for super admins only", async () => {
@@ -405,6 +407,10 @@ test("turn on for a while: one drop-down on Now, written to the unit, then back 
   await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), ...H } }));
   const get = async (p) => (await page.request.get(`http://127.0.0.1:${port}${p}`, { headers: H })).json();
   const key = (b) => `${b.hour}:${b.min}:${b.on}:${b.days.join("")}`;
+  // the week plan off and the unit off all day, so the run adds an on whatever time the test runs
+  const plan0 = await get("/api/ahu/plan");
+  assert.equal((await page.request.post(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H, data: { plan: { ...plan0.plan, mode: "off" } } })).status(), 200);
+  assert.equal((await page.request.post(`http://127.0.0.1:${port}/api/ahu/schedule`, { headers: H, data: { bands: [{ hour: 0, min: 0, on: false, days: [true, true, true, true, true, true, true] }] } })).status(), 200);
   const before = (await get("/api/ahu")).bands.map(key).sort();
   await page.goto(`http://127.0.0.1:${port}/hvac`);
   await page.waitForSelector("[data-run]");

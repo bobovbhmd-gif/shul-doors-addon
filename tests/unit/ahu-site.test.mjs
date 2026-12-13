@@ -159,6 +159,9 @@ test("the report: each day's summary, the readings every 15 minutes, the changes
   assert.match(csv.split("\n")[0], /^Time,Room °F,Room humidity %,Supply air °F/);
   assert.match(csv, /\nChanges\nTime,Setting,From,To,By,Where\n/);
   assert.match(csv, /,Room cooling,73\.0°,72\.5°,Joe,Contractor page/);
+  assert.doesNotMatch(csv, /Settings now/);   // no reading yet: no list
+  const sc = reportCsv({ ...r, settings: { at: r.rows[0].t, list: [{ name: "Heat or cool", value: "Auto", unit: "HeatCoolSwitch" }, { name: "Room cooling", value: "73.0°", unit: "RA Clg StPt" }] } });
+  assert.match(sc, /\nSettings now \(read [^)]+\)\nSetting,Value,Name on the unit's screen\nHeat or cool,Auto,HeatCoolSwitch\nRoom cooling,73\.0°,RA Clg StPt\n$/);
   assert.throws(() => buildReport({ dir: d, from: "2026-12-03", to: "2026-12-01" }), /first day is after/);
   assert.throws(() => buildReport({ dir: d, from: "2026-10-01", to: "2026-12-01", now: time.localToUtc("2026-12-05", 0) }), /at most 31 days/);
   assert.throws(() => buildReport({ dir: d, from: "x", to: "2026-12-01" }), /Pick the dates/);
