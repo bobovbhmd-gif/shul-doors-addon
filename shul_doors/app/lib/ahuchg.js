@@ -12,6 +12,10 @@ const OURS = 10 * 60e3;     // a change Shul Manager wrote is "ours" for 10 minu
 function createAhuChanges({ file, log = () => {} }) {
   const writes = new Map();   // reg -> { at, word } of Shul Manager's own writes
   let schedOurs = null;       // { at, text } of Shul Manager's last schedule change
+  // each setting's last known value, kept on disk: when a reading misses part of the unit (or across a
+  // restart), the next good reading is still compared with the last value seen, so no change slips through
+  const knownFile = file.replace(/(\.jsonl)?$/, ".last.json");
+  let known = {}; try { known = JSON.parse(fs.readFileSync(knownFile, "utf8")) || {}; } catch { known = {}; }
   function add(c) {
     const e = { at: c.at || Date.now(), key: c.key, name: c.name, from: c.from, to: c.to, fromText: c.fromText, toText: c.toText, by: c.by || "", where: c.where };
     try { fs.appendFileSync(file, JSON.stringify(e) + "\n"); } catch (err) { log("warn", "air handler change log: " + err.message); }
@@ -46,14 +50,18 @@ function createAhuChanges({ file, log = () => {} }) {
   // compare a reading with the one before; settings that moved without Shul Manager were changed at the unit
   function detect(prevH, h, at = Date.now()) {
     const found = [];
-    if (!prevH || !h) return found;
+    if (!h) return found;
+    let moved = false;
     for (const [reg, x] of Object.entries(SET_BY_REG)) {
-      const a = prevH[reg], b = h[reg];
-      if (a == null || b == null || a === b) continue;
+      const a = prevH && prevH[reg] != null ? prevH[reg] : known[reg], b = h[reg];
+      if (b == null) continue;                       // not read this time: keep the last known value
+      if (known[reg] !== b) { known[reg] = b; moved = true; }
+      if (a == null || a === b) continue;            // first time this setting is seen: nothing to compare
       const from = setVal(x, a), to = setVal(x, b), w = writes.get(+reg);
       if (w && at - w.at < OURS && w.value === to) continue;
       found.push(add({ at, key: x.key, name: x.name, from, to, fromText: showVal(x, from), toText: showVal(x, to), by: "", where: "At the unit" }));
     }
+    if (moved) { try { fs.writeFileSync(knownFile, JSON.stringify(known)); } catch (err) { log("warn", "air handler change log: " + err.message); } }
     return found;
   }
   function list(days = 30) {
