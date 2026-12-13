@@ -202,6 +202,15 @@ details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .sheet{max-height:calc(var(--vvh,100dvh) - 12px)}
 nav.tabs{bottom:auto;top:calc(var(--vvt,0px) + var(--vvh,100dvh));transform:translateY(-100%)}
 .toast{bottom:auto;top:calc(var(--vvt,0px) + var(--vvh,100dvh) - 84px - env(safe-area-inset-bottom));transform:translateY(-100%)}
+/* a pop-up's Cancel and Done stay in view while its list scrolls; on a computer (mouse) the pop-up sits in the
+   middle with room around it, so a taskbar or a short window doesn't hide its bottom */
+.sheet .sbtns{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:var(--surface);margin:14px -16px calc(-16px - env(safe-area-inset-bottom));padding:10px 16px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:1}
+@media (hover:hover) and (pointer:fine){
+  .sheet-bg{align-items:center;padding:0 12px}
+  .sheet{border-radius:18px;max-height:calc(var(--vvh,100dvh) - 96px)}
+  .sheet .grab{display:none}
+  .sheet h3{margin-top:6px}
+}
 </style>
 </head>
 <body>
@@ -531,7 +540,10 @@ function bsheet(){
     <h3>${BED.i==null?"Add a time":"Change this time"}</h3>
     <div class="choices" style="grid-template-columns:1fr 1fr"><button type="button" data-bon="1" class="${b.on?"on":""}">Turn on</button><button type="button" data-bon="0" class="${b.on?"":"on"}">Turn off</button></div>
     <div class="lab">At</div>
-    <input class="tin" type="time" id="btime" value="${String(b.hour).padStart(2,"0")}:${String(b.min).padStart(2,"0")}" aria-label="Time">
+    <select class="psel" data-bza aria-label="Time by">${Object.entries(ZM).map(([a,l])=>`<option value="${a}"${BED.za===a?" selected":""}>${l}</option>`).join("")}</select>
+    ${BED.za==="clock"?`<input class="tin" style="margin-top:8px" type="time" id="btime" value="${String(b.hour).padStart(2,"0")}:${String(b.min).padStart(2,"0")}" aria-label="Time">`
+      :`<div class="pzrow"><input class="pmin" inputmode="numeric" data-bzo value="${Math.abs(BED.zo)}" aria-label="Minutes"><span>minutes</span><select class="psel" data-bzba aria-label="Before or after"><option value="1"${BED.zo>=0?" selected":""}>after</option><option value="-1"${BED.zo<0?" selected":""}>before</option></select></div>
+      <div class="warnbox" style="margin-top:10px">The unit's clock only knows clock times. Done moves this time into the <b>Week plan</b> for the days ticked; it works out ${ZW[BED.za]} each week. You check it there and Save.</div>`}
     <div class="lab">On these days</div>
     <div class="dayp">${DORD.map(d=>`<button type="button" data-bday="${d}" class="${b.days[d]?"on":""}" aria-pressed="${!!b.days[d]}" aria-label="${DSHORT[d]}">${DLET[d]}</button>`).join("")}</div>
     <div class="quick" style="padding:4px 0 0"><button type="button" data-ball="1">Every day</button><button type="button" data-ball="0">No days</button></div>
@@ -541,13 +553,30 @@ function bsheet(){
   </div>`;
   document.body.appendChild(bg);
 }
-function openBand(i){const list=DRAFT||liveBands();const src=i==null?{hour:12,min:0,on:false,days:[1,1,1,1,1,1,1].map(Boolean)}:list[i];BED={i,b:{...src,days:src.days.slice()},err:""};bsheet()}
+function openBand(i){const list=DRAFT||liveBands();const src=i==null?{hour:12,min:0,on:false,days:[1,1,1,1,1,1,1].map(Boolean)}:list[i];BED={i,b:{...src,days:src.days.slice()},src:i==null?null:{...src},za:"clock",zo:0,err:""};bsheet()}
 function bandDone(){
   const b=BED.b;
   if(!b.days.some(Boolean)){BED.err="Pick at least one day, or remove this time.";bsheet();return}
+  if(BED.za!=="clock"){toPlan();return}
   const list=(DRAFT||liveBands()).map(x=>({...x,days:x.days.slice()}));
   if(BED.i==null)list.push(b);else list[BED.i]=b;
   DRAFT=list;BED=null;bsheet();render();
+}
+// a time by candle lighting, sunset, tzeis or havdalah can't live in the unit's clock: it goes into the week plan's
+// regular week for the days ticked (started from the unit's times when the regular week is empty), as a draft to check and save
+async function toPlan(){
+  const e=BED;BED=null;bsheet();
+  VIEW="plan";PL=null;PD=null;render();window.scrollTo(0,0);
+  await loadPlan();if(!PL||!PL.edit){toast("The week plan didn't open. Try again.");return}
+  const p=pEdit(),hh=x=>String(x).padStart(2,"0");
+  if(p.regular.every(l=>!l.length)){const wk=[[],[],[],[],[],[],[]];
+    for(const b of (DRAFT||liveBands()||[]))(b.days||[]).forEach((on,d)=>{if(on)wk[(d+1)%7].push({on:!!b.on,at:{a:"clock",t:`${hh(b.hour)}:${hh(b.min)}`}})});
+    for(const l of wk)l.sort((x,y)=>x.at.t.localeCompare(y.at.t));p.regular=wk}
+  const old=e.src?`${hh(e.src.hour)}:${hh(e.src.min)}`:null;
+  e.b.days.forEach((on,d)=>{if(!on)return;const w=(d+1)%7;let l=p.regular[w]||[];
+    if(old&&e.src.days&&e.src.days[d])l=l.filter(x=>!(x.at.a==="clock"&&x.at.t===old&&!!x.on===!!e.src.on));
+    l.push({on:!!e.b.on,at:{a:e.za,o:e.zo}});p.regular[w]=l});
+  render();toast(`Moved into the week plan: ${e.b.on?"on":"off"} ${e.zo?"":"at "}${atTxt({a:e.za,o:e.zo})}. Check it, then Save.`);
 }
 async function schSave(){
   const list=DRAFT;if(!list)return;
@@ -904,11 +933,12 @@ document.addEventListener("input",ev=>{
   const t=ev.target;
   if(t.matches("[data-vq]")){VQ=t.value;const pos=t.selectionStart;render();const n=$("[data-vq]");n.focus();try{n.setSelectionRange(pos,pos)}catch{}return}
   if(t.id==="edv"&&ED){const v=parseFloat(t.value);ED.v=Number.isFinite(v)?v:null;ED.err="";const b=$("[data-save]");if(b)b.disabled=!(ED.v!=null&&ED.v!==ED.x.value&&(!ED.x.adv||ED.ack));return}
+  if(t.matches("[data-bzo]")&&BED){const n=Math.max(0,Math.min(600,parseInt(t.value,10)||0));BED.zo=(BED.zo<0?-1:1)*n;return}
   if(t.id==="btime"&&BED){const m=/^(\d{1,2}):(\d{2})/.exec(t.value);if(m){BED.b.hour=+m[1];BED.b.min=+m[2]}return}
   if(t.id==="rf"){RF=t.value;return}
   if(t.id==="rt"){RT=t.value;return}
 });
-document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render();if(t.matches("[data-vf]")){VF=t.value;render()}});
+document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render();if(t.matches("[data-vf]")){VF=t.value;render()}if(t.matches("[data-bza]")&&BED){BED.za=t.value;bsheet()}if(t.matches("[data-bzba]")&&BED){BED.zo=Math.abs(BED.zo)*(+t.value)}});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ED){ED=null;sheet()}if(ev.key==="Escape"&&BED){BED=null;bsheet()}});
 frame();render();refresh();
 setInterval(()=>{if(document.visibilityState==="visible"&&(TAB==="now"||(TAB==="set"&&VIEW==="comp"))&&!ED)refresh()},30000);
