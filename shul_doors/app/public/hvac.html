@@ -110,6 +110,7 @@ nav.tabs button.on{color:var(--accent);font-weight:600}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:30;background:var(--fg);color:var(--bg);border-radius:12px;padding:12px 14px;font-size:14px;max-width:520px;margin:0 auto;box-shadow:0 6px 24px rgba(0,0,0,.2)}
 .day{font-size:13px;font-weight:600;color:var(--muted);margin:16px 4px 6px}
 .chg .k b{font-weight:500}
+.vbar{display:flex;gap:8px}.vbar .search:first-child{flex:1;min-width:0}.vbar select.search{width:auto;max-width:42%;flex:none}
 .search{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);margin-bottom:10px;min-height:44px}
 .dates{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px}
 .dates label{font-size:13px;color:var(--muted);display:grid;gap:4px}
@@ -414,16 +415,18 @@ function flowSvg(a){
   </svg>`;
 }
 // ---------- Every value ----------
-let VALS=null,VQ="";
+let VALS=null,VQ="",VF="all";
 const SCALE=r=>r.k==="h"||r.k==="i";
 function valuesHtml(){
   const head=`<button class="lnk" type="button" data-back>‹ Settings</button><h2 style="margin-top:4px">Every value</h2>`;
   if(!VALS)return head+`<div class="sk">Loading…</div>`;
   if(VALS.error&&!(VALS.regs||[]).length)return head+`<div class="err">${esc(VALS.error)}</div>`;
   const q=VQ.trim().toLowerCase();
-  const list=(VALS.regs||[]).filter(r=>!q||String(r.name||"").toLowerCase().includes(q)||String(r.a).includes(q));
+  const all=VALS.regs||[],named=all.filter(r=>r.name).length;
+  const list=all.filter(r=>(VF==="all"||(VF==="named")===!!r.name)&&(!q||String(r.name||"").toLowerCase().includes(q)||String(r.a).includes(q)));
   const kind={h:"Register",i:"Input",c:"Coil",d:"Input bit"};
-  return head+`<input class="search" type="search" placeholder="Search, like fan or 1003" value="${esc(VQ)}" data-vq aria-label="Search the values">
+  const opt=(v,t)=>`<option value="${v}"${VF===v?" selected":""}>${t}</option>`;
+  return head+`<div class="vbar"><input class="search" type="search" placeholder="Name or number" value="${esc(VQ)}" data-vq aria-label="Search the values"><select class="search" data-vf aria-label="Show">${opt("all",`All (${all.length})`)}${opt("named",`Named (${named})`)}${opt("unnamed",`No name yet (${all.length-named})`)}</select></div>
   <div class="card">${list.slice(0,400).map(r=>`<div class="row"><span class="k"><b>${r.name?esc(r.name):`<span style="color:var(--muted)">No name yet</span>`}</b><span>${kind[r.k]} ${r.a}${r.n?` · changed ${r.n} times, ${SCALE(r)?r.min/10+" to "+r.max/10:r.min+" to "+r.max}`:""}</span></span><span class="v">${SCALE(r)?r.v/10:r.v}</span></div>`).join("")||`<div class="row"><span class="k">Nothing matches.</span></div>`}</div>
   <p class="note">Numbers are as the controller sends them, divided by 10 for registers. Read ${VALS.at?fmtT(VALS.at):""}.</p>`;
 }
@@ -904,7 +907,7 @@ document.addEventListener("input",ev=>{
   if(t.id==="rf"){RF=t.value;return}
   if(t.id==="rt"){RT=t.value;return}
 });
-document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render()});
+document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render();if(t.matches("[data-vf]")){VF=t.value;render()}});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ED){ED=null;sheet()}if(ev.key==="Escape"&&BED){BED=null;bsheet()}});
 frame();render();refresh();
 setInterval(()=>{if(document.visibilityState==="visible"&&(TAB==="now"||(TAB==="set"&&VIEW==="comp"))&&!ED)refresh()},30000);

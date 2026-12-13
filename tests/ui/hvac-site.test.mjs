@@ -199,7 +199,20 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   assert.match(rep, /3 h running/);
   await page.screenshot({ path: path.join(SHOTS, "contractor-report.png"), fullPage: true });
   await page.click('[data-tab="set"]'); await page.click('[data-sub="values"]'); await page.waitForSelector(".search");
-  await page.fill(".search", "compressor 1: discharge");
+  await page.fill("[data-vq]", "compressor 1: discharge");
+  assert.match(await page.locator("#main").innerText(), /Compressor 1: Discharge pressure/);
+  // show named or unnamed only; the search works with it
+  await page.fill("[data-vq]", "");
+  const opts = await page.locator("[data-vf] option").allInnerTexts();
+  const n = (i) => Number(opts[i].match(/\((\d+)\)/)[1]);
+  assert.equal(n(0), n(1) + n(2)); assert.ok(n(1) > 0 && n(2) > 0);
+  await page.selectOption("[data-vf]", "unnamed");
+  assert.equal(await page.locator("#main .card .row").count(), n(2));
+  assert.match(await page.locator("#main .card").innerText(), /^No name yet/);
+  await page.selectOption("[data-vf]", "named");
+  assert.equal(await page.locator("#main .card .row").count(), n(1));
+  assert.doesNotMatch(await page.locator("#main .card").innerText(), /No name yet/);
+  await page.fill("[data-vq]", "compressor 1: discharge");
   assert.match(await page.locator("#main").innerText(), /Compressor 1: Discharge pressure/);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   assert.deepEqual(errors, []);
