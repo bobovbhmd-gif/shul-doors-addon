@@ -15,7 +15,7 @@ set(481,3);set(596,900);set(485,730);set(486,650);  // RA Clg StPt 73.0, RA Htg 
 {const ahead=process.argv[4]==="ahead"?6*3600e3:0;const p={};for(const x of new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(new Date(Date.now()+ahead)))p[x.type]=x.value;
  set(670,+p.year);set(671,+p.month);set(672,+p.day);set(673,+p.hour%24);set(674,+p.minute);set(675,+p.second);}
 // writes are accepted only on the clock (670..675) and the settings (one at a time); anything else is refused (Modbus error 2). "nowrite" refuses all writes; "ignore" accepts them but changes nothing (display only clock).
-const SETREGS=new Set([503,504,577,698,477,478,479,480,482,483,484,485,486,487,488,489,578,580,582,626,627,628,629,633,634,635,950,963,982]);
+const SETREGS=new Set([503,504,577,698,477,478,479,480,482,483,484,485,486,487,488,489,490,578,580,582,626,627,628,629,633,634,635,950,963,982]);
 const writable=(a,n)=>process.argv[5]!=="nowrite"&&((a>=670&&a+n<=676)||(n===1&&(SETREGS.has(a)||(a>=215&&a<=263))));
 // coils: only the schedule's day coils 647..758 can be written (function 5)
 const coilWritable=a=>process.argv[5]!=="nowrite"&&a>=647&&a<=758;

@@ -16,7 +16,7 @@ const KNOWN = {
   h503: "SA Htg StPt", h504: "SA Clg StPt", h577: "Reheat StPt",
   h482: "Evap Out StPt", h483: "Room Clg StPt", h484: "Room Htg StPt",
   h485: "RA Clg StPt: keeps the room at this", h486: "RA Htg StPt",
-  h487: "Htg Rst Max", h488: "Htg Rst Min", h489: "Clg Rst Max", h490: "Clg Rst Min (likely)",
+  h487: "Htg Rst Max", h488: "Htg Rst Min", h489: "Clg Rst Max", h490: "Clg Rst Min",
   h698: "Humidity StPt", h950: "Alarm Inhibit Delay", h963: "Fan Start Delay",
   h578: "SA Fan Spd (setting)", h580: "SA Fan Min", h582: "SA Fan Max",
   h626: "Econ Enbl Stpt", h627: "OA Dmpr Min", h628: "OA Dmpr Pos (setting)", h629: "OA Dmpr Max",

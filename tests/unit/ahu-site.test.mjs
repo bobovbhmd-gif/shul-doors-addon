@@ -32,10 +32,8 @@ test("every setting has a register, a name, limits or choices, and temperatures 
     if (x.f === "c") assert.ok(Object.keys(x.choices).length >= 2); else assert.ok(x.min < x.max && x.step > 0, x.key);
     assert.equal(!!x.adv, x.f !== "t" && x.key !== "humidity", `${x.key}: only temperatures and humidity are up front`);
   }
-  // the ones that couldn't be matched for sure are left out
-  for (const r of [490]) assert.ok(!regs.has(r), "left out: " + r);
   // proven on the unit (Dec 12): a change from Shul Manager, or each Set Points value lowered by 1 at the unit
-  assert.equal(SETTINGS.filter((x) => x.sure).map((x) => x.reg).join(), "485,486,504,503,698,577,482,950,963");
+  assert.equal(SETTINGS.filter((x) => x.sure).map((x) => x.reg).join(), "485,486,483,484,504,503,698,577,482,487,488,490,489,950,963");
 });
 
 test("reads every setting from the unit, with the right scale", async () => {
@@ -44,6 +42,7 @@ test("reads every setting from the unit, with the right scale", async () => {
     const v = Object.fromEntries((await a.readSettings()).map((x) => [x.key, x.value]));
     assert.equal(v.raClg, 73); assert.equal(v.raHtg, 65); assert.equal(v.roomClg, 69.8); assert.equal(v.htgMode, 60);
     assert.equal(v.saClg, 58); assert.equal(v.saHtg, 65); assert.equal(v.humidity, 55); assert.equal(v.reheat, 68); assert.equal(v.evapOut, 54);
+    assert.equal(v.clgRstMin, 55); assert.equal(v.clgRstMax, 68); assert.equal(v.htgRstMin, 72); assert.equal(v.htgRstMax, 85);
     assert.equal(v.mode, 2); assert.equal(v.saFan, 90); assert.equal(v.oaMin, 20); assert.equal(v.raPos, 95);
     assert.equal(v.econ, 5); assert.equal(v.alarmDelay, 25); assert.equal(v.fanDelay, 90); assert.equal(v.backup, 23);
   });
@@ -69,6 +68,9 @@ test("changes a setting, reads it back, and keeps it in its limits and in order"
     await assert.rejects(a.setSetting("mode", 5), /Heat only, Cool only, Auto/);
     await assert.rejects(a.setSetting("oaPos", 10), /can't be below fresh air damper, lowest \(20%\)/);
     await assert.rejects(a.setSetting("raHtg", 72), /at least 2° below room cooling \(73\.0°\)/);
+    await assert.rejects(a.setSetting("clgRstMin", 70), /can't be above cooling supply, highest \(68\.0°\)/);
+    r = await a.setSetting("clgRstMin", 54);
+    assert.deepEqual([r.ok, r.before, r.after], [true, 55, 54]);
     await assert.rejects(a.setSetting("saFanMax", 80), /can't be below supply fan speed \(85%\)/);
     await assert.rejects(a.setSetting("nope", 1), /Unknown setting/);
     const v = Object.fromEntries((await a.readSettings()).map((x) => [x.key, x.value]));

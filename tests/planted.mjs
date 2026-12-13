@@ -128,6 +128,8 @@ const BUGS = [
   ["lib/ahu.js", "const act = s.bands.slice(0, s.count);", "const act = s.bands;", "spare times past the count are logged as changes"],
   ["lib/ahu.js", "[[477, 14], [503, 2], [577, 6],", "[[477, 14], [577, 6],", "the supply air setpoints aren't read from the unit"],
   ["lib/ahu.js", "{ key: \"saClg\", reg: 504,", "{ key: \"saClg\", reg: 478,", "Supply air when cooling points at the Start Set Up setting again"],
+  ["lib/ahu.js", "[\"clgRstMin\", \"clgRstMax\", 0], ", "", "Cooling supply lowest no longer kept below highest"],
+  ["lib/ahu.js", "{ key: \"clgRstMin\", reg: 490,", "{ key: \"clgRstMin\", reg: 489,", "Clg Rst Min points at Clg Rst Max"],
 ];
 const UI_BUGS = [
   ["public/index.html", "if(S.yieldWhile||!isAdmin()||", "if(!isAdmin()||", "the override switch card stays after switching", "ui"],

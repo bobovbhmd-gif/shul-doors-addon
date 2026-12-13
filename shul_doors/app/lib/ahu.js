@@ -100,13 +100,14 @@ const SP_MIN = 60, SP_MAX = 85, SP_GAP = 2;
 // the others say "not yet checked on the unit's screen" until they are. Dec 12: each Set Points value
 // was lowered by 1 on the unit and the readings showed which register moved: SA Clg 504, SA Htg 503,
 // Reheat 577, Humidity 698, Evap Out 482, Alarm Inhibit 950, Fan Start 963 (sure). The Start Set Up
-// screen's Heating, Cooling and Dehum Mode (477..479) did not move: separate settings.
-// Left out on purpose: Clg Rst Min (490, likely), Dewpoint, the BMS command.
+// screen's Heating, Cooling and Dehum Mode (477..479) did not move: separate settings. The same test on
+// the Temp Set Points screen proved Room Clg 483, Room Htg 484, Htg Rst Max 487, Htg Rst Min 488,
+// Clg Rst Max 489 and Clg Rst Min 490. Left out on purpose: Dewpoint, the BMS command.
 const SETTINGS = [
   { key: "raClg", reg: 485, name: "Room cooling", unit: "RA Clg StPt", help: "Cools when the room is above this.", f: "t", min: 60, max: 85, step: 0.5, sure: true },
   { key: "raHtg", reg: 486, name: "Room heating", unit: "RA Htg StPt", help: "Heats when the room is below this.", f: "t", min: 55, max: 80, step: 0.5, sure: true },
-  { key: "roomClg", reg: 483, name: "Room cooling (room sensor)", unit: "Room Clg StPt", help: "Used when the unit runs on a room sensor.", f: "t", min: 60, max: 85, step: 0.5 },
-  { key: "roomHtg", reg: 484, name: "Room heating (room sensor)", unit: "Room Htg StPt", help: "Used when the unit runs on a room sensor.", f: "t", min: 55, max: 80, step: 0.5 },
+  { key: "roomClg", reg: 483, name: "Room cooling (room sensor)", unit: "Room Clg StPt", help: "Used when the unit runs on a room sensor.", f: "t", min: 60, max: 85, step: 0.5, sure: true },
+  { key: "roomHtg", reg: 484, name: "Room heating (room sensor)", unit: "Room Htg StPt", help: "Used when the unit runs on a room sensor.", f: "t", min: 55, max: 80, step: 0.5, sure: true },
   { key: "saClg", reg: 504, name: "Supply air when cooling", unit: "SA Clg StPt", help: "The air the unit blows out while cooling (Set Points screen).", f: "t", min: 45, max: 70, step: 0.5, sure: true },
   { key: "saHtg", reg: 503, name: "Supply air when heating", unit: "SA Htg StPt", help: "The air the unit blows out while heating (Set Points screen).", f: "t", min: 55, max: 95, step: 0.5, sure: true },
   { key: "humidity", reg: 698, name: "Room humidity", unit: "Humidity StPt", help: "Takes out humidity when the room is above this.", f: "p", min: 30, max: 70, step: 1, sure: true },
@@ -115,9 +116,10 @@ const SETTINGS = [
   { key: "clgMode", reg: 478, name: "Cooling mode setpoint", unit: "Cooling Mode StPt", help: "On the unit's Start Set Up screen. Not the same as Supply air when cooling.", f: "t", min: 45, max: 70, step: 0.5 },
   { key: "htgMode", reg: 477, name: "Heating mode setpoint", unit: "Heating Mode StPt", help: "On the unit's Start Set Up screen. Not the same as Supply air when heating.", f: "t", min: 45, max: 95, step: 0.5 },
   { key: "dehMode", reg: 479, name: "Drying mode setpoint", unit: "Dehum Mode StPt", help: "On the unit's Start Set Up screen.", f: "t", min: 40, max: 65, step: 0.5 },
-  { key: "htgRstMax", reg: 487, name: "Heating supply, highest", unit: "Htg Rst Max", f: "t", min: 60, max: 110, step: 0.5 },
-  { key: "htgRstMin", reg: 488, name: "Heating supply, lowest", unit: "Htg Rst Min", f: "t", min: 55, max: 100, step: 0.5 },
-  { key: "clgRstMax", reg: 489, name: "Cooling supply, highest", unit: "Clg Rst Max", f: "t", min: 50, max: 80, step: 0.5 },
+  { key: "htgRstMax", reg: 487, name: "Heating supply, highest", unit: "Htg Rst Max", f: "t", min: 60, max: 110, step: 0.5, sure: true },
+  { key: "htgRstMin", reg: 488, name: "Heating supply, lowest", unit: "Htg Rst Min", f: "t", min: 55, max: 100, step: 0.5, sure: true },
+  { key: "clgRstMin", reg: 490, name: "Cooling supply, lowest", unit: "Clg Rst Min", f: "t", min: 45, max: 75, step: 0.5, sure: true },
+  { key: "clgRstMax", reg: 489, name: "Cooling supply, highest", unit: "Clg Rst Max", f: "t", min: 50, max: 80, step: 0.5, sure: true },
   { key: "backup", reg: 982, name: "Backup heat below (outside)", unit: "Back Up Htg StPt", help: "The electric heat helps when it's colder than this outside.", f: "t", min: -20, max: 60, step: 1 },
   { key: "mode", reg: 480, name: "Heat or cool", unit: "HeatCoolSwitch", f: "c", choices: { 0: "Heat only", 1: "Cool only", 2: "Auto" }, adv: true },
   { key: "saFan", reg: 578, name: "Supply fan speed", unit: "SA Fan Spd", f: "p", min: 30, max: 100, step: 5, adv: true },
@@ -136,7 +138,7 @@ const SETTINGS = [
 const SET_BY_KEY = Object.fromEntries(SETTINGS.map((x) => [x.key, x]));
 const SET_BY_REG = Object.fromEntries(SETTINGS.map((x) => [x.reg, x]));
 // pairs that must stay in order: lo below hi, at least gap apart
-const SET_PAIRS = [["raHtg", "raClg", SP_GAP], ["roomHtg", "roomClg", SP_GAP], ["htgRstMin", "htgRstMax", 0], ["saFanMin", "saFan", 0], ["saFan", "saFanMax", 0],
+const SET_PAIRS = [["raHtg", "raClg", SP_GAP], ["roomHtg", "roomClg", SP_GAP], ["htgRstMin", "htgRstMax", 0], ["clgRstMin", "clgRstMax", 0], ["saFanMin", "saFan", 0], ["saFan", "saFanMax", 0],
   ["saFanMin", "saFanMax", 0], ["oaMin", "oaPos", 0], ["oaPos", "oaMax", 0], ["oaMin", "oaMax", 0], ["raMin", "raPos", 0], ["raPos", "raMax", 0], ["raMin", "raMax", 0]];
 // a register word to the setting's value, and back
 const setVal = (x, w) => (w == null ? null : x.f === "s" || x.f === "c" ? signed(w) : Math.round(signed(w)) / 10);
