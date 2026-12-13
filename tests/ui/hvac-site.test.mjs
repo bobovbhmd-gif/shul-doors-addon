@@ -34,12 +34,16 @@ function token(email, over = {}) {
   return `${h}.${p}.${crypto.sign("RSA-SHA256", Buffer.from(h + "." + p), privateKey).toString("base64url")}`;
 }
 
-let ha, srv, unit, certs, browser, port, outPort, data, out = "";
+let ha, srv, unit, certs, browser, port, outPort, data, out = "", mail, mailPort;
+const mails = [];
 before(async () => {
   ha = await fakeHa();
   let unitPort, certPort; [port, outPort, unitPort, certPort] = await freePorts(4);
   unit = spawn(process.execPath, [fake, String(unitPort)]);
   await new Promise((r) => unit.stdout.once("data", r));
+  // a pretend SMTP2GO: keeps what would be sent
+  mailPort = (await freePorts(1))[0];
+  mail = http.createServer((q, s) => { let b = ""; q.on("data", (c) => (b += c)); q.on("end", () => { mails.push(JSON.parse(b)); s.writeHead(200, { "content-type": "application/json" }); s.end(JSON.stringify({ data: { succeeded: 1, email_id: "m" + mails.length } })); }); }).listen(mailPort, "127.0.0.1");
   certs = http.createServer((q, s) => { s.writeHead(200, { "content-type": "application/json" }); s.end(JSON.stringify({ keys: [JWK] })); }).listen(certPort, "127.0.0.1");
   data = fs.mkdtempSync(path.join(os.tmpdir(), "sd-hvac-"));
   const st = baseState();
@@ -48,7 +52,8 @@ before(async () => {
     { name: "Joe Contractor", role: "Restricted", textOnly: "hvac", login: false, email: "joe@example.com", perm: {}, sched: "none", can: { ahuWrite: true } },
     { name: "Sam Viewer", role: "Restricted", textOnly: "hvac", login: false, email: "sam@example.com", perm: {}, sched: "none", can: { ahuWrite: false } }];
   fs.writeFileSync(path.join(data, "state.json"), JSON.stringify(st));
-  fs.writeFileSync(path.join(data, "options.json"), JSON.stringify({ mode: "practice", ahu_host: "127.0.0.1", ahu_port: unitPort, contractor_access_team: "shul", contractor_access_aud: "AUD1" }));
+  fs.writeFileSync(path.join(data, "options.json"), JSON.stringify({ mode: "practice", ahu_host: "127.0.0.1", ahu_port: unitPort, contractor_access_team: "shul", contractor_access_aud: "AUD1",
+    smtp2go_api_key: "x", email_from: "Shul <office@example.org>", email_bcc: "records@example.org", contractor_url: "https://hvac.example.org" }));
   // a made up readings log for the report (yesterday and today, the unit on 6:00 to 9:00)
   fs.mkdirSync(path.join(data, "ahulog"), { recursive: true });
   const time = createRequire(path.join(APP, "server.js"))("./lib/time.js");
@@ -59,14 +64,14 @@ before(async () => {
     fs.writeFileSync(path.join(data, "ahulog", `${date}.jsonl`), lines.join("\n") + "\n");
   }
   srv = spawn(process.execPath, ["server.js"], { cwd: APP, env: { ...process.env, SD_DATA: data, SD_PORT: String(port), SD_TEXT_PORT: String(outPort), SD_ANY_IP: "1", SD_HVAC_DEV_EMAIL: "",
-    SD_CF_CERTS_URL: `http://127.0.0.1:${certPort}/certs`, SD_AHU_LOG_MS: "3600000", SD_HA_URL: `http://127.0.0.1:${ha.port}/api`, SD_HA_TOKEN: "x", SD_HA_WS: "" } });
+    SD_CF_CERTS_URL: `http://127.0.0.1:${certPort}/certs`, SD_AHU_LOG_MS: "3600000", SD_HA_URL: `http://127.0.0.1:${ha.port}/api`, SD_HA_TOKEN: "x", SD_HA_WS: "", SD_SMTP2GO_URL: `http://127.0.0.1:${mailPort}/send` } });
   srv.stdout.on("data", (d) => { out += d; }); srv.stderr.on("data", (d) => { out += d; });
   for (let i = 0; i < 100 && !/texts from Twilio on port/.test(out); i++) await new Promise((r) => setTimeout(r, 100));
   assert.match(out, /texts from Twilio on port/, "server did not start:\n" + out);
   browser = await chromium.launch();
   fs.mkdirSync(SHOTS, { recursive: true });
 });
-after(async () => { await browser?.close(); srv?.kill(); unit?.kill(); certs?.close(); ha?.close(); if (data) fs.rmSync(data, { recursive: true, force: true }); });
+after(async () => { await browser?.close(); srv?.kill(); unit?.kill(); certs?.close(); mail?.close(); ha?.close(); if (data) fs.rmSync(data, { recursive: true, force: true }); });
 
 const outside = (p, { email, tok, method = "GET", body } = {}) => fetch(`http://127.0.0.1:${outPort}${p}`, { method, headers: { ...(email || tok ? { "cf-access-jwt-assertion": tok || token(email) } : {}), ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
 const inside = (p, who, opts = {}) => fetch(`http://127.0.0.1:${port}${p}`, { ...opts, headers: { "x-remote-user-name": who, ...(opts.headers || {}) } });
@@ -596,6 +601,31 @@ test("an on or off time by candle lighting from the unit's times goes into the w
   assert.deepEqual((await (await page.request.get(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H })).json()).plan.regular, [[], [], [], [], [], [], []]);
   await page.click("[data-pundo]");
   assert.equal((await page.request.post(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H, data: { plan: plan0 } })).status(), 200);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("the contractor welcome email: how to sign in (14 days), what each tab shows, a blind copy to the shul", async () => {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.waitForFunction(() => typeof contractorEmail === "function" && typeof S !== "undefined" && S && S.users && S.users.length);
+  const m = await page.evaluate(async () => { WEL_EMAIL = await (await fetch("api/email")).json(); const u = S.users.find((x) => x.name === "Joe Contractor"), v = S.users.find((x) => x.name === "Sam Viewer");
+    return { joe: welcomeEmail(u, "", "Tester"), sam: welcomeEmail(v, "", "Tester") }; });
+  assert.equal(m.joe.subject, "Your access to the mikva HVAC units");
+  assert.match(m.joe.text, /Hi Joe,[\s\S]*Open the page: hvac\.example\.org[\s\S]*joe@example\.com[\s\S]*14 days/);
+  assert.match(m.joe.text, /Settings: set points and advanced settings\. Every change is written to the unit/);
+  assert.match(m.sam.text, /Settings: set points and advanced settings, to see/);
+  assert.doesNotMatch(m.joe.text + m.joe.html, /password|Home Assistant|60 days/i);
+  assert.match(m.joe.html, /href="https:\/\/hvac\.example\.org"/);
+  // sent with a blind copy to the shul's address
+  const j = await (await page.request.post(`http://127.0.0.1:${port}/api/email/welcome`, { headers: { "x-remote-user-name": "Tester" }, data: { to: "joe@example.com", subject: m.joe.subject, html: m.joe.html, text: m.joe.text } })).json();
+  assert.equal(j.ok, true);
+  const sent = mails[mails.length - 1];
+  assert.deepEqual(sent.to, ["joe@example.com"]); assert.deepEqual(sent.bcc, ["records@example.org"]);
+  // the contractor card has the button
+  assert.match(await page.evaluate(() => uHvacCard(S.users.find((x) => x.name === "Joe Contractor"), 2)), /data-uwel="2">Send welcome email/);
   assert.deepEqual(errors, []);
   await page.close();
 });
