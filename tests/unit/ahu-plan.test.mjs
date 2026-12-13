@@ -200,3 +200,13 @@ test("a quick turn on adds an on and off to that day only, and joins times it ov
   assert.deepEqual(k(withRun(withRun(base, 2, 23 * 60, 1440), 3, 0, 30, false)), ["off 0:30 0001000", "on 3:00 1111111", "off 12:00 1111111", "on 23:00 0010000"]);
   assert.deepEqual(k(withRun(base, 4, 5 * 60, 6 * 60)), k(base), "already on: nothing changes");
 });
+
+test("special days can be any day the door rules know: holidays, your own dates, events (HVAC events too)", () => {
+  const p = clean({ mode: "show", regular: [], kinds: [{ name: "Pesach and events", days: ["pesach1", "chol_any", "type:Wedding", "hd:x1", "ev:e9", "<b>", "bad key!"], times: [on(C("05:00"))] }] }, new Set(["pesach1", "chol_any", "type:Wedding", "hd:x1", "ev:e9"]));
+  assert.deepEqual(p.kinds[0].days, ["pesach1", "chol_any", "type:Wedding", "hd:x1", "ev:e9"]);
+  assert.throws(() => clean({ kinds: [{ name: "Nothing", days: ["<b>"] }] }), /at least one kind of day/);
+  const { _t: { fits } } = req("./lib/ahuplan.js");
+  assert.equal(fits("type:Wedding", { w: 2, keys: ["type@hvac:Wedding"] }), true, "an event kept to HVAC");
+  assert.equal(fits("type:Wedding", { w: 2, keys: ["type@doors:Wedding"] }), false, "an event kept to the doors");
+  assert.equal(fits("pesach1", { w: 4, keys: ["pesach1", "yt_any"] }), true);
+});

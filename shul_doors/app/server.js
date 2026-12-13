@@ -615,6 +615,20 @@ const ahuWarm = createAhuWarm({ file: file("ahu-warmup.json"), log });
 // unit's own on and off times every night (live), or only shown (show).
 const ahuPlanOf = () => (state && state.ahuPlan) || { mode: "off", regular: [[], [], [], [], [], [], []], kinds: [] };
 function ahuUnitSched() { const sn = ahuLog.lastSnap(); return sn && sn.h && sn.c ? ahuSchedFrom(sn.h, sn.c) : null; }
+// every kind of day for the week plan's special days, grouped as in the door rules' holiday list
+function ahuDayGroups() {
+  const common = ahuPlanLib.DAY_KEYS, seen = new Set(common.map(([k]) => k));
+  let more = [];
+  try {
+    more = engine.raw(`[].concat(GROUPS.map(([g, items]) => [g, items.map(([k]) => [k, festName(k)])]),
+      [["Your yearly calendar dates", S.gdates.map((g) => ["gd:" + g.id, g.name])],
+       ["Your Hebrew dates", S.hdates.map((h) => ["hd:" + h.id, h.name])],
+       ["Event types", S.types.map((t) => ["type:" + t, "Any " + t + " event"])],
+       ["One event", S.events.filter((e) => !e.only || e.only === "hvac").map((e) => ["ev:" + e.id, e.name])]])`);
+  } catch { /* no calendar yet: the common days only */ }
+  return [["Most used", common]].concat(more.map(([g, items]) => [g, items.filter(([k]) => !seen.has(k))]).filter(([, items]) => items.length));
+}
+const ahuKnownDays = () => new Set(ahuDayGroups().flatMap(([, items]) => items.map(([k]) => k)));
 function ahuPlanWeek() { return ahuPlanLib.planWeek(engine, ahuPlanOf(), engine.today()); }
 let ahuPlanBusy = false;
 async function ahuPlanWrite(by) {
@@ -786,19 +800,19 @@ async function ahuShared(req, res, p, u, who) {
     const plan = ahuPlanOf(), unit = ahuUnitSched();
     let week = null, error = ""; try { week = ahuPlanWeek(); } catch (e) { error = e.message; }
     let soon = []; try { soon = ahuPlanLib.upcoming(engine, plan, engine.today()); } catch { /* no calendar */ }
-    return send(res, 200, { plan, week, soon, error, edit: !!who.sched, unitSame: week ? ahuPlanLib.sameBands(unit, week.bands) : false, unitText: unit ? schedText(unit) : "", fromUnit: ahuPlanLib.regularFromUnit(unit), starter: ahuPlanLib.STARTER, dayKeys: ahuPlanLib.DAY_KEYS, last: state.ahuPlanLast || null });
+    return send(res, 200, { plan, week, soon, error, edit: !!who.sched, unitSame: week ? ahuPlanLib.sameBands(unit, week.bands) : false, unitText: unit ? schedText(unit) : "", fromUnit: ahuPlanLib.regularFromUnit(unit), starter: ahuPlanLib.STARTER, dayKeys: ahuPlanLib.DAY_KEYS, dayGroups: ahuDayGroups(), last: state.ahuPlanLast || null });
   }
   // what a plan not saved yet would do: the coming week and the special days coming up (nothing is saved)
   if (req.method === "POST" && p === "/api/ahu/plan/preview") {
     if (!who.sched) return send(res, 403, { error: "Only a super admin can change the week plan." });
     const b = (await readBody(req)) || {};
-    let plan; try { plan = ahuPlanLib.clean(b.plan); } catch (e) { return send(res, 200, { error: e.message }); }
+    let plan; try { plan = ahuPlanLib.clean(b.plan, ahuKnownDays()); } catch (e) { return send(res, 200, { error: e.message }); }
     return send(res, 200, { week: ahuPlanLib.planWeek(engine, plan, engine.today()), soon: ahuPlanLib.upcoming(engine, plan, engine.today()) });
   }
   if (req.method === "POST" && p === "/api/ahu/plan") {
     if (!who.sched) return send(res, 403, { error: "Only a super admin can change the week plan." });
     const b = (await readBody(req)) || {};
-    let plan; try { plan = ahuPlanLib.clean(b.plan); } catch (e) { return send(res, 400, { error: e.message }); }
+    let plan; try { plan = ahuPlanLib.clean(b.plan, ahuKnownDays()); } catch (e) { return send(res, 400, { error: e.message }); }
     if (plan.mode === "live") { const wk = ahuPlanLib.planWeek(engine, plan, engine.today()); if (wk.error) return send(res, 400, { error: wk.error }); }
     const was = ahuPlanOf().mode;
     state.ahuPlan = plan; if (plan.mode !== was) state.ahuPlanLast = null;

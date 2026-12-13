@@ -698,7 +698,7 @@ function atTxt(at){if(!at)return "";if(at.a==="clock")return t12(at.t);const o=+
 const timesTxt=l=>(l||[]).length?l.map(x=>`${x.on?"On":"Off"} ${atTxt(x.at)}`).join(" · "):"No times";
 const planDirty=()=>PD&&PL&&JSON.stringify(PD)!==JSON.stringify(PL.plan);
 const curPlan=()=>PD||(PL&&PL.plan);
-const keyName=k=>{const x=(PL.dayKeys||[]).find(y=>y[0]===k);return x?x[1]:k};
+const keyName=k=>{for(const [,items] of (PL.dayGroups||[["",PL.dayKeys||[]]])){const x=items.find(y=>y[0]===k);if(x)return x[1]}return k.startsWith("ev:")?"(deleted event)":/^(hd|gd):/.test(k)?"(deleted date)":k};
 function wdTxt(wd){if(!wd||!wd.length||wd.length===7)return "";const s=[...wd].sort();
   if(s.length>=3&&s.every((w,i)=>i===0||w===s[i-1]+1))return `${WDN[s[0]]} to ${WDN[s[s.length-1]]}`;return s.map(w=>WDN[w]).join(", ")}
 // what a plan not saved yet would do (asked of the box a moment after each change; nothing is saved)
@@ -772,7 +772,8 @@ function psheet(){
     <h3>${k?(PE.i==null?"Add special days":esc(k.name||"Special days")):WDF[PE.w]+": regular times"}</h3>
     ${k?`<div class="lab">Name</div><input class="search" style="margin:6px 0 0" data-kname value="${esc(k.name)}" aria-label="Name">
       <div class="lab">These days</div>
-      <div class="quick" style="padding:8px 0 0">${(PL.dayKeys||[]).map(([d,l])=>`<button type="button" data-kday="${d}" class="${k.days.includes(d)?"on":""}" aria-pressed="${k.days.includes(d)}">${esc(l)}</button>`).join("")}</div>
+      ${k.days.length?`<div class="quick" style="padding:8px 0 0">${k.days.map(d=>`<button type="button" data-kday="${esc(d)}" class="on" aria-label="Remove ${esc(keyName(d))}">${esc(keyName(d))} <span aria-hidden="true">×</span></button>`).join("")}</div>`:""}
+      <select class="psel" style="margin-top:8px" data-kadd aria-label="Add holiday, period or event"><option value="">Add holiday, period or event…</option>${(PL.dayGroups||[["",PL.dayKeys||[]]]).map(([g,items])=>`<optgroup label="${esc(g)}">${items.filter(([d])=>!k.days.includes(d)).map(([d,l])=>`<option value="${esc(d)}">${esc(l)}</option>`).join("")}</optgroup>`).join("")}</select>
       <div class="lab">Only when it falls on</div>
       <div class="dayp">${[0,1,2,3,4,5,6].map(w=>`<button type="button" data-kwd="${w}" class="${!k.wd.length||k.wd.includes(w)?"on":""}" aria-pressed="${!k.wd.length||k.wd.includes(w)}" aria-label="${WDN[w]}">${WDL[w]}</button>`).join("")}</div>
       <label class="ack"><input type="checkbox" data-kclosed${k.closed?" checked":""}><span>Mikva closed: the unit stays off all day</span></label>`:""}
@@ -841,6 +842,7 @@ document.addEventListener("input",ev=>{
   const t=ev.target;if(!PE)return;
   const times=PE.k?PE.k.times:PE.times;
   if(t.matches("[data-kname]")){PE.k.name=t.value;return}
+  if(t.matches("[data-kadd]")){if(t.value&&!PE.k.days.includes(t.value))PE.k.days=[...PE.k.days,t.value];PE.err="";psheet();return}
   if(t.matches("[data-tt]")){times[+t.dataset.tt].at.t=t.value;return}
   if(t.matches("[data-to]")){const x=times[+t.dataset.to].at,s=(+x.o||0)<0?-1:1,n=Math.max(0,Math.min(600,parseInt(t.value,10)||0));x.o=s*n;return}
 });
