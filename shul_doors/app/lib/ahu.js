@@ -100,6 +100,7 @@ const R = {
   afterCoil: 422,
   // from the Dec 11-12 log: each humidity and its dew point agree by the dew point formula all day
   roomRH: 434, roomDew: 438, outsideRH: 446, outsideDew: 450,
+  roomTarget: 485,     // "RA Clg StPt" on the unit's Temp Set Points screen: the room is kept at this
   status: 481,         // 3 = Cooling (matched the unit's screen), 5 = Off (matched its off times), others unknown
   fan: 596,            // 90.0 while the unit runs, 0 when off (the 90.0 by the fan on the unit's screen)
   clock: 670,          // 670-675: year, month, day, hour (0-23), minute, second
@@ -141,6 +142,7 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
       afterCoil: temp(at(400, b400, R.afterCoil)),
       roomRH: pct(at(400, b400, R.roomRH)), roomDew: temp(at(400, b400, R.roomDew)),
       outsideRH: pct(at(400, b400, R.outsideRH)), outsideDew: temp(at(400, b400, R.outsideDew)),
+      roomTarget: temp(at(400, b400, R.roomTarget)),
       status: at(400, b400, R.status), statusText: STATUS[at(400, b400, R.status)] || null,
       fan: pct(at(590, b590, R.fan)),
       clock, clockOff: clockOff(clock),

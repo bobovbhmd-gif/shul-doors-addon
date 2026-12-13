@@ -100,6 +100,7 @@ const BUGS = [
   ["lib/ahu.js", "const ok = after.off !== null && Math.abs(after.off) <= 1;", "const ok = true;", "Set unit clock now says it worked without checking the unit"],
   ["lib/ahu.js", "const p = time.parts(now()), vals", "const p = time.parts(now() + 6 * 3600e3), vals", "the clock is set to the wrong time"],
   ["lib/ahu.js", "  roomRH: 434,", "  roomRH: 438,", "room humidity shows the dew point"],
+  ["lib/ahu.js", "  roomTarget: 485,", "  roomTarget: 486,", "the room target shows the heating setpoint"],
   ["lib/ahu.js", "const STATUS = { 3: \"Cooling\", 5: \"Off\" };", "const STATUS = { 3: \"Off\", 5: \"Cooling\" };", "Cooling and Off swapped"],
 ];
 const UI_BUGS = [
@@ -134,6 +135,7 @@ const UI_BUGS = [
   ["public/index.html", "${p.doors.length>3?p.doors.length+\" doors\":p.doors.map(doorName).join(\", \")}: ${clashDays(p)}", "${p.doors.length>3?p.doors.length+\" doors\":p.doors.map(doorName).join(\", \")}: ${condText(p.a.inc)}", "the clash box lists every day the rule is set for", "ui"],
   ["public/index.html", 'data-ahcauto${cf.auto?" checked":""}${tested?"":" disabled"}>', 'data-ahcauto${cf.auto?" checked":""}>', "the automatic clock fix can be turned on before the button was tested", "ui"],
   ["public/index.html", "bad=off!=null&&Math.abs(off)>5", "bad=false", "a clock 6 hours ahead isn't flagged", "ui"],
+  ["public/index.html", "${a.roomTarget!=null?`<div class=\"ahu-target\">", "${0?`<div class=\"ahu-target\">", "the room target line is missing", "ui"],
   ["public/index.html", ".ptabs{display:flex;gap:22px;margin-top:10px;overflow-x:auto;scrollbar-width:none}", ".ptabs{display:flex;gap:22px;margin-top:10px;scrollbar-width:none}", "tab row no longer scrolls on its own", "ui"],
 ];
 
