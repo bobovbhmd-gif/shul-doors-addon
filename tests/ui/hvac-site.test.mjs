@@ -136,6 +136,10 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   await page.goto(`http://127.0.0.1:${outPort}/`);
   await page.waitForSelector(".big");
   assert.equal(await page.locator("#back").isVisible(), false, "no way back into Shul Manager from the contractor's page");
+  // the air diagram: running, so the air moves; the room, outside, the coil, the fan and the supply air
+  assert.equal(await page.locator(".flow.run").count(), 1);
+  assert.match(await page.locator(".flow").innerHTML(), /From the room[\s\S]*72\.4°[\s\S]*Fresh air in[\s\S]*After the coil[\s\S]*64\.6°[\s\S]*Supply fan[\s\S]*90%[\s\S]*To the room[\s\S]*58\.5°/);
+  assert.equal(await page.locator(".flow .air").count(), 3, "room air back in, fresh air in, and out to the room");
   assert.match(await page.locator("#main").innerText(), /Cooling[\s\S]*72\.4°[\s\S]*Fans and dampers[\s\S]*Supply fan/i);
   await page.screenshot({ path: path.join(SHOTS, "contractor-now.png"), fullPage: true });
   await page.click('[data-tab="comp"]');

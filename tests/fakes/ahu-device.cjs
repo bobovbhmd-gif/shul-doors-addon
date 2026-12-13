@@ -15,12 +15,12 @@ set(481,3);set(596,900);set(485,730);set(486,650);  // RA Clg StPt 73.0, RA Htg 
 {const ahead=process.argv[4]==="ahead"?6*3600e3:0;const p={};for(const x of new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(new Date(Date.now()+ahead)))p[x.type]=x.value;
  set(670,+p.year);set(671,+p.month);set(672,+p.day);set(673,+p.hour%24);set(674,+p.minute);set(675,+p.second);}
 // writes are accepted only on the clock (670..675) and the settings (one at a time); anything else is refused (Modbus error 2). "nowrite" refuses all writes; "ignore" accepts them but changes nothing (display only clock).
-const SETREGS=new Set([477,478,479,480,482,483,484,485,486,487,488,489,578,580,582,626,627,628,629,633,634,635,950,963,982]);
+const SETREGS=new Set([503,504,577,698,477,478,479,480,482,483,484,485,486,487,488,489,578,580,582,626,627,628,629,633,634,635,950,963,982]);
 const writable=(a,n)=>process.argv[5]!=="nowrite"&&((a>=670&&a+n<=676)||(n===1&&(SETREGS.has(a)||(a>=215&&a<=263))));
 // coils: only the schedule's day coils 647..758 can be written (function 5)
 const coilWritable=a=>process.argv[5]!=="nowrite"&&a>=647&&a<=758;
 // the settings, as on the real unit's setup screens (made up where unknown)
-[[477,600],[478,580],[479,500],[482,540],[483,698],[484,680],[487,850],[488,720],[489,680],[490,550],[578,900],[580,400],[582,1000],[626,50],[627,200],[628,200],[629,1000],[633,200],[634,950],[635,1000],[950,25],[963,90],[982,230],[499,1000]].forEach(([a,v])=>set(a,v));
+[[503,650],[504,580],[577,680],[698,550],[477,600],[478,580],[479,500],[482,540],[483,698],[484,680],[487,850],[488,720],[489,680],[490,550],[578,900],[580,400],[582,1000],[626,50],[627,200],[628,200],[629,1000],[633,200],[634,950],[635,1000],[950,25],[963,90],[982,230],[499,1000]].forEach(([a,v])=>set(a,v));
 // compressor 1 running, compressor 2 stopped (points list order: suction temp, discharge temp, discharge psi, suction psi, ...)
 [404,868,3100,1010,981,903,82,744,2680,0,190,744,3,479].forEach((v,i)=>set(1000+i,v));
 [524,708,1358,1306,470,447,71,0,0,0,0,0,3,0].forEach((v,i)=>set(2000+i,v));

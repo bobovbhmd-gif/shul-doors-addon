@@ -97,17 +97,24 @@ const SP_MIN = 60, SP_MAX = 85, SP_GAP = 2;
 // (Dec 12) and to the BACnet points list in the submittal. f: how the number is kept ("t" degrees
 // x10, "d" a difference in degrees x10, "p" percent x10, "s" seconds as is, "c" a choice).
 // adv: tucked under Advanced (not a temperature). sure: checked on the unit's screen after a change;
-// the others say "not yet checked on the unit's screen" until they are. Settings that couldn't be
-// matched for sure (Humidity StPt, Reheat, Dewpoint, the BMS command) are left out on purpose.
+// the others say "not yet checked on the unit's screen" until they are. Dec 12: each Set Points value
+// was lowered by 1 on the unit and the readings showed which register moved: SA Clg 504, SA Htg 503,
+// Reheat 577, Humidity 698, Evap Out 482, Alarm Inhibit 950, Fan Start 963 (sure). The Start Set Up
+// screen's Heating, Cooling and Dehum Mode (477..479) did not move: separate settings.
+// Left out on purpose: Clg Rst Min (490, likely), Dewpoint, the BMS command.
 const SETTINGS = [
   { key: "raClg", reg: 485, name: "Room cooling", unit: "RA Clg StPt", help: "Cools when the room is above this.", f: "t", min: 60, max: 85, step: 0.5, sure: true },
   { key: "raHtg", reg: 486, name: "Room heating", unit: "RA Htg StPt", help: "Heats when the room is below this.", f: "t", min: 55, max: 80, step: 0.5, sure: true },
   { key: "roomClg", reg: 483, name: "Room cooling (room sensor)", unit: "Room Clg StPt", help: "Used when the unit runs on a room sensor.", f: "t", min: 60, max: 85, step: 0.5 },
   { key: "roomHtg", reg: 484, name: "Room heating (room sensor)", unit: "Room Htg StPt", help: "Used when the unit runs on a room sensor.", f: "t", min: 55, max: 80, step: 0.5 },
-  { key: "clgMode", reg: 478, name: "Supply air when cooling", unit: "Cooling Mode StPt", help: "The air the unit blows out while cooling.", f: "t", min: 45, max: 70, step: 0.5 },
-  { key: "htgMode", reg: 477, name: "Supply air when heating", unit: "Heating Mode StPt", help: "The air the unit blows out while heating.", f: "t", min: 45, max: 95, step: 0.5 },
-  { key: "dehMode", reg: 479, name: "Supply air when drying", unit: "Dehum Mode StPt", help: "The air the unit blows out while taking out humidity.", f: "t", min: 40, max: 65, step: 0.5 },
-  { key: "evapOut", reg: 482, name: "Air after the coil", unit: "Evap Out StPt", help: "How cold the coil makes the air.", f: "t", min: 40, max: 65, step: 0.5 },
+  { key: "saClg", reg: 504, name: "Supply air when cooling", unit: "SA Clg StPt", help: "The air the unit blows out while cooling (Set Points screen).", f: "t", min: 45, max: 70, step: 0.5, sure: true },
+  { key: "saHtg", reg: 503, name: "Supply air when heating", unit: "SA Htg StPt", help: "The air the unit blows out while heating (Set Points screen).", f: "t", min: 55, max: 95, step: 0.5, sure: true },
+  { key: "humidity", reg: 698, name: "Room humidity", unit: "Humidity StPt", help: "Takes out humidity when the room is above this.", f: "p", min: 30, max: 70, step: 1, sure: true },
+  { key: "reheat", reg: 577, name: "Reheat", unit: "Reheat StPt", help: "While taking out humidity, warms the air back up to this.", f: "t", min: 55, max: 85, step: 0.5, sure: true },
+  { key: "evapOut", reg: 482, name: "Air after the coil", unit: "Evap Out StPt", help: "How cold the coil makes the air.", f: "t", min: 40, max: 65, step: 0.5, sure: true },
+  { key: "clgMode", reg: 478, name: "Cooling mode setpoint", unit: "Cooling Mode StPt", help: "On the unit's Start Set Up screen. Not the same as Supply air when cooling.", f: "t", min: 45, max: 70, step: 0.5 },
+  { key: "htgMode", reg: 477, name: "Heating mode setpoint", unit: "Heating Mode StPt", help: "On the unit's Start Set Up screen. Not the same as Supply air when heating.", f: "t", min: 45, max: 95, step: 0.5 },
+  { key: "dehMode", reg: 479, name: "Drying mode setpoint", unit: "Dehum Mode StPt", help: "On the unit's Start Set Up screen.", f: "t", min: 40, max: 65, step: 0.5 },
   { key: "htgRstMax", reg: 487, name: "Heating supply, highest", unit: "Htg Rst Max", f: "t", min: 60, max: 110, step: 0.5 },
   { key: "htgRstMin", reg: 488, name: "Heating supply, lowest", unit: "Htg Rst Min", f: "t", min: 55, max: 100, step: 0.5 },
   { key: "clgRstMax", reg: 489, name: "Cooling supply, highest", unit: "Clg Rst Max", f: "t", min: 50, max: 80, step: 0.5 },
@@ -123,8 +130,8 @@ const SETTINGS = [
   { key: "raPos", reg: 634, name: "Return air damper", unit: "RA Dmpr Pos", f: "p", min: 0, max: 100, step: 5, adv: true },
   { key: "raMax", reg: 635, name: "Return air damper, highest", unit: "RA Dmpr Max", f: "p", min: 0, max: 100, step: 5, adv: true },
   { key: "econ", reg: 626, name: "Free cooling: outside colder by", unit: "Econ Enbl Stpt", help: "Uses outside air to cool when it's at least this much colder than the room.", f: "d", min: 0, max: 20, step: 0.5, adv: true },
-  { key: "alarmDelay", reg: 950, name: "Alarm delay", unit: "Alarm Inhibit Delay", f: "s", min: 0, max: 600, step: 5, adv: true },
-  { key: "fanDelay", reg: 963, name: "Fan start delay", unit: "Fan Start Delay", f: "s", min: 0, max: 600, step: 5, adv: true },
+  { key: "alarmDelay", reg: 950, name: "Alarm delay", unit: "Alarm Inhibit Delay", f: "s", min: 0, max: 600, step: 5, adv: true, sure: true },
+  { key: "fanDelay", reg: 963, name: "Fan start delay", unit: "Fan Start Delay", f: "s", min: 0, max: 600, step: 5, adv: true, sure: true },
 ];
 const SET_BY_KEY = Object.fromEntries(SETTINGS.map((x) => [x.key, x]));
 const SET_BY_REG = Object.fromEntries(SETTINGS.map((x) => [x.reg, x]));
@@ -375,7 +382,7 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
   async function readSettings() {
     if (!configured()) throw new Error("The air handler address isn't set yet.");
     const c = client(), words = {};
-    for (const [from, n] of [[477, 14], [578, 5], [626, 10], [950, 14], [982, 1]]) (await c.readHolding(from, n)).forEach((w, i) => { words[from + i] = w; });
+    for (const [from, n] of [[477, 14], [503, 2], [577, 6], [626, 10], [698, 1], [950, 14], [982, 1]]) (await c.readHolding(from, n)).forEach((w, i) => { words[from + i] = w; });
     return SETTINGS.map((x) => ({ key: x.key, value: setVal(x, words[x.reg]) }));
   }
   // change one setting: checked against its limits and the settings it must stay in order with,
