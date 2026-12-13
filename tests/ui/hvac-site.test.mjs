@@ -224,14 +224,11 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   await page.close();
 });
 
-test("inside Shul Manager the air handler card opens the same page, with a way back", async () => {
+test("the air handler page on its own address inside Shul Manager has a way back", async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
-  await page.goto(`http://127.0.0.1:${port}/`);
-  await page.waitForFunction(() => typeof showTab === "function");
-  await page.evaluate(() => showTab("mair"));
-  await page.click("[data-ahufull]");
+  await page.goto(`http://127.0.0.1:${port}/hvac`);
   await page.waitForSelector(".hero2");
   assert.equal(await page.locator("#back").isVisible(), true);
   // every setting is proven now; pretend one isn't, to see the button a super admin uses after checking
@@ -555,7 +552,7 @@ test("the 3 tabs; Now shows °F and no dew points; the week plan copies a day an
   // Settings: one list
   await page.click('[data-tab="set"]');
   await page.waitForSelector('[data-sub="hist"]');
-  assert.deepEqual(await page.locator("[data-sub] b").allInnerTexts(), ["Set points", "Advanced settings", "Compressors", "Every value", "Changes and reports"]);
+  assert.deepEqual(await page.locator("[data-sub] b").allInnerTexts(), ["Set points", "Advanced settings", "Compressors", "Every value", "Stats", "Changes and reports"]);
   // the week plan in 4 steps; copy Sunday to Mon to Thu; the week shows before saving
   await page.click('[data-tab="sch"]'); await page.click("[data-plan]"); await page.waitForSelector(".stephd");
   assert.deepEqual(await page.locator(".stephd b").allInnerTexts(), ["Regular week", "Special days", "Check it", "Turn it on"]);
@@ -626,6 +623,128 @@ test("the contractor welcome email: how to sign in (14 days), what each tab show
   assert.deepEqual(sent.to, ["joe@example.com"]); assert.deepEqual(sent.bcc, ["records@example.org"]);
   // the contractor card has the button
   assert.match(await page.evaluate(() => uHvacCard(S.users.find((x) => x.name === "Joe Contractor"), 2)), /data-uwel="2">Send welcome email/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("Stats (Settings, History): a week of cards, a day hour by hour, 30 days; contractors get them too", async () => {
+  // a made up month of readings, worked out by the real report code, in place of the box's log
+  const { writeHistory } = require("../fakes/ahu-history.cjs");
+  const { buildStats } = createRequire(path.join(APP, "server.js"))("./lib/ahureport.js");
+  const hist = fs.mkdtempSync(path.join(os.tmpdir(), "sd-stats-")); writeHistory(hist, { days: 30 });
+  // the real endpoint, inside and on the contractor's address
+  let r = await inside("/api/ahu/stats?range=day", "Tester"); assert.equal(r.status, 200); assert.equal((await r.json()).days.length, 1);
+  r = await outside("/api/ahu/stats?range=week", { email: "joe@example.com" }); assert.equal(r.status, 200); assert.equal((await r.json()).days.length, 7);
+  r = await inside("/api/ahu/stats?range=year", "Tester"); assert.equal(r.status, 400);
+  for (const [w, h, n] of [[390, 844, "phone"], [1280, 900, "pc"]]) {
+    const page = await browser.newPage({ viewport: { width: w, height: h } });
+    const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+    const asked = [];
+    await page.route(`http://127.0.0.1:${port}/**`, async (rt) => {
+      const u = new URL(rt.request().url());
+      if (u.pathname.endsWith("/api/ahu/stats")) { asked.push(u.search); return rt.fulfill({ json: buildStats({ dir: hist, range: u.searchParams.get("range"), date: u.searchParams.get("date") || "" }) }); }
+      return rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } });
+    });
+    await page.goto(`http://127.0.0.1:${port}/hvac`);
+    await page.click('[data-tab="set"]');
+    assert.match(await page.locator('[data-sub="stats"]').innerText(), /Stats/);
+    await page.click('[data-sub="stats"]');
+    await page.waitForSelector("#stR");
+    // the week: 4 cards, 7 days of columns, totals in the legend
+    let t = await page.locator("#main").innerText();
+    for (const x of ["Room temperature", "Humidity", "Running time", "Compressors", "a day on average", "Cooling", "Drying", "Fan only", "Compressor 1", "Between the set points, 65° to 73°"]) assert.ok(t.includes(x), x);
+    assert.match(t, /\d+\.\d°F\s*average · \d+\.\d to \d+\.\d/);
+    assert.equal(await page.locator("#stR .hit").count(), 7);
+    assert.equal(await page.locator("#stC .hit").count(), 7);
+    // pointing at a graph shows the time and the numbers
+    if (n === "pc") {
+      const b = await page.locator("#stT").boundingBox(); await page.mouse.move(b.x + b.width * 0.6, b.y + b.height * 0.4);
+      await page.waitForSelector(".sttip", { state: "visible" });
+      assert.match(await page.locator(".sttip").innerText(), /Room \d+\.\d°F · Outside \d+\.\d°F/);
+      await page.locator("#stR").scrollIntoViewIfNeeded();
+      const c = await page.locator("#stR .hit").nth(2).boundingBox(); await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+      assert.match(await page.locator(".sttip").innerText(), /Cooling .*\n?.*Heating/s);
+    }
+    await page.screenshot({ path: path.join(SHOTS, `hvac-stats-week-${n}.png`), fullPage: true });
+    // tap a day: that day, hour by hour
+    const day = await page.locator("#stR .hit").nth(5).getAttribute("data-day");
+    await page.locator("#stR .hit").nth(5).click();
+    await page.waitForSelector("#stT .hit");
+    t = await page.locator("#main").innerText();
+    const long = new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
+    assert.ok(t.includes(long), "the day's name: " + long);
+    for (const x of ["Ran", "What it was doing", "Compressor 1 speed", "Compressor 2 speed", "Set points", "Off"]) assert.ok(t.includes(x), x);
+    assert.equal(await page.locator('[data-strange="day"].on').count(), 1);
+    await page.screenshot({ path: path.join(SHOTS, `hvac-stats-day-${n}.png`), fullPage: true });
+    // the day before, and no going past today
+    await page.click('[data-stday="-1"]'); await page.waitForSelector("#stT");
+    assert.ok(asked.at(-1).includes("date=" + new Date(Date.parse(day + "T12:00:00Z") - 864e5).toISOString().slice(0, 10)), asked.at(-1));
+    // 30 days
+    await page.click('[data-strange="month"]'); await page.waitForSelector("#stR");
+    assert.equal(await page.locator("#stR .hit").count(), 30);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), w);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  fs.rmSync(hist, { recursive: true, force: true });
+});
+
+test("Stats with no readings yet says so; the day after today can't be picked", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.route(`http://127.0.0.1:${port}/**`, (rt) => /\/api\/ahu\/stats/.test(rt.request().url())
+    ? rt.fulfill({ json: { range: "day", from: "2026-12-13", to: "2026-12-13", today: "2026-12-13", slot: 300000, days: [{ date: "2026-12-13", readings: 0, hours: {} }], rows: [] } })
+    : rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
+  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.click('[data-tab="set"]'); await page.click('[data-sub="stats"]');
+  await page.click('[data-strange="day"]');
+  await page.waitForFunction(() => /No readings for this day/.test(document.querySelector("#main").innerText));
+  assert.equal(await page.locator('[data-stday="1"]').isDisabled(), true);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("super admin tools on the page: set the unit's clock, the automatic fix, mark, name a value, the readings log", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  let set = false, auto = null;
+  await page.route(`http://127.0.0.1:${port}/**`, async (rt) => {
+    const u = rt.request().url(), h = { ...rt.request().headers(), "x-remote-user-name": "Tester" };
+    if (/\/api\/ahu\/clock$/.test(u)) { set = true; return rt.fulfill({ json: { ok: true } }); }
+    if (/\/api\/ahu\/clockauto$/.test(u)) { auto = JSON.parse(rt.request().postData()).on; return rt.fulfill({ json: { ok: true } }); }
+    if (/\/api\/ahu$/.test(u)) { const r = await rt.fetch({ headers: h }); const j = await r.json(); j.clockOff = set ? 0 : 360; j.clockFix = { auto: !!auto, test: set ? { at: Date.now(), ok: true } : null }; return rt.fulfill({ response: r, json: j }); }
+    return rt.continue({ headers: h });
+  });
+  page.on("dialog", (d) => d.accept());
+  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.click('[data-tab="sch"]');
+  await page.waitForSelector("[data-ckset]");
+  assert.match(await page.locator("#main").innerText(), /6 h ahead/);
+  assert.equal(await page.locator("[data-ckauto]").isDisabled(), true, "no automatic fix before Set unit clock now worked once");
+  await page.click("[data-ckset]");
+  await page.waitForFunction(() => document.querySelector("[data-ckauto]") && !document.querySelector("[data-ckauto]").disabled);
+  assert.equal(set, true);
+  await page.check("[data-ckauto]");
+  await page.waitForFunction(() => /set right by itself/.test(document.querySelector(".toast")?.innerText || ""));
+  assert.equal(auto, true);
+  // Every value: mark, see what moved, name one, download the log
+  await page.click('[data-tab="set"]'); await page.click('[data-sub="values"]');
+  await page.waitForSelector("[data-vmark]");
+  await page.click("[data-vmark]");
+  await page.waitForFunction(() => /Moved since the mark/.test(document.querySelector("[data-vf]").innerText));
+  assert.equal(await page.locator("[data-vf]").inputValue(), "mark");
+  await page.selectOption("[data-vf]", "all");
+  const key = await page.locator("[data-vname]").first().getAttribute("data-vname");
+  await page.locator("[data-vname]").first().click();
+  await page.fill("#vnin", "A test name"); await page.check("#vnok"); await page.click("[data-vnsave]");
+  await page.waitForFunction((k) => /A test name\s*Checked/.test(document.querySelector(`[data-vname="${k}"]`)?.innerText || ""), key);
+  assert.equal(await page.locator("[data-vcsv]").getAttribute("href"), "api/ahu/log.csv?days=30");
+  await page.click("[data-vclear]");
+  await page.waitForFunction(() => !document.querySelector("[data-vclear]"));
+  // put the name back as it was
+  await inside("/api/ahu/label", "Tester", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ k: key[0], a: +key.slice(1), name: "", ok: false }) });
+  // contractors get none of these
+  for (const p of ["/api/ahu/clock", "/api/ahu/mark", "/api/ahu/label"]) assert.notEqual((await outside(p, { email: "joe@example.com", method: "POST", body: {} })).status, 200, p);
   assert.deepEqual(errors, []);
   await page.close();
 });

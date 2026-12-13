@@ -5605,7 +5605,9 @@ document.addEventListener("click",async ev=>{const t=ev.target;
     const row=(AHR.regs||[]).find(x=>x.k+x.a===key);if(row){row.name=name||(row.known?row.name:"");row.ok=ok}
     AHR_ED=null;renderAh.force=true;await ahrLoad();renderAh();toast("Saved");return}
 });
-function renderAh(){const b=$("#ahBody");if(!b)return;const ae=document.activeElement;if(ae&&b.contains(ae)&&ae.tagName==="INPUT"&&ae.type!=="checkbox"&&!renderAh.force)return;renderAh.force=false;
+function renderAh(){const b=$("#ahBody");if(!b)return;
+  // super admins on the box: the full air handler page (the same one the contractors use), right here in the tab
+  if(isAdmin()&&ON_BOX){if(!b.querySelector("#ahFrame"))b.innerHTML=`<iframe id="ahFrame" src="hvac?embed=1" title="Mikva air handler" scrolling="no" style="display:block;width:100%;height:900px;border:0;background:transparent"></iframe>`;return}const ae=document.activeElement;if(ae&&b.contains(ae)&&ae.tagName==="INPUT"&&ae.type!=="checkbox"&&!renderAh.force)return;renderAh.force=false;
   b.innerHTML=AHUV==="regs"&&isAdmin()?ahrHtml():ahuHtml()+ahuMore()}
 function renderMt(){const b=$("#mtBody");if(!b)return;const ae=document.activeElement;if(ae&&b.contains(ae)&&/SELECT|INPUT/.test(ae.tagName)&&ae.type!=="checkbox"&&!renderMt.force){renderMt.later=true;return}renderMt.force=false;const sy=window.scrollY;requestAnimationFrame(()=>{if(Math.abs(window.scrollY-sy)>2)window.scrollTo(0,sy)});mtLoad();const c=mtCfg(),L=MT.list||[];
   if(MT.err&&!L.length){b.innerHTML=`<div class="mk-card mk-warn"><b>Can't read the thermostats</b><p>${esc(MT.err)}</p><button class="btn sm" type="button" data-mtre>Try again</button></div>`;return}

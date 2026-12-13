@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { req } from "../helpers.mjs";
 const { createAhu, SETTINGS, CIRCUIT, showVal } = req("./lib/ahu.js");
 const { createAhuChanges } = req("./lib/ahuchg.js");
-const { buildReport, reportCsv } = req("./lib/ahureport.js");
+const { buildReport, buildStats, reportCsv } = req("./lib/ahureport.js");
 const { createCfAccess } = req("./lib/cfaccess.js");
 const time = req("./lib/time.js");
 const fake = fileURLToPath(new URL("../fakes/ahu-device.cjs", import.meta.url));
@@ -228,4 +228,32 @@ test("the contractor's sign-in: right team, right page, not run out, a real sign
   await assert.rejects(A.verify(other.sign(good, { kid: "k9" })), /Not signed in/);  // an unknown key: fetched again, still refused
   assert.equal(fetched, before + 1);
   await assert.rejects(createCfAccess({ team: "", aud: "" }).verify(s.sign(good)), /isn't set up/);
+});
+
+test("Stats: a day every 5 minutes, a week every 15, 30 days every hour, each day's hours as in the report", async () => {
+  const { writeHistory } = await import("../fakes/ahu-history.cjs");
+  const d = tmp(), now = time.localToUtc("2026-12-13", 20 * 60);   // Sunday Dec 13, 8 PM
+  writeHistory(d, { days: 30, now });
+  const day = buildStats({ dir: d, range: "day", now });
+  assert.equal(day.from, "2026-12-13"); assert.equal(day.to, "2026-12-13"); assert.equal(day.slot, 5 * 60e3);
+  assert.equal(day.days.length, 1);
+  assert.ok(day.rows.length >= 230 && day.rows.length <= 241, "a row every 5 minutes up to 8 PM: " + day.rows.length);
+  // [time, room, room humidity, outside, outside humidity, status, compressor 1, compressor 2, cool set point, heat set point]
+  for (const r of day.rows) { assert.equal(r.length, 10); assert.ok(r[0] < now); assert.equal(r[8], 73); assert.equal(r[9], 65); }
+  const wk = buildStats({ dir: d, range: "week", now });
+  assert.deepEqual([wk.from, wk.to, wk.days.length, wk.slot], ["2026-12-07", "2026-12-13", 7, 15 * 60e3]);
+  const rep = buildReport({ dir: d, from: "2026-12-07", to: "2026-12-13", now });
+  assert.deepEqual(wk.days.map((x) => x.hours), rep.days.map((x) => x.hours), "the same hours as the report");
+  assert.ok(wk.days[0].hours.cooling > 0 && wk.days[0].hours.on > 0);
+  const mo = buildStats({ dir: d, range: "month", now });
+  assert.deepEqual([mo.from, mo.days.length, mo.slot], ["2026-11-14", 30, 60 * 60e3]);
+  assert.ok(mo.rows.length < 30 * 24 + 1);
+  // another day; a day after today is today; nothing else
+  assert.equal(buildStats({ dir: d, range: "day", date: "2026-12-10", now }).rows.length, 288);
+  assert.equal(buildStats({ dir: d, range: "day", date: "2027-01-01", now }).to, "2026-12-13");
+  assert.throws(() => buildStats({ dir: d, range: "year", now }), /day, week or month/);
+  assert.throws(() => buildStats({ dir: d, range: "day", date: "soon", now }), /Pick a day/);
+  // no readings: the days are there with nothing in them
+  const empty = buildStats({ dir: tmp(), range: "week", now });
+  assert.equal(empty.days.length, 7); assert.equal(empty.rows.length, 0); assert.ok(empty.days.every((x) => x.readings === 0));
 });

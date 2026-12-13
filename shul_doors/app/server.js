@@ -27,7 +27,7 @@ const { createLights } = require("./lib/lights");
 const { createAhu, _t: ahuT } = require("./lib/ahu");
 const { createAhuLog } = require("./lib/ahulog");
 const { createAhuChanges } = require("./lib/ahuchg");
-const { buildReport, reportCsv } = require("./lib/ahureport");
+const { buildReport, buildStats, reportCsv } = require("./lib/ahureport");
 const { createCfAccess } = require("./lib/cfaccess");
 const { SETTINGS: AHU_SETTINGS, schedText } = require("./lib/ahu");
 const ahuPlanLib = require("./lib/ahuplan");
@@ -835,6 +835,10 @@ async function ahuShared(req, res, p, u, who) {
     return send(res, 200, { ok: true, names: state.ahuNames });
   }
   if (req.method === "GET" && p === "/api/ahu/warmup") return send(res, 200, ahuWarm.list(Math.min(400, Math.max(1, +u.searchParams.get("n") || 30))));
+  if (req.method === "GET" && p === "/api/ahu/stats") {
+    try { return send(res, 200, buildStats({ dir: ahuLog.dir, range: u.searchParams.get("range") || "week", date: u.searchParams.get("date") || "" })); }
+    catch (e) { return send(res, 400, { error: e.message }); }
+  }
   if (req.method === "GET" && p === "/api/ahu/changes") return send(res, 200, { list: ahuChg.list(Math.min(400, Math.max(1, +u.searchParams.get("days") || 30))) });
   if (req.method === "GET" && (p === "/api/ahu/report" || p === "/api/ahu/report.csv")) {
     let r; try { r = buildReport({ dir: ahuLog.dir, from: u.searchParams.get("from"), to: u.searchParams.get("to"), changes: ahuChg.list(400) }); }

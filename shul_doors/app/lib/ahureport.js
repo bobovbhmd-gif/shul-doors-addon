@@ -48,7 +48,7 @@ function stats(list, key) {
   return { min, max, avg: w ? round1(sum / w) : null };
 }
 
-function buildReport({ dir, from, to, changes = [], now = Date.now() }) {
+function buildReport({ dir, from, to, changes = [], now = Date.now(), slot = SLOT }) {
   const today = time.localDate(now);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(from)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(to))) throw new Error("Pick the dates for the report.");
   if (to > today) to = today;
@@ -75,7 +75,7 @@ function buildReport({ dir, from, to, changes = [], now = Date.now() }) {
       setpoints: rs.length ? { cool: rs[rs.length - 1].cool, heat: rs[rs.length - 1].heat } : null,
     });
     let i = 0;
-    for (let s = start; s < end; s += SLOT) {
+    for (let s = start; s < end; s += slot) {
       while (i + 1 < rs.length && rs[i + 1].t <= s) i++;
       const r = rs[i];
       if (r && r.t <= s && s - r.t <= FRESH) rows.push({ ...r, t: s });
@@ -106,4 +106,23 @@ function reportCsv(r) {
   return out.join("\n") + "\n";
 }
 
-module.exports = { buildReport, reportCsv, dayReadings, readingOf, _t: { addDays, STEP, SLOT, FRESH, MAX_DAYS } };
+// the Stats page: a day (every 5 minutes), a week (every 15) or 30 days (every hour), with each day's
+// hours and ranges. Rows are short lists to keep it small:
+// [time, room, room humidity, outside, outside humidity, status, compressor 1 speed, compressor 2 speed, cool set point, heat set point]
+const RANGES = { day: { days: 1, slot: 5 * 60e3 }, week: { days: 7, slot: SLOT }, month: { days: 30, slot: 60 * 60e3 } };
+function buildStats({ dir, range = "week", date, now = Date.now() }) {
+  const R = RANGES[range]; if (!R) throw new Error("Pick day, week or month.");
+  const today = time.localDate(now);
+  if (!date) date = today;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw new Error("Pick a day.");
+  if (date > today) date = today;
+  const from = addDays(date, -(R.days - 1));
+  const r = buildReport({ dir, from, to: date, now, slot: R.slot });
+  return {
+    range, from: r.from, to: r.to, today, slot: R.slot,
+    days: r.days.map((d) => ({ date: d.date, readings: d.readings, covered: d.covered, room: d.room, roomRH: d.roomRH, outside: d.outside, hours: d.hours, startedOn: d.startedOn, onOff: d.onOff })),
+    rows: r.rows.map((x) => [x.t, x.room, x.roomRH, x.outside, x.outsideRH, x.status, x.c1.speed, x.c2.speed, x.cool, x.heat]),
+  };
+}
+
+module.exports = { buildReport, buildStats, reportCsv, dayReadings, readingOf, _t: { addDays, STEP, SLOT, FRESH, MAX_DAYS } };

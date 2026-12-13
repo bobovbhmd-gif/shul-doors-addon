@@ -179,7 +179,7 @@ details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .stephd .stepn{flex:none;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-weight:700;font-size:15px}
 .stephd b{display:block;font-size:17px}.stephd span span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
 .sublab{font-size:13px;font-weight:600;color:var(--muted);margin:12px 4px 6px}
-.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}.tag.ok{background:var(--ok-soft);color:var(--ok)}
 @media print{
   body{background:#fff;color:#000;padding:0;font-size:11px}
   header.top,nav.tabs,.noprint,.toast{display:none!important}
@@ -211,6 +211,69 @@ nav.tabs{bottom:auto;top:calc(var(--vvt,0px) + var(--vvh,100dvh));transform:tran
   .sheet .grab{display:none}
   .sheet h3{margin-top:6px}
 }
+/* the look (0.7.24): soft floating cards, and the top card takes the color of what the unit is doing
+   (blue cooling, orange heating, teal drying, green fan only, gray off) */
+:root{--shadow:0 2px 10px rgba(20,30,60,.06);--hero-a:#2f80ed;--hero-b:#1b4fb8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--shadow:none}}
+:root[data-theme="dark"]{--shadow:none}
+.card{border:0;border-radius:18px;box-shadow:var(--shadow)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .card{border:1px solid var(--line)}}
+:root[data-theme="dark"] .card{border:1px solid var(--line)}
+h2{text-transform:none;letter-spacing:-.01em;font-size:19px;color:var(--fg);font-weight:700;margin:24px 4px 10px}
+.trow h1{font-weight:700}
+.card:has(> .grid){background:none;box-shadow:none;border:0;overflow:visible}
+.grid{background:none;gap:10px}
+.tile{border-radius:16px;box-shadow:var(--shadow);padding:14px 14px 12px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tile{border:1px solid var(--line)}}
+:root[data-theme="dark"] .tile{border:1px solid var(--line)}
+.tile .n{font-size:26px;font-weight:600}
+.hero2{--hero-a:#8e97a8;--hero-b:#5f6878;background:linear-gradient(160deg,var(--hero-a) 0%,var(--hero-b) 100%)!important;color:#fff;border:0!important;box-shadow:0 10px 28px color-mix(in srgb,var(--hero-b) 35%,transparent)}
+.hero2.st-cool{--hero-a:#2f80ed;--hero-b:#1b4fb8}.hero2.st-heat{--hero-a:#f2994a;--hero-b:#d4580f}
+.hero2.st-dry{--hero-a:#20b2a0;--hero-b:#0f7d71}.hero2.st-fan{--hero-a:#3cb371;--hero-b:#1f7a4d}
+.hero2 .ht{font-size:78px;font-weight:200}
+.hero2 .ht span,.hero2 .hl,.hero2 .hstats span,.hero2 .hstats b,.hero2 .runban .rs{color:#fff}
+.hero2 .hl,.hero2 .hstats span,.hero2 .runban .rs{opacity:.85}
+.hero2 .pill{background:rgba(255,255,255,.22)!important;color:#fff!important}
+.hero2 .hstats{border-top-color:rgba(255,255,255,.28)}.hero2 .hstats div+div{border-left-color:rgba(255,255,255,.28)}
+.hero2 .chip{background:rgba(255,255,255,.16);color:#fff}.hero2 .chip.on{background:#fff;color:var(--hero-b)}
+.hero2 select{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.4);color:#fff}
+.hero2 select option{color:#000;background:#fff}
+.hero2 .runban{background:rgba(255,255,255,.16)}.hero2 .runban b,.hero2 .runban .rt span{color:#fff}
+.hero2 .runban .rbar{background:rgba(255,255,255,.25)}.hero2 .runban .rbar i{background:#fff}
+/* inside Shul Manager (embed): no header of its own, the three tabs as a switch on top, no fixed bar */
+html.embed body{background:transparent;padding-bottom:0;display:flex;flex-direction:column;max-width:720px}
+html.embed header.top{order:0;position:static;background:none;border:0;padding:0 0 10px;backdrop-filter:none;-webkit-backdrop-filter:none}
+html.embed header.top .trow,html.embed header.top .back{display:none!important}
+html.embed header.top .units{margin-top:0}
+html.embed nav.tabs{order:1;position:static!important;top:auto!important;bottom:auto!important;transform:none!important;z-index:auto;gap:4px;padding:4px;border:0;border-radius:12px;background:var(--surface2);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+html.embed nav.tabs button{flex-direction:row;justify-content:center;gap:6px;min-height:40px;padding:6px;font-size:14px;border-radius:9px}
+html.embed nav.tabs button.on{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+html.embed nav.tabs button svg{width:18px;height:18px}
+html.embed main{order:2;max-width:none;width:100%;margin:0;padding:12px 0 8px}
+/* Stats: graphs of the readings (Settings, History, Stats) */
+:root{--c-cool:#257de0;--c-heat:#f47230;--c-dry:#00b894;--c-fan:#aab2c0;--c-off:#e9ecf2;--c-room:#1b2333;--c-out:#9aa3b2;--c-band:rgba(37,125,224,.08);--c-grid:#e8ebf1}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--c-cool:#338ced;--c-heat:#e76624;--c-dry:#00a888;--c-fan:#6b7588;--c-off:#222a38;--c-room:#e6e9ef;--c-out:#6b7588;--c-band:rgba(51,140,237,.13);--c-grid:#283142}}
+:root[data-theme="dark"]{--c-cool:#338ced;--c-heat:#e76624;--c-dry:#00a888;--c-fan:#6b7588;--c-off:#222a38;--c-room:#e6e9ef;--c-out:#6b7588;--c-band:rgba(51,140,237,.13);--c-grid:#283142}
+.stseg{display:flex;background:var(--surface2);border-radius:10px;padding:3px;gap:3px;margin:4px 0 6px}
+.stseg button{flex:1;border:0;background:none;font-weight:500;font-size:14px;padding:7px;border-radius:8px;color:var(--muted);cursor:pointer;min-height:36px}
+.stseg button.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.stpg{display:flex;align-items:center;justify-content:space-between;margin:2px 0 8px;font-weight:600;font-size:15px}
+.stpg button{border:0;background:none;color:var(--accent);font-size:26px;line-height:1;padding:4px 12px;min-height:40px;cursor:pointer}
+.stpg button:disabled{opacity:.25;cursor:default}
+.stc{padding:16px;margin-bottom:12px}
+.stc .lab{font-size:13px;color:var(--muted);font-weight:500}
+.stc .hd{font-size:28px;font-weight:650;letter-spacing:-.01em;line-height:1.2;margin-bottom:6px}
+.stc .hd small{font-size:15px;font-weight:500;color:var(--muted);margin-left:4px;letter-spacing:0}
+.stc svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
+.stc svg text{font:11px var(--f);fill:var(--muted);font-variant-numeric:tabular-nums}
+.stleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin-top:8px}
+.stleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.stleg i.ln{height:3px;border-radius:2px;width:14px;vertical-align:3px}
+.stleg i.dash{height:0;border-top:2px dashed var(--muted);width:14px;vertical-align:3px;border-radius:0}
+.stlane{font-size:12.5px;color:var(--muted);margin:10px 0 4px}
+.sttiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.sttiles .tile .d{font-size:12.5px;color:var(--muted);margin-top:2px}
+.sttip{position:fixed;pointer-events:none;background:var(--fg);color:var(--bg);font-size:12px;line-height:1.4;border-radius:8px;padding:6px 8px;display:none;z-index:40;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -223,6 +286,13 @@ nav.tabs{bottom:auto;top:calc(var(--vvt,0px) + var(--vvh,100dvh));transform:tran
 <nav class="tabs" id="tabs"></nav>
 <script>
 "use strict";
+// inside Shul Manager's Mikva, Air handler tab (in Home Assistant): no header of its own, the tabs on top,
+// and the page grows to its full height so it scrolls with Shul Manager
+const EMBED=(()=>{try{return /[?&]embed=1/.test(location.search)&&window.self!==window.top&&!!window.frameElement}catch{return false}})();
+if(EMBED){document.documentElement.classList.add("embed");
+  try{const th=parent.document.documentElement.dataset.theme;if(th)document.documentElement.dataset.theme=th}catch{}}
+// on screen: the app is showing and, inside Shul Manager, its tab is open
+const onScreen=()=>document.visibilityState==="visible"&&(!EMBED||(()=>{try{return frameElement.offsetParent!==null}catch{return true}})());
 const HV=window.__HV||{name:"",write:false,outside:false,unit:{name:"Mikva air handler",tag:"AHU-2B"}};
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -264,6 +334,14 @@ function frame(){
   $("#tabs").innerHTML=TABS.map(([k,l])=>`<button type="button" data-tab="${k}" class="${k===TAB?"on":""}" aria-current="${k===TAB?"page":"false"}">${ICONS[k]}<span>${l}</span></button>`).join("");
 }
 function go(t){TAB=t;VIEW="";try{sessionStorage.setItem("hvtab",t)}catch{}frame();render();window.scrollTo(0,0)}
+// inside Shul Manager: the frame is as tall as the page, and "back to the top" scrolls Shul Manager to the frame's top
+if(EMBED){
+  const fit=()=>{try{const h=Math.ceil(document.body.getBoundingClientRect().height);if(Math.abs(frameElement.offsetHeight-h)>1)frameElement.style.height=h+"px"}catch{}};
+  try{new ResizeObserver(fit).observe(document.body)}catch{setInterval(fit,500)}
+  addEventListener("load",fit);
+  const own=window.scrollTo.bind(window);
+  window.scrollTo=(x,y)=>{if(y!==0)return own(x,y);try{const r=frameElement.getBoundingClientRect();if(r.top<0)parent.scrollBy(0,r.top-12)}catch{}};
+}
 let VIEW="";   // "values": every value, under Now
 
 // ---------- Now ----------
@@ -277,7 +355,7 @@ const LIVE_PART=o=>{const x={liveAt:o.liveAt};for(const k of LIVE_KEYS)x[k]=o[k]
 function secT(t){return new Date(t).toLocaleTimeString("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit",second:"2-digit"})}
 const LIVE_HERE=()=>(TAB==="now"&&!VIEW)||(TAB==="set"&&VIEW==="comp");
 async function liveTick(){
-  if(LIVE_BUSY||!LIVE_HERE()||ED||document.visibilityState!=="visible"||!NOW||!NOW.ok)return;
+  if(LIVE_BUSY||!LIVE_HERE()||ED||!onScreen()||!NOW||!NOW.ok)return;
   LIVE_BUSY=true;
   try{const r=await api("api/ahu/live");
     if(r&&r.ok&&NOW&&NOW.ok){for(const k of LIVE_KEYS)if(k!=="circuits"||(r.circuits||[]).length)NOW[k]=r[k];NOW.liveAt=r.at;LIVE_OK=true;LIVE_MISS=0}
@@ -329,7 +407,8 @@ async function runPick(v){
   RUNBUSY=false;await loadNow();render();CHG=null;
   toast(r.ok?(v==="stop"?"Back to the schedule.":r.text||"Turned on."):(r.error||"It didn't work."));
 }
-document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-run]")&&t.value)runPick(t.value)});
+document.addEventListener("change",async ev=>{const t=ev.target;
+  if(t.matches("[data-ckauto]")){const on=t.checked,r=await api("api/ahu/clockauto",{on});if(!r.ok){t.checked=!on;toast(r.error||"Didn't save.");return}toast(on?"The unit's clock will be set right by itself.":"The automatic clock fix is off.");await loadNow();render();return}if(t.matches("[data-run]")&&t.value)runPick(t.value)});
 function nowHtml(){
   const a=NOW;
   if(!a)return `<div class="sk">Loading…</div>`;
@@ -338,7 +417,7 @@ function nowHtml(){
   const bands=(a.bands||[]).map(b=>`${b.on?"On":"Off"} at ${((b.hour%12)||12)}:${String(b.min).padStart(2,"0")} ${b.hour<12?"AM":"PM"}${b.days?" ("+daysText(b.days).toLowerCase().replace(/\b(mon|tue|wed|thu|fri|sat|sun)\b/g,x=>x[0].toUpperCase()+x.slice(1))+")":""}`);
   const circ=(a.circuits||[]).map(c=>`Compressor ${c.n}: ${c.running?"running "+pc(c.speed):"stopped"}`).join(" · ");
   const circ2=(a.circuits||[]).map(c=>`<span class="chip${c.running?" on":""}">Compressor ${c.n} · ${c.running?pc(c.speed):"Off"}</span>`).join("");
-  return `<div class="card hero2">
+  return `<div class="card hero2 st-${cl||"off"}">
     <span class="pill ${cl}">${esc(st)}</span>
     <div class="ht">${a.returnAir==null?"·":Number(a.returnAir).toFixed(1)}<span>°F</span></div>
     <div class="hl">Room temperature</div>
@@ -433,12 +512,16 @@ function valuesHtml(){
   if(VALS.error&&!(VALS.regs||[]).length)return head+`<div class="err">${esc(VALS.error)}</div>`;
   const q=VQ.trim().toLowerCase();
   const all=VALS.regs||[],named=all.filter(r=>r.name).length;
-  const list=all.filter(r=>(VF==="all"||(VF==="named")===!!r.name)&&(!q||String(r.name||"").toLowerCase().includes(q)||String(r.a).includes(q)));
+  const mk=!!(VALS.mark&&VALS.mark.t);if(VF==="mark"&&!mk)VF="all";
+  const list=all.filter(r=>(VF==="all"||(VF==="mark"?r.was!==undefined:(VF==="named")===!!r.name))&&(!q||String(r.name||"").toLowerCase().includes(q)||String(r.a).includes(q)));
   const kind={h:"Register",i:"Input",c:"Coil",d:"Input bit"};
   const opt=(v,t)=>`<option value="${v}"${VF===v?" selected":""}>${t}</option>`;
-  return head+`<div class="vbar"><input class="search" type="search" placeholder="Name or number" value="${esc(VQ)}" data-vq aria-label="Search the values"><select class="search" data-vf aria-label="Show">${opt("all",`All (${all.length})`)}${opt("named",`Named (${named})`)}${opt("unnamed",`No name yet (${all.length-named})`)}</select></div>
-  <div class="card">${list.slice(0,400).map(r=>`<div class="row"><span class="k"><b>${r.name?esc(r.name):`<span style="color:var(--muted)">No name yet</span>`}</b><span>${kind[r.k]} ${r.a}${r.n?` · changed ${r.n} times, ${SCALE(r)?r.min/10+" to "+r.max/10:r.min+" to "+r.max}`:""}</span></span><span class="v">${SCALE(r)?r.v/10:r.v}</span></div>`).join("")||`<div class="row"><span class="k">Nothing matches.</span></div>`}</div>
-  <p class="note">Numbers are as the controller sends them, divided by 10 for registers. Read ${VALS.at?fmtT(VALS.at):""}.</p>`;
+  const top=`<div class="vbar"><input class="search" type="search" placeholder="Name or number" value="${esc(VQ)}" data-vq aria-label="Search the values"><select class="search" data-vf aria-label="Show">${opt("all",`All (${all.length})`)}${opt("named",`Named (${named})`)}${opt("unnamed",`No name yet (${all.length-named})`)}${mk?opt("mark",`Moved since the mark (${all.filter(r=>r.was!==undefined).length})`):""}</select></div>
+  ${HV.sched?`<div class="card" style="margin:10px 0"><div class="row" style="display:block"><div class="sub" style="margin-bottom:8px">${mk?`Marked at ${fmtT(VALS.mark.t)}. Change one thing on the unit's own screen, then see what moved.`:"To find which value is which: Mark now, change one thing on the unit's own screen, then see what moved."}</div>
+    <div style="display:flex;gap:8px"><button class="btn pri" type="button" data-vmark style="flex:1">${mk?"Mark again":"Mark now"}</button>${mk?`<button class="btn" type="button" data-vclear style="flex:1">Clear the mark</button>`:""}</div></div></div>`:""}`;
+  const sc=(r,v)=>SCALE(r)?v/10:v,tag=HV.sched?"button":"div",nm=r=>HV.sched?` type="button" data-vname="${r.k}${r.a}"`:"";
+  return head+top+`<div class="card">${list.slice(0,400).map(r=>`<${tag} class="row"${nm(r)}><span class="k"><b>${r.name?esc(r.name):`<span style="color:var(--muted)">No name yet</span>`}${r.ok?`<span class="tag ok">Checked</span>`:""}</b><span>${kind[r.k]} ${r.a}${r.was!==undefined?` · was ${sc(r,r.was)} at the mark`:""}${r.n?` · changed ${r.n} times, ${sc(r,r.min)} to ${sc(r,r.max)}`:""}</span></span><span class="v">${sc(r,r.v)}</span>${HV.sched?`<span class="chev"></span>`:""}</${tag}>`).join("")||`<div class="row"><span class="k">Nothing matches.</span></div>`}</div>
+  <p class="note">Numbers are as the controller sends them, divided by 10 for registers. Read ${VALS.at?fmtT(VALS.at):""}.</p>${HV.sched?`<p class="note"><a href="api/ahu/log.csv?days=30" download data-vcsv>Download the readings log (30 days)</a></p>`:""}`;
 }
 // ---------- Compressors ----------
 const CROWS=[["suctionPsi","Suction pressure",psi],["dischargePsi","Discharge pressure",psi],["suctionTemp","Suction temperature",deg],["dischargeTemp","Discharge temperature",deg],["superheat","Superheat",deg],["condensingTemp","Condensing temperature",deg],["condenserTemp","Condenser temperature",deg],["speed","Compressor speed",pc],["demand","Compressor demand",pc],["freq","Compressor frequency",num],["condFan","Condenser fan",pc],["eev","Expansion valve (EEV)",pc],["reheat","Reheat valve",pc]];
@@ -466,6 +549,7 @@ function setHtml(){
   if(VIEW==="values")return valuesHtml();
   if(VIEW==="hist")return back()+histHtml();
   if(VIEW==="rep")return back("History")+repHtml();
+  if(VIEW==="stats")return back()+statsHtml();
   const L=SETS&&SETS.list||[],v=k=>(L.find(x=>x.key===k)||{}).value;
   const sp=v("raClg")!=null&&v("raHtg")!=null?`${Number(v("raHtg")).toFixed(0)}° to ${Number(v("raClg")).toFixed(0)}°`:"";
   const cs=NOW&&NOW.ok&&(NOW.circuits||[]).length?NOW.circuits.filter(c=>c.running).length:null;
@@ -481,6 +565,7 @@ function setHtml(){
     ${subRow("values","Every value","All the readings the controller shares","")}
   </div>
   <h2>History</h2><div class="card">
+    ${subRow("stats","Stats","Graphs: temperature, humidity, running time","")}
     ${subRow("hist","Changes and reports","Who changed what, and reports by day",today==null?"":today?today+" today":"")}
   </div>
   ${HV.sched?`<h2>Unit names</h2><div class="card"><button class="row" type="button" data-uname="ahu"><span class="k"><b>${esc(HV.unit.name)}</b><span>${esc(HV.unit.tag)}</span></span><span class="chev"></span></button><button class="row" type="button" data-uname="rtu"><span class="k"><b>${esc(HV.unit2?HV.unit2.name:"Gas unit")}</b><span>${esc(HV.unit2?HV.unit2.tag:"RTU-C1")}</span></span><span class="chev"></span></button></div>`:""}`;
@@ -500,7 +585,15 @@ function setListHtml(adv){
 // the Schedule tab: the week plan, the unit's own times, and the clock that runs them
 function schTabHtml(){
   return `${planRow()}${schHtml()}
-  <h2>Unit clock</h2><div class="card">${NOW&&NOW.ok&&NOW.clockOff!=null?clockLine(NOW):`<div class="row"><span class="k"><b>${NOW&&!NOW.ok?esc(NOW.error||"The unit didn't answer."):"Loading…"}</b></span></div>`}</div>`;
+  <h2>Unit clock</h2><div class="card">${NOW&&NOW.ok&&NOW.clockOff!=null?clockLine(NOW)+(HV.sched?clockTools(NOW):""):`<div class="row"><span class="k"><b>${NOW&&!NOW.ok?esc(NOW.error||"The unit didn't answer."):"Loading…"}</b></span></div>`}</div>`;
+}
+// super admins: set the unit's clock to the real time, and let it be set right by itself
+let CKBUSY=false;
+function clockTools(a){
+  const cf=a.clockFix||{},tested=!!(cf.test&&cf.test.ok),bad=a.clockOff!=null&&Math.abs(a.clockOff)>5;
+  return `<div class="row" style="display:block"><button class="btn${bad?" pri":""}" type="button" data-ckset style="width:100%"${CKBUSY?" disabled":""}>${CKBUSY?"Setting the clock…":"Set unit clock now"}</button>
+    <label class="ack" style="margin-top:10px;display:flex;gap:10px;align-items:flex-start${tested?"":";opacity:.55"}"><input type="checkbox" data-ckauto${cf.auto?" checked":""}${tested?"":" disabled"} style="margin-top:3px"> <span>Set it right by itself when it's more than 5 minutes off</span></label>
+    ${tested?"":`<p class="note" style="margin:6px 0 0">Press Set unit clock now once and check the unit's own screen first. Then this can be turned on.</p>`}</div>`;
 }
 let ADV_OPEN=false;
 // ---------- the unit's own on and off times ----------
@@ -639,6 +732,141 @@ function chgHtml(){
   }
   return out+"</div><p class=\"note\">A change at the unit means someone changed it on the unit's own screen (or something other than Shul Manager did).</p>";
 }
+// ---------- Stats: graphs from the readings (Settings, History, Stats) ----------
+// Week and 30 days: cards (room temperature, humidity, running time, compressors). Day: one day on a
+// timeline (temperature with the set points, what the unit was doing, each compressor's speed).
+let ST={range:"week",date:null,data:null,busy:false};
+const SK=["cool","heat","dry","fan"],SCOL={cool:"var(--c-cool)",heat:"var(--c-heat)",dry:"var(--c-dry)",fan:"var(--c-fan)"},SNAME={cool:"Cooling",heat:"Heating",dry:"Drying",fan:"Fan only"};
+const HKEY={cool:"cooling",heat:"heating",dry:"drying",fan:"fanOnly"};
+const stOf=s=>s===3?"cool":s===2?"heat":s===4?"dry":s===1?"fan":null;
+const hm=h=>{if(h==null)return "·";const m=Math.round(h*60);return m<60?m+"m":Math.floor(m/60)+"h"+(m%60?" "+m%60+"m":"")};
+const f1=x=>x==null?"·":Number(x).toFixed(1);
+const dShort=d=>new Date(d+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"UTC",month:"short",day:"numeric"});
+const dWk=d=>new Date(d+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"UTC",weekday:"short"});
+const hClock=h=>{const H=((h%24)+24)%24;return `${H%12||12} ${H<12?"AM":"PM"}`};
+const SW=640,SL=36,SR=10;
+let STHOV={};
+function sAxisY(y0,y1,ticks,unit,T,ph){const Y=v=>T+(1-(v-y0)/(y1-y0))*ph;return [Y,ticks.map(v=>`<line x1="${SL}" x2="${SW-SR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--c-grid)"/><text x="${SL-6}" y="${Y(v)+4}" text-anchor="end">${v}${unit}</text>`).join("")]}
+// a line chart over time; series: [{i (column in rows), color, w, end}], gaps where a reading is missing
+function sLine({id,t0,t1,series,y0,y1,ticks,unit,h=170,band,refs=[],xt}){
+  const T=8,B=22,pw=SW-SL-SR,ph=h-T-B,X=t=>SL+(t-t0)/(t1-t0)*pw,rows=ST.data.rows;
+  const [Y,grid]=sAxisY(y0,y1,ticks,unit,T,ph),cy=v=>Math.max(T,Math.min(T+ph,Y(v)));
+  let s=`<svg viewBox="0 0 ${SW} ${h}" id="${id}" role="img">`+grid;
+  for(const [t,l] of xt)s+=`<text x="${X(t)}" y="${h-5}" text-anchor="middle">${l}</text>`;
+  if(band)s+=`<rect x="${SL}" width="${pw}" y="${cy(band[1])}" height="${Math.max(0,cy(band[0])-cy(band[1]))}" fill="var(--c-band)"/>`;
+  const path=(i)=>{let d="",prev=null;for(const r of rows){const v=r[i];if(v==null){prev=null;continue}d+=(prev!=null&&r[0]-prev<=ST.data.slot*1.5?"L":"M")+X(r[0]).toFixed(1)+" "+cy(v).toFixed(1);prev=r[0]}return d};
+  for(const rf of refs){const d=path(rf.i);if(d)s+=`<path d="${d}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 4"/>`;
+    const last=[...rows].reverse().find(r=>r[rf.i]!=null);if(last)s+=`<text x="${SW-SR}" y="${cy(last[rf.i])+(rf.below?13:-5)}" text-anchor="end">${rf.name} ${Math.round(last[rf.i])}${unit}</text>`}
+  for(const se of series){const d=path(se.i);if(!d)continue;s+=`<path d="${d}" fill="none" stroke="${se.color}" stroke-width="${se.w||2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if(se.end){const last=[...rows].reverse().find(r=>r[se.i]!=null);if(last)s+=`<circle cx="${X(last[0])}" cy="${cy(last[se.i])}" r="4" fill="${se.color}" stroke="var(--surface)" stroke-width="2"/>`}}
+  s+=`<line class="xh" y1="${T}" y2="${T+ph}" stroke="var(--muted)" style="display:none"/><rect class="hit" x="${SL}" y="0" width="${pw}" height="${h}" fill="transparent"/></svg>`;
+  STHOV[id]={kind:"line",t0,t1,pw,series,unit};
+  return s;
+}
+// columns, one per day: stacked (running time) or side by side (compressors)
+function sCols({id,days,keys,colors,stack,h=170,ymax,ticks}){
+  const T=16,B=22,pw=SW-SL-SR,ph=h-T-B,n=days.length,slot=pw/n,many=n>10;
+  const bw=stack?Math.min(24,slot*(many?.62:.5)):Math.min(16,slot*(many?.36:.28)),[Y,grid]=sAxisY(0,ymax,ticks,"h",T,ph),Yc=v=>Math.max(T,Y(v));
+  const top=(x,y,w,base)=>base-y>4?`M${x} ${base}V${y+4}q0 -4 4 -4h${w-8}q4 0 4 4V${base}Z`:`M${x} ${base}V${y}h${w}V${base}Z`;
+  let s=`<svg viewBox="0 0 ${SW} ${h}" id="${id}" role="img">`+grid;
+  days.forEach((d,i)=>{const cx=SL+slot*i+slot/2,hr=d.hours||{};
+    if(stack){let acc=0;const vis=keys.filter(k=>(hr[HKEY[k]]||0)>0.05);
+      vis.forEach((k,j)=>{const v=hr[HKEY[k]],y=Yc(acc+v),base=Yc(acc)-(j?2:0);acc+=v;if(base-y<=0)return;
+        s+=j===vis.length-1&&bw>=8?`<path d="${top(cx-bw/2,y,bw,base)}" fill="${SCOL[k]}"/>`:`<rect x="${cx-bw/2}" y="${y}" width="${bw}" height="${base-y}" fill="${SCOL[k]}"/>`});
+      if(acc>0&&!many)s+=`<text x="${cx}" y="${Yc(acc)-5}" text-anchor="middle" style="fill:var(--fg);font-weight:600">${acc.toFixed(1)}</text>`}
+    else keys.forEach((k,j)=>{const v=hr[k]||0,x=cx+(j-keys.length/2)*(bw+2)+1,y=Yc(v);if(v>0.02)s+=`<path d="${top(x,y,bw,Y(0))}" fill="${colors[j]}"/>`});
+    const lab=many?(i%5===(n-1)%5?dShort(d.date):""):dWk(d.date);
+    if(lab)s+=`<text x="${cx}" y="${h-5}" text-anchor="middle">${lab}</text>`;
+    s+=`<rect class="hit" data-day="${d.date}" x="${cx-slot/2}" y="${T}" width="${slot}" height="${ph}" fill="transparent" style="cursor:pointer"/>`});
+  STHOV[id]={kind:"cols",stack,keys};
+  return s+`</svg>`;
+}
+const sLeg=items=>`<div class="stleg">${items.map(([c,n,cls])=>`<span><i class="${cls||""}" style="background:${c}"></i>${n}</span>`).join("")}</div>`;
+// one row of colored blocks: what the unit was doing, by the clock
+function sStrip(t0,t1){const rows=ST.data.rows,w=SW-SL-SR,X=t=>(t-t0)/(t1-t0)*w;let s=`<svg viewBox="0 0 ${w} 16" preserveAspectRatio="none" style="height:16px"><rect width="${w}" height="16" rx="4" fill="var(--c-off)"/>`;
+  let i=0;while(i<rows.length){const k=stOf(rows[i][5]);let j=i;while(j<rows.length&&stOf(rows[j][5])===k)j++;if(k){const x=X(rows[i][0]),x2=X(j<rows.length?rows[j][0]:Math.min(t1,rows[j-1][0]+ST.data.slot));s+=`<rect x="${x.toFixed(1)}" width="${Math.max(1,x2-x).toFixed(1)}" height="16" fill="${SCOL[k]}"/>`}i=j}
+  return s+`</svg>`}
+function sSpeed(t0,t1,i){const rows=ST.data.rows,w=SW-SL-SR,X=t=>(t-t0)/(t1-t0)*w;let s=`<svg viewBox="0 0 ${w} 28" preserveAspectRatio="none" style="height:28px"><rect width="${w}" height="28" rx="4" fill="var(--c-off)"/>`,d="";
+  for(const r of rows){const v=r[i];d+=`L${X(r[0]).toFixed(1)} ${(28-Math.max(0,Math.min(100,v||0))/100*28).toFixed(1)}`}
+  if(rows.length)s+=`<path d="M${X(rows[0][0]).toFixed(1)} 28${d}L${X(rows[rows.length-1][0]).toFixed(1)} 28Z" fill="var(--c-cool)"/>`;
+  return s+`</svg>`}
+function statsHtml(){
+  const D=ST.data,today=nyDate(),day=ST.range==="day";
+  let out=`<h2 style="margin-top:4px">Stats</h2><div class="stseg" role="tablist">${[["day","Day"],["week","Week"],["month","30 days"]].map(([k,l])=>`<button type="button" data-strange="${k}" class="${ST.range===k?"on":""}" aria-selected="${ST.range===k}">${l}</button>`).join("")}</div>`;
+  const date=ST.date||today,oldest=addDays(today,-29);
+  out+=day?`<div class="stpg"><button type="button" data-stday="-1" aria-label="Day before"${date<=oldest?" disabled":""}>‹</button><span>${esc(dLong(date).replace(/, \d{4}$/,""))}</span><button type="button" data-stday="1" aria-label="Day after"${date>=today?" disabled":""}>›</button></div>`
+    :`<div class="note" style="margin:0 4px 10px">${D&&D.days?esc(dShort(D.from)+" to "+dShort(D.to)):""}</div>`;
+  if(!D||ST.busy)return out+`<div class="sk">Loading…</div>`;
+  if(D.error)return out+`<div class="err">${esc(D.error)}</div>`;
+  const have=D.days.filter(d=>d.readings>0);
+  if(!have.length)return out+`<div class="card"><div class="row"><span class="k"><b>No readings for ${day?"this day":"these days"}</b><span>Readings are kept 30 days. They start once the unit is read.</span></span></div></div>`;
+  STHOV={};
+  const t0=dayStart(D.from),t1=dayStart(addDays(D.to,1));
+  const sum=k=>have.reduce((s,d)=>s+((d.hours||{})[k]||0),0),cov=have.reduce((s,d)=>s+(d.covered||0),0);
+  const wavg=key=>{let s=0,w=0;for(const d of have){const x=d[key];if(x&&x.avg!=null){s+=x.avg*(d.covered||1);w+=d.covered||1}}return w?s/w:null};
+  const lo=Math.min(...have.map(d=>d.room&&d.room.min).filter(x=>x!=null)),hi=Math.max(...have.map(d=>d.room&&d.room.max).filter(x=>x!=null));
+  const [ty0,ty1]=sRange(D.rows,[1,3,8,9],10),tticks=sTicks(ty0,ty1,10);
+  if(day){
+    const d=have[0],h=d.hours,on=h.on;
+    const runs=[];let from=d.startedOn?"12 AM":null;for(const x of d.onOff){if(x.on)from=fmtT(x.t);else{runs.push(`${from||"12 AM"} to ${fmtT(x.t)}`);from=null}}if(from)runs.push(`${from} to ${d.date===today?"now":"12 AM"}`);
+    const xt=[0,6,12,18].map(H=>[t0+H*36e5,hClock(H)]);
+    out+=`<div class="sttiles"><div class="tile"><div class="l">Ran</div><div class="n">${hm(on)}</div><div class="d">${esc(runs.join(", ")||"Off all day")}</div></div>
+      <div class="tile"><div class="l">Room</div><div class="n">${f1(d.room.avg)}°F</div><div class="d">${f1(d.room.min)} to ${f1(d.room.max)}</div></div></div>
+    <div class="card stc"><div class="lab">Temperature</div>
+      ${sLine({id:"stT",t0,t1,series:[{i:3,color:"var(--c-out)",w:1.5},{i:1,color:"var(--c-room)",end:true}],refs:[{i:8,name:"Cools above"},{i:9,name:"Heats below",below:true}],y0:ty0,y1:ty1,ticks:tticks,unit:"°",h:190,xt})}
+      <div class="stleg"><span><i class="ln" style="background:var(--c-room)"></i>Room</span><span><i class="ln" style="background:var(--c-out)"></i>Outside</span><span><i class="dash"></i>Set points</span></div>
+      <div style="margin:4px ${SR/SW*100}% 0 ${SL/SW*100}%">
+        <div class="stlane">What it was doing</div>${sStrip(t0,t1)}
+        <div class="stlane">Compressor 1 speed</div>${sSpeed(t0,t1,6)}
+        <div class="stlane">Compressor 2 speed</div>${sSpeed(t0,t1,7)}</div>
+      ${sLeg(SK.map(k=>[SCOL[k],SNAME[k]+" "+hm(h[HKEY[k]])]).concat([["var(--c-off)","Off"]]))}</div>
+    <div class="card stc"><div class="lab">Humidity</div>
+      ${sLine({id:"stH",t0,t1,series:[{i:4,color:"var(--c-out)",w:1.5},{i:2,color:"var(--c-dry)",end:true}],y0:0,y1:100,ticks:[0,25,50,75,100],unit:"%",h:140,xt})}
+      ${sLeg([["var(--c-dry)","Room","ln"],["var(--c-out)","Outside","ln"]])}</div>`;
+  }else{
+    const n=D.days.length,xt=D.days.map((d,i)=>[dayStart(d.date)+12*36e5,n>10?(i%5===(n-1)%5?dShort(d.date):""):dWk(d.date)]).filter(x=>x[1]);
+    const on=sum("on"),ymax=Math.max(4,Math.ceil(Math.max(...D.days.map(d=>SK.reduce((s,k)=>s+((d.hours||{})[HKEY[k]]||0),0)))/4)*4);
+    const cmax=Math.max(4,Math.ceil(Math.max(...D.days.map(d=>Math.max((d.hours||{}).c1||0,(d.hours||{}).c2||0)))/4)*4);
+    const tk=m=>[0,m/2,m];
+    out+=`<div class="card stc"><div class="lab">Room temperature</div><div class="hd">${f1(wavg("room"))}°F<small>average · ${f1(lo)} to ${f1(hi)}</small></div>
+      ${sLine({id:"stT",t0,t1,series:[{i:3,color:"var(--c-out)",w:1.5},{i:1,color:"var(--c-room)",end:true}],y0:ty0,y1:ty1,ticks:tticks,unit:"°",band:sBand(D.rows),xt})}
+      <div class="stleg"><span><i class="ln" style="background:var(--c-room)"></i>Room</span><span><i class="ln" style="background:var(--c-out)"></i>Outside</span>${sBand(D.rows)?`<span><i style="background:var(--c-band);outline:1px solid var(--line)"></i>Between the set points, ${sBand(D.rows).map(Math.round).join("° to ")}°</span>`:""}</div></div>
+    <div class="card stc"><div class="lab">Humidity</div><div class="hd">${wavg("roomRH")==null?"·":Math.round(wavg("roomRH"))+"%"}<small>room average</small></div>
+      ${sLine({id:"stH",t0,t1,series:[{i:4,color:"var(--c-out)",w:1.5},{i:2,color:"var(--c-dry)",end:true}],y0:0,y1:100,ticks:[0,25,50,75,100],unit:"%",h:140,xt})}
+      ${sLeg([["var(--c-dry)","Room","ln"],["var(--c-out)","Outside","ln"]])}</div>
+    <div class="card stc"><div class="lab">Running time</div><div class="hd">${hm(on/Math.max(1,have.length))}<small>a day on average</small></div>
+      ${sCols({id:"stR",days:D.days,keys:SK,stack:true,ymax,ticks:tk(ymax)})}
+      ${sLeg(SK.map(k=>[SCOL[k],SNAME[k]+" "+hm(sum(HKEY[k]))]))}</div>
+    <div class="card stc"><div class="lab">Compressors</div><div class="hd">${hm(sum("c1")+sum("c2"))}<small>both together</small></div>
+      ${sCols({id:"stC",days:D.days,keys:["c1","c2"],colors:["var(--c-cool)","var(--c-heat)"],ymax:cmax,ticks:tk(cmax)})}
+      ${sLeg([["var(--c-cool)","Compressor 1 "+hm(sum("c1"))],["var(--c-heat)","Compressor 2 "+hm(sum("c2"))]])}</div>
+    <p class="note">Tap a day to see it hour by hour. Readings are kept 30 days.</p>`;
+  }
+  return out;
+}
+// midnight in the shul's time zone, for a day
+const tzOff=t=>{const p=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:TZ,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(t).map(x=>[x.type,x.value]));return Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute,+p.second)-t};
+const dayStart=d=>{const g=Date.parse(d+"T00:00:00Z");return g-tzOff(g+12*36e5)};
+function sRange(rows,cols,step){let lo=Infinity,hi=-Infinity;for(const r of rows)for(const c of cols){const v=r[c];if(v==null)continue;if(v<lo)lo=v;if(v>hi)hi=v}if(lo===Infinity)return [40,80];return [Math.floor((lo-1)/step)*step,Math.ceil((hi+1)/step)*step]}
+function sTicks(a,b,step){const t=[];const st=(b-a)/step>6?step*2:step;for(let v=a;v<=b+1e-9;v+=st)t.push(v);return t}
+function sBand(rows){const last=[...rows].reverse().find(r=>r[8]!=null&&r[9]!=null);return last?[last[9],last[8]]:null}
+async function loadStats(){ST.busy=!ST.data;const q=`api/ahu/stats?range=${ST.range}${ST.date?"&date="+ST.date:""}`;const r=await api(q);if(!r.days&&!r.error)r.error="Couldn't load the stats.";ST.data=r;ST.busy=false}
+// hover: the time and the values under the pointer
+const stTip=()=>{let el=$(".sttip");if(!el){el=document.createElement("div");el.className="sttip";document.body.appendChild(el)}return el};
+document.addEventListener("pointermove",ev=>{
+  const svg=ev.target.closest&&ev.target.closest(".stc svg[id]"),tip=stTip();
+  document.querySelectorAll(".stc .xh").forEach(l=>{if(!svg||!svg.contains(l))l.style.display="none"});
+  const H=svg&&STHOV[svg.id];if(!H||!ev.target.classList.contains("hit")||!ST.data){tip.style.display="none";return}
+  const b=svg.getBoundingClientRect(),sx=(ev.clientX-b.left)*SW/b.width;let html="";
+  if(H.kind==="line"){const t=H.t0+(sx-SL)/H.pw*(H.t1-H.t0),rows=ST.data.rows;let best=null;for(const r of rows)if(!best||Math.abs(r[0]-t)<Math.abs(best[0]-t))best=r;
+    if(!best||Math.abs(best[0]-t)>ST.data.slot*2){tip.style.display="none";return}
+    const xh=svg.querySelector(".xh"),x=SL+(best[0]-H.t0)/(H.t1-H.t0)*H.pw;xh.setAttribute("x1",x);xh.setAttribute("x2",x);xh.style.display="";
+    const k=stOf(best[5]);html=`${ST.range==="day"?"":esc(dWk(nyDate(best[0])))+" "}${fmtT(best[0])}<br>`+(H.unit==="%"?`Room ${best[2]==null?"·":Math.round(best[2])+"%"} · Outside ${best[4]==null?"·":Math.round(best[4])+"%"}`:`Room ${f1(best[1])}°F · Outside ${f1(best[3])}°F`)+`<br>${k?SNAME[k]:"Off"}`}
+  else{const d=ST.data.days.find(x=>x.date===ev.target.dataset.day);if(!d){tip.style.display="none";return}const h=d.hours||{};
+    html=`${esc(dLong(d.date).replace(/, \d{4}$/,""))}<br>`+(H.stack?SK.map(k=>`${SNAME[k]} ${hm(h[HKEY[k]])}`).join("<br>"):`Compressor 1 ${hm(h.c1)}<br>Compressor 2 ${hm(h.c2)}`)}
+  tip.innerHTML=html;tip.style.display="block";tip.style.left=Math.max(8,Math.min(ev.clientX+12,innerWidth-tip.offsetWidth-8))+"px";tip.style.top=Math.max(8,ev.clientY-tip.offsetHeight-12)+"px";
+});
+document.addEventListener("pointerleave",()=>{const t=$(".sttip");if(t)t.style.display="none"},true);
 // ---------- Report ----------
 let RF=addDays(nyDate(),-6),RT=nyDate(),REP=null,REPBUSY=false;
 function repHtml(){
@@ -881,6 +1109,29 @@ document.addEventListener("click",async ev=>{
     HV.unit.name=names.ahu;HV.unit2={...(HV.unit2||{tag:"RTU-C1"}),name:names.rtu};UN=null;unSheet();frame();render();toast("Saved.");
   }
 });
+// name a value (super admins): what it is, and whether it was checked against the unit's own screen
+let VN=null;
+function vnSheet(){
+  const old=$(".sheet-bg");if(old)old.remove();if(window.vvMeasure)vvMeasure();
+  if(!VN)return;
+  const kind={h:"Register",i:"Input",c:"Coil",d:"Input bit"},bg=document.createElement("div");bg.className="sheet-bg";
+  bg.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="Name a value"><div class="grab"></div>
+    <h3>${kind[VN.k]} ${VN.a}</h3><div class="u">A plain name, as on the unit's points list</div>
+    <input class="search" style="margin:14px 0 0" id="vnin" maxlength="60" value="${esc(VN.name)}" aria-label="Name">
+    <label class="ack" style="margin-top:12px;display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="vnok"${VN.ok?" checked":""} style="margin-top:3px"> <span>Checked against the unit's own screen</span></label>
+    ${VN.err?`<div class="err">${esc(VN.err)}</div>`:""}
+    <div class="sbtns"><button class="btn" type="button" data-vnclose>Cancel</button><button class="btn pri" type="button" data-vnsave>Save</button></div></div>`;
+  document.body.appendChild(bg);const i=$("#vnin");if(i)i.focus();
+}
+document.addEventListener("click",async ev=>{
+  const t=ev.target;if(!VN)return;
+  if(t.closest("[data-vnclose]")||t.classList.contains("sheet-bg")){VN=null;vnSheet();return}
+  if(t.closest("[data-vnsave]")){
+    const r=await api("api/ahu/label",{k:VN.k,a:VN.a,name:($("#vnin").value||"").trim(),ok:$("#vnok").checked});
+    if(!r.ok){VN.err=r.error||"Didn't save.";vnSheet();return}
+    VN=null;vnSheet();VALS=await api("api/ahu/values");render();toast("Saved.");
+  }
+});
 let PRINTING=false;
 // ---------- render and events ----------
 function render(){
@@ -898,6 +1149,7 @@ async function refresh(){
   else if(VIEW==="values")VALS=await api("api/ahu/values");
   else if(VIEW==="comp")await loadNow();
   else if(VIEW==="hist")await chg();
+  else if(VIEW==="stats")await loadStats();
   else if(VIEW==="sp"||VIEW==="adv")SETS=await api("api/ahu/settings");
   else if(!VIEW){const [s]=await Promise.all([api("api/ahu/settings"),loadNow(),chg()]);SETS=s}
   if(!(TAB==="set"&&VIEW==="values"&&$("[data-vq]")===document.activeElement)&&!(document.activeElement&&document.activeElement.matches&&document.activeElement.matches("[data-run]")))render();
@@ -908,6 +1160,14 @@ document.addEventListener("click",async ev=>{
   if(t.closest("[data-refresh]")){NOW=null;render();refresh();return}
   const sb=t.closest("[data-sub]");if(sb){VIEW=sb.dataset.sub;if(VIEW==="values")VALS=null;render();refresh();window.scrollTo(0,0);return}
   if(t.closest("[data-back]")){VIEW=VIEW==="rep"?"hist":"";render();refresh();window.scrollTo(0,0);return}
+  const sr=t.closest("[data-strange]");if(sr){ST.range=sr.dataset.strange;if(ST.range!=="day")ST.date=null;ST.data=null;render();await loadStats();render();return}
+  const sd=t.closest("[data-stday]");if(sd){const today=nyDate();ST.date=addDays(ST.date||today,+sd.dataset.stday);if(ST.date>today)ST.date=today;ST.data=null;render();await loadStats();render();return}
+  const sday=t.closest(".stc .hit[data-day]");if(sday){ST.range="day";ST.date=sday.dataset.day;ST.data=null;const tp=$(".sttip");if(tp)tp.style.display="none";render();window.scrollTo(0,0);await loadStats();render();return}
+  if(t.closest("[data-ckset]")){if(CKBUSY)return;if(!confirm("Set the air handler's clock to the real time now? Watch the unit's own screen to see the clock change."))return;
+    CKBUSY=true;render();const r=await api("api/ahu/clock",{});CKBUSY=false;toast(r.ok?"The unit's clock is set. Check its own screen too.":(r.error||"Couldn't set the clock."));await loadNow();render();return}
+  if(t.closest("[data-vmark]")){const r=await api("api/ahu/mark",{});if(!r.ok){toast(r.error||"Couldn't mark.");return}VALS=await api("api/ahu/values");VF="mark";render();toast("Marked. Now change one thing on the unit's own screen.");return}
+  if(t.closest("[data-vclear]")){await api("api/ahu/mark",{clear:true});VALS=await api("api/ahu/values");VF="all";render();return}
+  const vn=t.closest("[data-vname]");if(vn){const k=vn.dataset.vname[0],a=+vn.dataset.vname.slice(1),r=(VALS.regs||[]).find(x=>x.k===k&&x.a===a)||{};VN={k,a,name:r.name||"",ok:!!r.ok,err:""};vnSheet();return}
   const ed=t.closest("[data-edit]");if(ed){openEd(ed.dataset.edit);return}
   const bd=t.closest("[data-band]");if(bd){openBand(+bd.dataset.band);return}
   if(t.closest("[data-addband]")){openBand(null);return}
@@ -940,10 +1200,11 @@ document.addEventListener("input",ev=>{
   if(t.id==="rf"){RF=t.value;return}
   if(t.id==="rt"){RT=t.value;return}
 });
-document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render();if(t.matches("[data-vf]")){VF=t.value;render()}if(t.matches("[data-bza]")&&BED){BED.za=t.value;bsheet()}if(t.matches("[data-bzba]")&&BED){BED.zo=Math.abs(BED.zo)*(+t.value)}});
+document.addEventListener("change",async ev=>{const t=ev.target;
+  if(t.matches("[data-ckauto]")){const on=t.checked,r=await api("api/ahu/clockauto",{on});if(!r.ok){t.checked=!on;toast(r.error||"Didn't save.");return}toast(on?"The unit's clock will be set right by itself.":"The automatic clock fix is off.");await loadNow();render();return}if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render();if(t.matches("[data-vf]")){VF=t.value;render()}if(t.matches("[data-bza]")&&BED){BED.za=t.value;bsheet()}if(t.matches("[data-bzba]")&&BED){BED.zo=Math.abs(BED.zo)*(+t.value)}});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ED){ED=null;sheet()}if(ev.key==="Escape"&&BED){BED=null;bsheet()}});
 frame();render();refresh();
-setInterval(()=>{if(document.visibilityState==="visible"&&(TAB==="now"||(TAB==="set"&&VIEW==="comp"))&&!ED)refresh()},30000);
+setInterval(()=>{if(onScreen()&&(TAB==="now"||(TAB==="set"&&VIEW==="comp"))&&!ED)refresh()},30000);
 setInterval(liveTick,5000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")LIVE_OK=false});
 
