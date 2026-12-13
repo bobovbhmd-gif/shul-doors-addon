@@ -21,7 +21,7 @@ const KNOWN = {
   h578: "SA Fan Spd (setting)", h580: "SA Fan Min", h582: "SA Fan Max",
   h626: "Econ Enbl Stpt", h627: "OA Dmpr Min", h628: "OA Dmpr Pos (setting)", h629: "OA Dmpr Max",
   h633: "RA Dmpr Min", h634: "RA Dmpr Pos (setting)", h635: "RA Dmpr Max",
-  h646: "Return air damper now (RA Damper output)", h982: "Back Up Htg StPt",
+  h646: "Return air damper now (RA Damper output)", h642: "Fresh air damper now (OA Damper output)", h982: "Back Up Htg StPt",
   h670: "Unit clock: year", h671: "Unit clock: month", h672: "Unit clock: day",
   h673: "Unit clock: hour", h674: "Unit clock: minute", h675: "Unit clock: second", h215: "Active on/off times",
 };
