@@ -180,6 +180,9 @@ const UI_BUGS = [
   ["server.js", "if (!who.sched) return send(res, 403", "if (false) return send(res, 403", "the contractor can change the unit's on and off times", "ui"],
   ["public/hvac.html", "can=!!HV.sched&&live.every(b=>b.days)", "can=live.every(b=>b.days)", "the contractor's page offers to change the times", "ui"],
   ["public/hvac.html", "if(!b.days.some(Boolean)){BED.err=", "if(false){BED.err=", "a time with no days can be added on the page", "ui"],
+  ["public/hvac.html", ".sheet-bg{inset:auto 0;top:var(--vvt,0px);height:var(--vvh,100dvh)}", "", "pop-ups on the HVAC page fall off the bottom inside Home Assistant again", "ui"],
+  ["public/hvac.html", "root.style.setProperty(\"--vvh\",h+\"px\");", "", "the HVAC page stops measuring the part of the screen you can see", "ui"],
+  ["public/hvac.html", "turn=90*(1-p/100);", "turn=45;", "the dampers on the air diagram look the same open or shut", "ui"],
   ["public/hvac.html", "const run=(a.fan||0)>0;", "const run=false;", "the air diagram never shows the fans turning", "ui"],
   ["public/hvac.html", "${T(33,438,f1(a.oaDamper))}", "${T(33,438,\"0.0\")}", "the air diagram shows the fresh air damper shut whatever it is", "ui"],
 ];

@@ -130,7 +130,7 @@ details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .flow .dl{fill:#2b3038;font:600 46px var(--f)}.flow .dl2{fill:#2b3038;font:600 42px var(--f)}
 .flow .dfr{fill:#e9edf1;stroke:#4c5560;stroke-width:3}
 .flow .blade{fill:#f6f8fa;stroke:#3c444e;stroke-width:3}
-.flow .bl{stroke:#3c444e;stroke-width:3;stroke-linecap:round}
+.flow .bl{fill:#3c444e;stroke:none}
 .flow .pp,.flow .pk{fill:#eef1f4;stroke:#59626d;stroke-width:2}.flow .ps{fill:#dfe4e9;stroke:#59626d;stroke-width:2}.flow .pb{fill:#59626d}
 .flow .wheel{fill:url(#fwh);stroke:#3d444c;stroke-width:2}.flow .wl{stroke:#3d444c;stroke-width:2}
 .flow .sec{fill:#e4e8ec;stroke:#a4adb7;stroke-width:2}
@@ -164,6 +164,13 @@ details.rday[open]>summary .chev{transform:rotate(-135deg)}
   .dsum{break-inside:avoid}
   .rsec{break-before:page}
 }
+
+/* inside Home Assistant this page sits in a frame that can be taller than the screen: the pop-ups, the
+   tabs and the notes are kept inside the part of the frame you can see (--vvt, --vvh, measured below) */
+.sheet-bg{inset:auto 0;top:var(--vvt,0px);height:var(--vvh,100dvh)}
+.sheet{max-height:calc(var(--vvh,100dvh) - 12px)}
+nav.tabs{bottom:auto;top:calc(var(--vvt,0px) + var(--vvh,100dvh));transform:translateY(-100%)}
+.toast{bottom:auto;top:calc(var(--vvt,0px) + var(--vvh,100dvh) - 84px - env(safe-area-inset-bottom));transform:translateY(-100%)}
 </style>
 </head>
 <body>
@@ -270,10 +277,13 @@ function flowSvg(a){
   const run=(a.fan||0)>0;
   const f1=v=>v==null||isNaN(v)?"":Number(v).toFixed(1);
   const T=(x,y,t,c="v",anc="start")=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${anc}">${esc(t)}</text>`;
-  // a damper: a frame with four round blades, each with its blade line (along the air when open, across when shut)
-  const damper=(x,y,w,h,flat,open)=>{const n=4,ang=open>=90?0:open<=5?90:45;let o=`<rect class="dfr" x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>`;
-    for(let i=0;i<n;i++){const cx=flat?x+w*(i+.5)/n:x+w/2,cy=flat?y+h/2:y+h*(i+.5)/n,r=(flat?w/n:h/n)*.38;
-      o+=`<circle class="blade" cx="${cx}" cy="${cy}" r="${r}"/><line class="bl" x1="${cx-r}" y1="${cy}" x2="${cx+r}" y2="${cy}" transform="rotate(${(flat?90:0)+ang+45} ${cx} ${cy})"/>`}return o};
+  // a damper: a frame with four round blades. Each blade turns with the damper: along the air when
+  // fully open, across the air when shut, in between by the percent open (the air goes across a
+  // standing damper, and up and down through a flat one)
+  const damper=(x,y,w,h,flat,open)=>{const n=4,p=Math.max(0,Math.min(100,+open||0)),turn=90*(1-p/100);
+    let o=`<rect class="dfr" x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>`;
+    for(let i=0;i<n;i++){const cx=flat?x+w*(i+.5)/n:x+w/2,cy=flat?y+h/2:y+h*(i+.5)/n,r=(flat?w/n:h/n)*.42;
+      o+=`<circle class="blade" cx="${cx}" cy="${cy}" r="${r}"/><ellipse class="bl" cx="${cx}" cy="${cy}" rx="${r*.95}" ry="${r*.24}" transform="rotate(${(flat?90:0)+turn} ${cx} ${cy})"/>`}return o};
   // a sensor: a flat plate on the duct wall, a stem into the duct and a bulb
   const probe=(x,plate,bulb)=>{const up=bulb<plate;return `<rect class="pp" x="${x-34}" y="${plate-(up?0:6)}" width="68" height="6" rx="2"/><rect class="ps" x="${x-5}" y="${Math.min(plate,bulb)}" width="10" height="${Math.abs(plate-bulb)}" rx="3"/><rect class="pk" x="${x-9}" y="${up?bulb+8:bulb-24}" width="18" height="16" rx="3"/><circle class="pb" cx="${x}" cy="${bulb}" r="5"/>`};
   const fan=(cx,cy,r)=>`<circle class="fanc" cx="${cx}" cy="${cy}" r="${r}"/><g class="blades">${[0,45,90,135,180,225,270,315].map(d=>`<path d="M${cx} ${cy} q${r*.55} ${-r*.25} ${r*.9} ${r*.05}" transform="rotate(${d} ${cx} ${cy})"/>`).join("")}<path class="tri" d="M${cx-r*.55} ${cy} l${r*.22} -${r*.13} v${r*.26}z"/></g>`;
@@ -389,7 +399,7 @@ function schHtml(){
   <p class="note">${HV.sched?"The unit turns itself on and off at these times by its own clock. Saving writes them to the unit, reads them back, and keeps the change in Changes with your name.":"The unit turns itself on and off at these times by its own clock. Only the shul's super admin can change them."}</p>`;
 }
 function bsheet(){
-  const old=$(".sheet-bg");if(old)old.remove();
+  const old=$(".sheet-bg");if(old)old.remove();if(window.vvMeasure)vvMeasure();
   if(!BED)return;
   const b=BED.b,bg=document.createElement("div");bg.className="sheet-bg";
   bg.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="On or off time"><div class="grab"></div>
@@ -425,7 +435,7 @@ async function schSave(){
   else{render();toast(r.error||"It didn't save.")}
 }
 function sheet(){
-  const old=$(".sheet-bg");if(old)old.remove();
+  const old=$(".sheet-bg");if(old)old.remove();if(window.vvMeasure)vvMeasure();
   if(!ED)return;
   const x=ED.x,bg=document.createElement("div");bg.className="sheet-bg";
   const changed=ED.v!==x.value&&ED.v!=null;
@@ -575,6 +585,30 @@ document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-ac
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ED){ED=null;sheet()}if(ev.key==="Escape"&&BED){BED=null;bsheet()}});
 frame();render();refresh();
 setInterval(()=>{if(document.visibilityState==="visible"&&(TAB==="now"||TAB==="comp")&&!ED)refresh()},30000);
+
+// ---- keep pop-ups inside the part of the screen you can see (the same way as the main Shul Manager page) ----
+(function(){
+  const vv=window.visualViewport,root=document.documentElement;let seen=null;
+  // Home Assistant can put this page in a frame (or two) taller than the screen: walk every frame up to the top
+  const anc=[];try{let w=window;while(w.parent!==w&&w.frameElement){anc.push({fe:w.frameElement,p:w.parent});w=w.parent}}catch(e){}
+  const place=()=>{let t=vv?vv.offsetTop:0,h=vv?vv.height:innerHeight;
+    if(anc.length)try{let A=t,B=t+h,off=0;for(const {fe:f,p} of anc){const r=f.getBoundingClientRect(),pv=p.visualViewport,pt=pv?pv.offsetTop:0,ph=pv?pv.height:p.innerHeight;A+=r.top;B+=r.top;off+=r.top;A=Math.max(A,pt);B=Math.min(B,pt+ph)}
+      if(B-A>120){t=A-off;h=B-A}}catch(e){}
+    if(seen){const A=Math.max(t,seen.t),B=Math.min(t+h,seen.b);if(B-A>120){t=A;h=B-A}}
+    root.style.setProperty("--vvh",h+"px");root.style.setProperty("--vvt",t+"px")};
+  if(vv){vv.addEventListener("resize",place);vv.addEventListener("scroll",place)}
+  addEventListener("resize",place);
+  anc.forEach(({p})=>{try{const pv=p.visualViewport;if(pv){pv.addEventListener("resize",place);pv.addEventListener("scroll",place)}p.addEventListener("resize",place);p.addEventListener("scroll",place,true)}catch(e){}});
+  // the browser also says how much of this page shows, through frames from another address and Home Assistant's own scrolling areas
+  let sent=null;const seenFrom=e=>{const r=e.intersectionRect;seen=e.isIntersecting&&r.height>120?{t:r.top,b:r.bottom}:null;place()};
+  const measure=()=>{try{if(!sent)return;const io=new IntersectionObserver(es=>{io.disconnect();seenFrom(es[es.length-1])});io.observe(sent)}catch(e){}};
+  try{if(window.IntersectionObserver){sent=document.createElement("div");sent.setAttribute("aria-hidden","true");
+    sent.style.cssText="position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;visibility:hidden;z-index:-1";
+    document.body.appendChild(sent);const th=[];for(let i=0;i<=200;i++)th.push(i/200);
+    new IntersectionObserver(es=>seenFrom(es[es.length-1]),{threshold:th}).observe(sent);
+    setInterval(()=>{if(document.querySelector(".sheet-bg"))measure()},300)}}catch(e){}
+  place();setTimeout(place,600);window.vvMeasure=()=>{place();measure()};
+})();
 </script>
 </body>
 </html>
