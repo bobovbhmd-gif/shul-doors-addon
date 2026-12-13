@@ -136,7 +136,7 @@ details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .flow .sec{fill:#e4e8ec;stroke:#a4adb7;stroke-width:2}
 .flow .fanc{fill:url(#ffan);stroke:#3f4750;stroke-width:3}
 .flow .blades path{fill:none;stroke:#6e7883;stroke-width:2.5}.flow .blades .tri{fill:#3f4750;stroke:none}
-/* the supply fan turns while it runs, like on the unit's screen (this unit has no exhaust fan: the submittal lists Enthalpy Wheel / Exhaust Fan: None, the supply fan pulls in the outside air) */
+/* the supply fan turns while it runs (this unit has no exhaust fan: the submittal lists Enthalpy Wheel / Exhaust Fan: None; the supply fan pulls in the outside air) */
 .flow.run .blades.spin{animation:hvspin 1.2s linear infinite;transform-box:fill-box;transform-origin:center}
 @keyframes hvspin{to{transform:rotate(360deg)}}
 .row .k span.bon,.row .k span.boff{display:inline;font-size:inherit;font-weight:600;color:var(--ok)}.row .k span.boff{color:var(--muted)}
@@ -146,6 +146,7 @@ details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .tin{display:block;width:100%;font-size:28px;font-family:var(--mono);text-align:center;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);margin:14px 0 4px;min-height:56px}
 .lab{font-size:13px;color:var(--muted);margin:14px 2px 0}
 .lnk.bad{color:var(--bad)}
+.runsel{margin-top:12px;font-weight:500;text-align:center;text-align-last:center}
 .ptime{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px}
 .psel{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 10px;font-size:15px;color:var(--fg)}
 .pzrow{display:flex;align-items:center;gap:8px;margin-top:8px}.pzrow .pmin{width:80px;min-height:44px;border:1px solid var(--line);border-radius:10px;text-align:center;font-size:17px;font-family:var(--mono);background:var(--bg);color:var(--fg)}.pzrow .psel{flex:1}
@@ -240,6 +241,28 @@ function clockLine(a){
   const h=Math.floor(m/60),mi=m%60,txt=[h?h+" h":"",mi?mi+" min":""].filter(Boolean).join(" ")+(a.clockOff>0?" ahead":" behind");
   return `<div class="row"><span class="k"><b>Unit clock</b><span>Wrong, so it turns on and off at the wrong times</span></span><span class="pill bad">${txt}</span></div>`;
 }
+// a quick turn on: one drop-down (30 minutes to 12 hours, or back to the schedule while it runs)
+const RUNS=[[30,"30 minutes"],[60,"1 hour"],[90,"1½ hours"],[120,"2 hours"],[180,"3 hours"],[240,"4 hours"],[300,"5 hours"],[360,"6 hours"],[480,"8 hours"],[600,"10 hours"],[720,"12 hours"]];
+function runCtl(a){
+  if(!a.canRun&&!a.run)return "";
+  const r=a.run;
+  if(!a.canRun)return `<div class="sub" style="margin-top:8px">Turned on by ${esc(r.by)} until ${esc(fmtT(r.until))}</div>`;
+  return `<select class="psel runsel" data-run aria-label="Turn the unit on"${RUNBUSY?" disabled":""}>
+    <option value="">${RUNBUSY?"Writing to the unit…":r?`On until ${esc(fmtT(r.until))} (${esc(r.by)})`:"Turn on for…"}</option>
+    ${r?`<option value="stop">Stop: back to the schedule</option>`:""}
+    ${RUNS.map(([m,l])=>`<option value="${m}">${r?"Run for "+l+" from now":l}</option>`).join("")}
+  </select>`;
+}
+let RUNBUSY=false;
+async function runPick(v){
+  const lab=(RUNS.find(x=>String(x[0])===v)||[])[1];
+  if(!confirm(v==="stop"?"Stop and go back to the unit's schedule?":`Turn the air handler on now for ${lab}?\n\nIt starts within 2 minutes (the fan waits its start delay) and goes back to its schedule after.`)){render();return}
+  RUNBUSY=true;render();
+  const r=await api("api/ahu/run",v==="stop"?{stop:true}:{minutes:+v});
+  RUNBUSY=false;await loadNow();render();CHG=null;
+  toast(r.ok?(v==="stop"?"Back to the schedule.":r.text||"Turned on."):(r.error||"It didn't work."));
+}
+document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-run]")&&t.value)runPick(t.value)});
 function nowHtml(){
   const a=NOW;
   if(!a)return `<div class="sk">Loading…</div>`;
@@ -253,6 +276,7 @@ function nowHtml(){
     <div class="big">${deg(a.returnAir)}<small>room</small></div>
     <div class="sub">${a.roomHeatTarget!=null&&a.roomTarget!=null?`Keeps the room between ${deg(a.roomHeatTarget)} and ${deg(a.roomTarget)}`:""}${a.roomRH!=null?` · Humidity ${pc(a.roomRH)}`:""}</div>
     ${circ?`<div class="sub" style="margin-top:4px">${esc(circ)}</div>`:""}
+    ${runCtl(a)}
   </div></div>
   <h2>How the air moves</h2>
   <div class="card">${flowSvg(a)}</div>
@@ -277,8 +301,9 @@ function nowHtml(){
 // ---------- the air diagram: room air back in, fresh air in, the coil, the fan, out to the room ----------
 function flowSvg(a){
   // A copy of the unit's own main screen (Wecon panel, photo Dec 12), same places, same labels.
-  // Parts this unit doesn't have (exhaust fan and damper, energy wheel, a sensor after the wheel,
-  // supply pressure, airflow) read 0.0 or nothing there, as on the unit's screen.
+  // Left out: the parts this unit doesn't have (the submittal: no exhaust fan or damper, no energy
+  // wheel; no sensors after the wheel, no supply pressure or airflow), which read 0.0 on the unit's
+  // screen. The return duct starts at the mixing box; outside air comes in through its damper.
   const run=(a.fan||0)>0;
   const f1=v=>v==null||isNaN(v)?"":Number(v).toFixed(1);
   const T=(x,y,t,c="v",anc="start")=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${anc}">${esc(t)}</text>`;
@@ -299,33 +324,22 @@ function flowSvg(a){
       <radialGradient id="ffan" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#c3cad2"/><stop offset="1" stop-color="#7d8792"/></radialGradient>
       <linearGradient id="fwh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5d656e"/><stop offset=".5" stop-color="#9aa3ac"/><stop offset="1" stop-color="#5d656e"/></linearGradient></defs>
     <rect x="0" y="0" width="1290" height="640" rx="18" fill="url(#fbg)"/>
-    <rect class="duct" x="140" y="158" width="1075" height="100" fill="url(#fdh)"/>
+    <rect class="duct" x="570" y="158" width="645" height="100" fill="url(#fdh)"/>
     <rect class="duct" x="115" y="385" width="590" height="100" fill="url(#fdh)"/>
     <rect class="duct" x="685" y="368" width="590" height="104" fill="url(#fdh)"/>
     <rect x="570" y="252" width="115" height="140" fill="url(#fdv)"/><rect x="686" y="369" width="22" height="102" fill="url(#fdh)"/>
     <line class="dedge" x1="570" y1="258" x2="570" y2="385"/><line class="dedge" x1="685" y1="258" x2="685" y2="368"/>
-    ${T(45,153,"Exhaust","lb")}
-    ${damper(120,170,32,100,false,0)}${T(40,232,"0.0")}
-    ${fan(225,228,50)}${T(205,305,"0.0")}
-    ${probe(305,140,205)}${T(295,112,"0.0")}${T(360,108,"°F","u")}
-    <rect class="wheel" x="372" y="175" width="80" height="270" rx="4"/>${[195,225,255,285,315,345,375,405,430].map(y=>`<line class="wl" x1="372" y1="${y}" x2="452" y2="${y}"/>`).join("")}
-    <rect class="dfr" x="402" y="176" width="20" height="30" rx="2"/><rect class="dfr" x="402" y="412" width="20" height="32" rx="2"/>
-    ${T(370,152,"Closed","lb")}${T(357,509,"Closed","lb")}
-    ${T(290,337,"0.0")}
-    ${probe(550,135,200)}${T(607,100,"°F","u")}
     ${probe(795,127,195)}${T(725,106,f1(a.returnAir))}${T(803,100,"°F","u")}${T(855,106,f1(a.roomRH))}${T(930,102,"%rh","u")}
     ${T(1055,202,"Return","dl")}
     ${damper(565,303,123,30,true,a.raDamper||0)}${T(720,324,f1(a.raDamper))}
     ${T(35,368,"Outside Air","lb")}
     ${damper(113,400,32,90,false,a.oaDamper||0)}${T(33,438,f1(a.oaDamper))}
     ${probe(225,515,440)}${T(132,552,f1(a.outside))}${T(212,546,"°F","u")}${T(263,552,f1(a.outsideRH))}${T(343,548,"%rh","u")}${T(162,594,"Ambient","lb")}
-    ${probe(555,505,440)}${T(535,547,"0.0")}${T(602,543,"°F","u")}
     <rect class="sec" x="725" y="372" width="36" height="96"/><rect class="sec" x="761" y="372" width="100" height="96"/><rect class="sec" x="861" y="372" width="40" height="96"/>
     ${probe(810,492,430)}${T(782,534,f1(a.afterCoil))}${T(870,530,"°F","u")}
-    ${T(962,352,f1(a.fan))}${T(1088,350,"0.0")}
+    ${T(962,352,f1(a.fan))}
     ${fan(985,420,52,true)}
     <rect class="sec" x="1090" y="372" width="42" height="96"/>
-    ${T(988,502,"0","vb")}${T(1057,500,"CFM","u")}
     ${T(1140,397,"Supply","dl2")}
     ${probe(1195,492,430)}${T(1160,527,f1(a.supplyAir))}${T(1235,523,"°F","u")}
   </svg>`;
@@ -696,7 +710,7 @@ async function refresh(){
   else if(TAB==="set"&&VIEW==="plan"){if(!planDirty()&&!PE)await loadPlan();return}
   else if(TAB==="set"){const [s]=await Promise.all([api("api/ahu/settings"),loadNow()]);SETS=s}
   else if(TAB==="chg"){CHG=await api("api/ahu/changes?days=90");if(!CHG.list&&!CHG.error)CHG.error="Couldn't load the changes."}
-  if(!(TAB==="now"&&VIEW==="values"&&$("[data-vq]")===document.activeElement))render();
+  if(!(TAB==="now"&&VIEW==="values"&&$("[data-vq]")===document.activeElement)&&!(document.activeElement&&document.activeElement.matches&&document.activeElement.matches("[data-run]")))render();
 }
 document.addEventListener("click",async ev=>{
   const t=ev.target;

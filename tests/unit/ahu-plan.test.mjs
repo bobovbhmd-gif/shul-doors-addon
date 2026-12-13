@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { req, engine, baseState } from "../helpers.mjs";
-const { planWeek, planDay, sameBands, regularFromUnit, clean, atText, STARTER } = req("./lib/ahuplan.js");
+const { planWeek, withRun, planDay, sameBands, regularFromUnit, clean, atText, STARTER } = req("./lib/ahuplan.js");
 const { createAhuWarm } = req("./lib/ahuwarm.js");
 
 const e = engine(baseState(), "2026-12-13 12:00");
@@ -168,4 +168,14 @@ test("warm up: minutes from turning on until the room reaches its set temperatur
   assert.deepEqual([l[0].reached, l[0].minutes, l[0].need], [null, 18, "heat"]);
   w.feed(snap(90, 3, 70));           // on, already between the set temperatures
   assert.equal(w.list().list[0].minutes, 0);
+});
+
+test("a quick turn on adds an on and off to that day only, and joins times it overlaps", () => {
+  const A = [1, 1, 1, 1, 1, 1, 1].map(Boolean), base = [{ hour: 3, min: 0, on: true, days: A }, { hour: 12, min: 0, on: false, days: A }];
+  const k = (l) => l.map((b) => `${b.on ? "on" : "off"} ${b.hour}:${String(b.min).padStart(2, "0")} ${b.days.map((x) => (x ? 1 : 0)).join("")}`);
+  assert.deepEqual(k(withRun(base, 2, 14 * 60 + 5, 14 * 60 + 35)), ["on 3:00 1111111", "off 12:00 1111111", "on 14:05 0010000", "off 14:35 0010000"]);
+  assert.deepEqual(k(withRun(base, 2, 11 * 60, 12 * 60 + 30)), ["on 3:00 1111111", "off 12:00 1101111", "off 12:30 0010000"], "runs past the off time");
+  assert.deepEqual(k(withRun(base, 2, 23 * 60, 1440)), ["on 3:00 1111111", "off 12:00 1111111", "on 23:00 0010000"], "past midnight it stays on into the next day");
+  assert.deepEqual(k(withRun(withRun(base, 2, 23 * 60, 1440), 3, 0, 30, false)), ["off 0:30 0001000", "on 3:00 1111111", "off 12:00 1111111", "on 23:00 0010000"]);
+  assert.deepEqual(k(withRun(base, 4, 5 * 60, 6 * 60)), k(base), "already on: nothing changes");
 });

@@ -138,4 +138,25 @@ function clean(p) {
   return { mode, regular, kinds };
 }
 
-module.exports = { planWeek, planDay, sameBands, regularFromUnit, clean, atText, ampm, DAY_KEYS, STARTER, WD, _t: { fits, minuteOf } };
+// A quick turn on: the unit's times with the unit on from minute a to b (b exclusive, up to 1440) on
+// unit day d (0 = Monday). The rest of that day, and the other days, run as before. A day with no
+// times keeps the state the day before ended with (as the unit does).
+function dayEvents(bands, d) { return bands.filter((b) => b.days && b.days[d]).map((b) => ({ min: b.hour * 60 + b.min, on: !!b.on })).sort((x, y) => x.min - y.min); }
+function endState(bands, d) { for (let k = 0; k < 7; k++) { const ev = dayEvents(bands, (d + 7 - k) % 7); if (ev.length) return ev[ev.length - 1].on; } return false; }
+// was: how the day before ended without the turn on (for the part of a turn on past midnight)
+function withRun(bands, d, a, b, was) {
+  const carry = endState(bands, (d + 6) % 7), ev = dayEvents(bands, d), on = new Array(1440);
+  let s = was == null ? carry : was, j = 0;
+  for (let m = 0; m < 1440; m++) { while (j < ev.length && ev[j].min === m) s = ev[j++].on; on[m] = s || (m >= a && m < b); }
+  const want = []; s = carry;
+  for (let m = 0; m < 1440; m++) if (on[m] !== s) { want.push({ min: m, on: on[m] }); s = on[m]; }
+  // the other days keep their times; this day gets the new ones
+  const out = bands.map((x) => ({ hour: x.hour, min: x.min, on: !!x.on, days: x.days.map((v, i) => (i === d ? false : !!v)) })).filter((x) => x.days.some(Boolean));
+  for (const e of want) {
+    const h = Math.floor(e.min / 60), mi = e.min % 60, f = out.find((x) => x.hour === h && x.min === mi && x.on === e.on);
+    if (f) f.days[d] = true; else { const days = [false, false, false, false, false, false, false]; days[d] = true; out.push({ hour: h, min: mi, on: e.on, days }); }
+  }
+  return out.sort((x, y) => x.hour * 60 + x.min - (y.hour * 60 + y.min) || (x.on === y.on ? 0 : x.on ? 1 : -1));
+}
+
+module.exports = { planWeek, withRun, planDay, sameBands, regularFromUnit, clean, atText, ampm, DAY_KEYS, STARTER, WD, _t: { fits, minuteOf, endState } };

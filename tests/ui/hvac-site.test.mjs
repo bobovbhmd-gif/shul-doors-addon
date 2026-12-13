@@ -138,17 +138,17 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   assert.equal(await page.locator("#back").isVisible(), false, "no way back into Shul Manager from the contractor's page");
   // the air diagram: running, so the air moves; the room, outside, the coil, the fan and the supply air
   assert.equal(await page.locator(".flow.run").count(), 1);
-  // the same places and labels as the unit's own main screen
-  assert.match(await page.locator(".flow").innerHTML(), /Exhaust[\s\S]*Closed[\s\S]*72\.4[\s\S]*Return[\s\S]*60\.3[\s\S]*Outside Air[\s\S]*100\.0[\s\S]*53\.8[\s\S]*Ambient[\s\S]*64\.6[\s\S]*90\.0[\s\S]*CFM[\s\S]*Supply[\s\S]*58\.5/);
-  assert.equal(await page.locator(".flow .fanc").count(), 2, "exhaust fan and supply fan, as on the unit");
-  // the supply fan turns while it runs; the exhaust fan (this unit has none) stays still
-  assert.equal(await page.locator(".flow .blades").nth(1).evaluate((g) => getComputedStyle(g).animationName), "hvspin");
-  assert.equal(await page.locator(".flow .blades").nth(0).evaluate((g) => getComputedStyle(g).animationName), "none");
-  // the dampers' blades turn with them: fresh air 100% open (along the air), exhaust shut (across), room air 60% in between
+  // the unit's own main screen, without the parts this unit doesn't have (exhaust, wheel, 0.0 sensors)
+  const svg = await page.locator(".flow").innerHTML();
+  assert.match(svg, /72\.4[\s\S]*Return[\s\S]*60\.3[\s\S]*Outside Air[\s\S]*100\.0[\s\S]*53\.8[\s\S]*Ambient[\s\S]*64\.6[\s\S]*90\.0[\s\S]*Supply[\s\S]*58\.5/);
+  assert.doesNotMatch(svg, /Exhaust|Closed|CFM|>0\.0</);
+  assert.equal(await page.locator(".flow .fanc").count(), 1, "only the supply fan");
+  assert.equal(await page.locator(".flow .blades").nth(0).evaluate((g) => getComputedStyle(g).animationName), "hvspin", "it turns while the unit runs");
+  // the dampers' blades turn with them: room air 60% in between, fresh air 100% open (along the air)
   const turns = await page.locator(".flow ellipse.bl").evaluateAll((els) => els.map((e) => +e.getAttribute("transform").match(/rotate\(([\d.]+)/)[1]));
-  assert.deepEqual(turns.slice(0, 4), [90, 90, 90, 90], "exhaust damper shut");
-  assert.ok(turns.slice(4, 8).every((t) => Math.abs(t - 125.7) < 0.2), "room air damper 60% open: " + turns.slice(4, 8));
-  assert.deepEqual(turns.slice(8, 12), [0, 0, 0, 0], "fresh air damper fully open");
+  assert.equal(turns.length, 8);
+  assert.ok(turns.slice(0, 4).every((t) => Math.abs(t - 125.7) < 0.2), "room air damper 60% open: " + turns.slice(0, 4));
+  assert.deepEqual(turns.slice(4, 8), [0, 0, 0, 0], "fresh air damper fully open");
   assert.match(await page.locator("#main").innerText(), /Cooling[\s\S]*72\.4°[\s\S]*Fans and dampers[\s\S]*Supply fan/i);
   await page.screenshot({ path: path.join(SHOTS, "contractor-now.png"), fullPage: true });
   await page.click('[data-tab="comp"]');
@@ -394,6 +394,41 @@ test("the week plan: special days and the regular week set on a phone, shown, th
   const r = await page.request.post(`http://127.0.0.1:${outPort}/api/ahu/plan`, { data: { plan: { mode: "off" } }, headers: { "cf-access-jwt-assertion": token("joe@example.com") } });
   assert.equal(r.status(), 403);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("turn on for a while: one drop-down on Now, written to the unit, then back to the schedule", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  const dialogs = []; page.on("dialog", (d) => { dialogs.push(d.message()); d.accept(); });
+  const H = { "x-remote-user-name": "Tester" };
+  await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), ...H } }));
+  const get = async (p) => (await page.request.get(`http://127.0.0.1:${port}${p}`, { headers: H })).json();
+  const key = (b) => `${b.hour}:${b.min}:${b.on}:${b.days.join("")}`;
+  const before = (await get("/api/ahu")).bands.map(key).sort();
+  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.waitForSelector("[data-run]");
+  assert.match(await page.locator("[data-run] option").first().innerText(), /Turn on for/);
+  await page.screenshot({ path: path.join(SHOTS, "hvac-turn-on.png") });
+  await page.selectOption("[data-run]", "30");
+  await page.waitForFunction(() => /On until/.test(document.querySelector("[data-run] option")?.textContent || ""));
+  assert.match(dialogs.pop(), /on now for 30 minutes/);
+  const a = await get("/api/ahu");
+  assert.equal(a.run.minutes, 30);
+  assert.notDeepEqual(a.bands.map(key).sort(), before, "the unit has an extra on and off today");
+  assert.ok(a.bands.some((b) => b.on && b.days.filter(Boolean).length === 1), "an on time for today only");
+  await page.selectOption("[data-run]", "stop");
+  await page.waitForFunction(() => /Turn on for/.test(document.querySelector("[data-run] option")?.textContent || ""));
+  const b = await get("/api/ahu");
+  assert.equal(b.run, null);
+  const plan = await get("/api/ahu/plan");
+  assert.deepEqual(b.bands.map(key).sort(), plan.plan.mode === "live" ? plan.week.bands.map(key).sort() : before, "back to the schedule");
+  const ch = await get("/api/ahu/changes");
+  assert.match(ch.list.map((c) => c.where).join("|"), /turn on for 30 minutes/);
+  // the contractor without settings rights can't
+  const r = await page.request.post(`http://127.0.0.1:${outPort}/api/ahu/run`, { data: { minutes: 30 }, headers: { "cf-access-jwt-assertion": token("sam@example.com") } });
+  assert.equal(r.status(), 403);
   assert.deepEqual(errors, []);
   await page.close();
 });
