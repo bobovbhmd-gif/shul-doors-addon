@@ -224,7 +224,7 @@ let TAB="now";try{const t=sessionStorage.getItem("hvtab");if(TABS.some(x=>x[0]==
 function frame(){
   $("#back").hidden=!!HV.outside;
   $("#who").textContent=HV.name||"";
-  $("#units").innerHTML=`<button class="unit on" type="button" aria-pressed="true">${esc(HV.unit.name)}${HV.unit.tag?" · "+esc(HV.unit.tag):""}</button><button class="unit" type="button" disabled title="Not on the network yet">Gas unit · RTU-C1 (not connected yet)</button>`;
+  $("#units").innerHTML=`<button class="unit on" type="button" aria-pressed="true">${esc(HV.unit.name)}${HV.unit.tag?" · "+esc(HV.unit.tag):""}</button><button class="unit" type="button" disabled title="Not on the network yet">${esc(HV.unit2?HV.unit2.name:"Gas unit")} · ${esc(HV.unit2?HV.unit2.tag:"RTU-C1")} (not connected yet)</button>`;
   $("#tabs").innerHTML=TABS.map(([k,l])=>`<button type="button" data-tab="${k}" class="${k===TAB?"on":""}" aria-current="${k===TAB?"page":"false"}">${ICONS[k]}<span>${l}</span></button>`).join("");
 }
 function go(t){TAB=t;VIEW="";try{sessionStorage.setItem("hvtab",t)}catch{}frame();render();window.scrollTo(0,0)}
@@ -397,6 +397,7 @@ function setHtml(){
     <div class="warnbox">These change how the unit runs. Change them only if you know what they do. Each one asks you to confirm twice.</div>
     <div class="card">${adv.map(setRow).join("")}</div>
   </details>
+  ${HV.sched?`<h2>Unit names</h2><div class="card"><button class="row" type="button" data-uname="ahu"><span class="k"><b>${esc(HV.unit.name)}</b><span>${esc(HV.unit.tag)}</span></span><span class="chev"></span></button><button class="row" type="button" data-uname="rtu"><span class="k"><b>${esc(HV.unit2?HV.unit2.name:"Gas unit")}</b><span>${esc(HV.unit2?HV.unit2.tag:"RTU-C1")}</span></span><span class="chev"></span></button></div>`:""}
   ${SETS.list.some(x=>!x.sure)?`<p class="note">"Not yet checked" means the name was matched from the unit's setup screens and points list, but no change was checked on the unit's own screen yet.</p>`:""}`;
 }
 let ADV_OPEN=false;
@@ -705,6 +706,32 @@ document.addEventListener("change",ev=>{
 });
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&PE){PE=null;psheet()}});
 async function loadPlan(){const [p,w]=await Promise.all([api("api/ahu/plan"),api("api/ahu/warmup")]);PL=p;WARM=w;if(VIEW==="plan")render()}
+// renaming a unit (super admins): a small sheet with the name
+let UN=null;
+function unSheet(){
+  const old=$(".sheet-bg");if(old)old.remove();if(window.vvMeasure)vvMeasure();
+  if(!UN)return;
+  const bg=document.createElement("div");bg.className="sheet-bg";
+  bg.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="Unit name"><div class="grab"></div>
+    <h3>Name for ${esc(UN.k==="ahu"?HV.unit.tag:"RTU-C1")}</h3><div class="u">Shown on this page and in texts</div>
+    <input class="search" style="margin:14px 0 0" id="unin" maxlength="40" value="${esc(UN.v)}" aria-label="Name">
+    ${UN.err?`<div class="err">${esc(UN.err)}</div>`:""}
+    <div class="sbtns"><button class="btn" type="button" data-unclose>Cancel</button><button class="btn pri" type="button" data-unsave>Save</button></div></div>`;
+  document.body.appendChild(bg);const i=$("#unin");if(i)i.focus();
+}
+document.addEventListener("click",async ev=>{
+  const t=ev.target,u=t.closest("[data-uname]");
+  if(u){const k=u.dataset.uname;UN={k,v:k==="ahu"?HV.unit.name:(HV.unit2?HV.unit2.name:"Gas unit"),err:""};unSheet();return}
+  if(!UN)return;
+  if(t.closest("[data-unclose]")||t.classList.contains("sheet-bg")){UN=null;unSheet();return}
+  if(t.closest("[data-unsave]")){
+    const v=($("#unin").value||"").trim();if(!v){UN.err="Type a name.";unSheet();return}
+    const names={ahu:UN.k==="ahu"?v:HV.unit.name,rtu:UN.k==="rtu"?v:(HV.unit2?HV.unit2.name:"Gas unit")};
+    const r=await api("api/ahu/names",names);
+    if(!r.ok){UN.err=r.error||"Didn't save.";unSheet();return}
+    HV.unit.name=names.ahu;HV.unit2={...(HV.unit2||{tag:"RTU-C1"}),name:names.rtu};UN=null;unSheet();frame();render();toast("Saved.");
+  }
+});
 let PRINTING=false;
 // ---------- render and events ----------
 function render(){
