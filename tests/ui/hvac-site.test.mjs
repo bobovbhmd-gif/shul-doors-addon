@@ -432,3 +432,20 @@ test("turn on for a while: one drop-down on Now, written to the unit, then back 
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("a super admin renames the units; the names show at the top and stay", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
+  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.click('[data-tab="set"]');
+  await page.click('[data-uname="ahu"]'); await page.fill("#unin", "North side"); await page.click("[data-unsave]");
+  await page.click('[data-uname="rtu"]'); await page.fill("#unin", "South side"); await page.click("[data-unsave]");
+  await page.reload(); await page.waitForSelector("#units .unit");
+  assert.match(await page.locator("#units").innerText(), /North side · AHU-2B[\s\S]*South side · RTU-C1/);
+  await page.screenshot({ path: path.join(SHOTS, "hvac-unit-names.png") });
+  const r = await page.request.post(`http://127.0.0.1:${outPort}/api/ahu/names`, { data: { ahu: "x" }, headers: { "cf-access-jwt-assertion": token("joe@example.com") } });
+  assert.equal(r.status(), 403, "a contractor can't rename");
+  assert.deepEqual(errors, []);
+  await page.close();
+});

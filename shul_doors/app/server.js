@@ -709,7 +709,7 @@ async function ahuStatusText() {
     if (n) next = ` Next it turns ${n.on ? "on" : "off"} ${n.k === 0 ? "at" : n.k === 1 ? "tomorrow at" : "in " + n.k + " days at"} ${n.t}.`;
   } catch { /* no times */ }
   const r = ahuRunActive() ? ` Turned on by ${state.ahuRun.by} until ${fmtNY(state.ahuRun.until)}.` : "";
-  return `Mikva air handler: ${on ? (a.statusText || "on").toLowerCase() : "off"}. Room ${d(a.returnAir)}, humidity ${a.roomRH == null ? "?" : Math.round(a.roomRH) + "%"}, kept between ${d(a.roomHeatTarget)} and ${d(a.roomTarget)}. Outside ${d(a.outside)}.${r}${next}`;
+  return `${((state.ahuNames || {}).ahu) || "Mikva air handler"}: ${on ? (a.statusText || "on").toLowerCase() : "off"}. Room ${d(a.returnAir)}, humidity ${a.roomRH == null ? "?" : Math.round(a.roomRH) + "%"}, kept between ${d(a.roomHeatTarget)} and ${d(a.roomTarget)}. Outside ${d(a.outside)}.${r}${next}`;
 }
 const ahuTextApi = {
   canSee: (u) => ahu.configured() && !!u && !u.textOnly && (u.role === "Super admin" || !!(u.can || {}).mtview || !!(u.can || {}).ahurun),
@@ -781,6 +781,13 @@ async function ahuShared(req, res, p, u, who) {
     const b = (await readBody(req)) || {};
     const r = b.stop ? await ahuRunEnd(who.name, who.where) : await ahuRunStart(b.minutes, who.name, who.where);
     return send(res, r.ok ? 200 : 400, { ...r, run: ahuRunActive() ? { until: state.ahuRun.until, by: state.ahuRun.by, minutes: state.ahuRun.minutes } : null });
+  }
+  if (req.method === "POST" && p === "/api/ahu/names") {
+    if (!who.sched) return send(res, 403, { error: "Only a super admin can rename the units." });
+    const b = (await readBody(req)) || {}, clip = (x) => String(x || "").replace(/[<>]/g, "").trim().slice(0, 40);
+    state.ahuNames = { ahu: clip(b.ahu), rtu: clip(b.rtu) };
+    backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version });
+    return send(res, 200, { ok: true, names: state.ahuNames });
   }
   if (req.method === "GET" && p === "/api/ahu/warmup") return send(res, 200, ahuWarm.list(Math.min(400, Math.max(1, +u.searchParams.get("n") || 30))));
   if (req.method === "GET" && p === "/api/ahu/changes") return send(res, 200, { list: ahuChg.list(Math.min(400, Math.max(1, +u.searchParams.get("days") || 30))) });
@@ -1796,7 +1803,7 @@ function contractorOf(email) {
 const HVAC_NO = (title, text) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mikva HVAC</title><body style="font:17px -apple-system,Segoe UI,Roboto,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f5f7;color:#1d1d1f"><div style="max-width:420px;padding:32px;text-align:center"><div style="font-size:44px">🔒</div><h1 style="font-size:24px;margin:12px 0 8px">${title}</h1><p style="color:#6e6e73;line-height:1.5">${text}</p></div></body>`;
 function hvacPage(who, outside) {
   const html = fs.readFileSync(path.join(__dirname, "public", "hvac.html"), "utf8");
-  const boot = `<script>window.__HV=${JSON.stringify({ name: who.name, write: !!who.write, sched: !!who.sched, outside: !!outside, unit: { name: "Mikva air handler", tag: "AHU-2B", model: opts.ahu_model || "", serial: opts.ahu_serial || "" }, version: ADDON_VER }).replace(/</g, "\\u003c")};</script>`;
+  const boot = `<script>window.__HV=${JSON.stringify({ name: who.name, write: !!who.write, sched: !!who.sched, outside: !!outside, unit: { name: ((state.ahuNames || {}).ahu) || "Mikva air handler", tag: "AHU-2B", model: opts.ahu_model || "", serial: opts.ahu_serial || "" }, unit2: { name: ((state.ahuNames || {}).rtu) || "Gas unit", tag: "RTU-C1" }, version: ADDON_VER }).replace(/</g, "\\u003c")};</script>`;
   return html.replace("<script>", boot + "<script>");
 }
 async function contractorSite(req, res, p, u) {
