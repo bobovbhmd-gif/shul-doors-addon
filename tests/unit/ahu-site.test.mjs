@@ -112,7 +112,7 @@ test("the change log: who changed what, not counted twice, and changes made at t
   // a refused change that changed nothing isn't a change
   assert.equal(C.wrote({ key: "saFan", before: 80, after: 80, ok: false, by: "Joe", where: "Contractor page", error: "refused" }), null);
   // readings with no setting changes, or a missing reading, find nothing
-  assert.deepEqual(C.detect(null, { 485: 1 }), []);
+  assert.deepEqual(C.detect(null, { 485: 725 }), []);
   assert.deepEqual(C.detect({ 100: 1 }, { 100: 2 }), []);
   const l = C.list(30);
   assert.deepEqual(l.map((x) => [x.name, x.fromText, x.toText, x.by, x.where]), [["Supply fan speed", "90%", "80%", "", "At the unit"], ["Room cooling", "73.0°", "72.5°", "Joe", "Contractor page"]]);
@@ -120,6 +120,22 @@ test("the change log: who changed what, not counted twice, and changes made at t
   const g = C.detect({ 485: 700 }, { 485: 725 }, Date.now() + 20 * 60e3);
   assert.equal(g.length, 1);
   assert.equal(showVal(SETTINGS.find((x) => x.key === "mode"), 2), "Auto");
+});
+
+test("the change log: a change is still found when a reading in between missed that part of the unit, or after a restart", () => {
+  const d = tmp(), file = path.join(d, "c.jsonl");
+  let C = createAhuChanges({ file });
+  assert.deepEqual(C.detect(null, { 578: 900, 634: 950 }), []);              // first reading: nothing to compare yet
+  assert.equal(C.detect({ 578: 900, 634: 950 }, { 578: 850, 634: 650 }).length, 2);   // changed at the unit
+  assert.deepEqual(C.detect({ 578: 850, 634: 650 }, {}), []);               // that part didn't answer
+  const back = C.detect({}, { 578: 900, 634: 950 });                         // put back: still found
+  assert.deepEqual(back.map((x) => [x.name, x.fromText, x.toText]), [["Supply fan speed", "85%", "90%"], ["Return air damper", "65%", "95%"]]);
+  // a restart: the last known values come from disk
+  C = createAhuChanges({ file });
+  const r = C.detect(null, { 578: 800, 634: 950 });
+  assert.deepEqual(r.map((x) => [x.name, x.fromText, x.toText]), [["Supply fan speed", "90%", "80%"]]);
+  // a setting seen for the first time (newly added to Shul Manager) isn't a change
+  assert.deepEqual(C.detect({ 578: 800 }, { 578: 800, 485: 730 }), []);
 });
 
 // a made up day: the unit on 6:00 to 9:00 cooling, a reading every 2 minutes from 5:00 to 10:00
