@@ -179,7 +179,7 @@ details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .stephd .stepn{flex:none;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-weight:700;font-size:15px}
 .stephd b{display:block;font-size:17px}.stephd span span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
 .sublab{font-size:13px;font-weight:600;color:var(--muted);margin:12px 4px 6px}
-.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}.tag.ok{background:var(--ok-soft);color:var(--ok)}
 @media print{
   body{background:#fff;color:#000;padding:0;font-size:11px}
   header.top,nav.tabs,.noprint,.toast{display:none!important}
@@ -407,7 +407,8 @@ async function runPick(v){
   RUNBUSY=false;await loadNow();render();CHG=null;
   toast(r.ok?(v==="stop"?"Back to the schedule.":r.text||"Turned on."):(r.error||"It didn't work."));
 }
-document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-run]")&&t.value)runPick(t.value)});
+document.addEventListener("change",async ev=>{const t=ev.target;
+  if(t.matches("[data-ckauto]")){const on=t.checked,r=await api("api/ahu/clockauto",{on});if(!r.ok){t.checked=!on;toast(r.error||"Didn't save.");return}toast(on?"The unit's clock will be set right by itself.":"The automatic clock fix is off.");await loadNow();render();return}if(t.matches("[data-run]")&&t.value)runPick(t.value)});
 function nowHtml(){
   const a=NOW;
   if(!a)return `<div class="sk">Loading…</div>`;
@@ -511,12 +512,16 @@ function valuesHtml(){
   if(VALS.error&&!(VALS.regs||[]).length)return head+`<div class="err">${esc(VALS.error)}</div>`;
   const q=VQ.trim().toLowerCase();
   const all=VALS.regs||[],named=all.filter(r=>r.name).length;
-  const list=all.filter(r=>(VF==="all"||(VF==="named")===!!r.name)&&(!q||String(r.name||"").toLowerCase().includes(q)||String(r.a).includes(q)));
+  const mk=!!(VALS.mark&&VALS.mark.t);if(VF==="mark"&&!mk)VF="all";
+  const list=all.filter(r=>(VF==="all"||(VF==="mark"?r.was!==undefined:(VF==="named")===!!r.name))&&(!q||String(r.name||"").toLowerCase().includes(q)||String(r.a).includes(q)));
   const kind={h:"Register",i:"Input",c:"Coil",d:"Input bit"};
   const opt=(v,t)=>`<option value="${v}"${VF===v?" selected":""}>${t}</option>`;
-  return head+`<div class="vbar"><input class="search" type="search" placeholder="Name or number" value="${esc(VQ)}" data-vq aria-label="Search the values"><select class="search" data-vf aria-label="Show">${opt("all",`All (${all.length})`)}${opt("named",`Named (${named})`)}${opt("unnamed",`No name yet (${all.length-named})`)}</select></div>
-  <div class="card">${list.slice(0,400).map(r=>`<div class="row"><span class="k"><b>${r.name?esc(r.name):`<span style="color:var(--muted)">No name yet</span>`}</b><span>${kind[r.k]} ${r.a}${r.n?` · changed ${r.n} times, ${SCALE(r)?r.min/10+" to "+r.max/10:r.min+" to "+r.max}`:""}</span></span><span class="v">${SCALE(r)?r.v/10:r.v}</span></div>`).join("")||`<div class="row"><span class="k">Nothing matches.</span></div>`}</div>
-  <p class="note">Numbers are as the controller sends them, divided by 10 for registers. Read ${VALS.at?fmtT(VALS.at):""}.</p>`;
+  const top=`<div class="vbar"><input class="search" type="search" placeholder="Name or number" value="${esc(VQ)}" data-vq aria-label="Search the values"><select class="search" data-vf aria-label="Show">${opt("all",`All (${all.length})`)}${opt("named",`Named (${named})`)}${opt("unnamed",`No name yet (${all.length-named})`)}${mk?opt("mark",`Moved since the mark (${all.filter(r=>r.was!==undefined).length})`):""}</select></div>
+  ${HV.sched?`<div class="card" style="margin:10px 0"><div class="row" style="display:block"><div class="sub" style="margin-bottom:8px">${mk?`Marked at ${fmtT(VALS.mark.t)}. Change one thing on the unit's own screen, then see what moved.`:"To find which value is which: Mark now, change one thing on the unit's own screen, then see what moved."}</div>
+    <div style="display:flex;gap:8px"><button class="btn pri" type="button" data-vmark style="flex:1">${mk?"Mark again":"Mark now"}</button>${mk?`<button class="btn" type="button" data-vclear style="flex:1">Clear the mark</button>`:""}</div></div></div>`:""}`;
+  const sc=(r,v)=>SCALE(r)?v/10:v,tag=HV.sched?"button":"div",nm=r=>HV.sched?` type="button" data-vname="${r.k}${r.a}"`:"";
+  return head+top+`<div class="card">${list.slice(0,400).map(r=>`<${tag} class="row"${nm(r)}><span class="k"><b>${r.name?esc(r.name):`<span style="color:var(--muted)">No name yet</span>`}${r.ok?`<span class="tag ok">Checked</span>`:""}</b><span>${kind[r.k]} ${r.a}${r.was!==undefined?` · was ${sc(r,r.was)} at the mark`:""}${r.n?` · changed ${r.n} times, ${sc(r,r.min)} to ${sc(r,r.max)}`:""}</span></span><span class="v">${sc(r,r.v)}</span>${HV.sched?`<span class="chev"></span>`:""}</${tag}>`).join("")||`<div class="row"><span class="k">Nothing matches.</span></div>`}</div>
+  <p class="note">Numbers are as the controller sends them, divided by 10 for registers. Read ${VALS.at?fmtT(VALS.at):""}.</p>${HV.sched?`<p class="note"><a href="api/ahu/log.csv?days=30" download data-vcsv>Download the readings log (30 days)</a></p>`:""}`;
 }
 // ---------- Compressors ----------
 const CROWS=[["suctionPsi","Suction pressure",psi],["dischargePsi","Discharge pressure",psi],["suctionTemp","Suction temperature",deg],["dischargeTemp","Discharge temperature",deg],["superheat","Superheat",deg],["condensingTemp","Condensing temperature",deg],["condenserTemp","Condenser temperature",deg],["speed","Compressor speed",pc],["demand","Compressor demand",pc],["freq","Compressor frequency",num],["condFan","Condenser fan",pc],["eev","Expansion valve (EEV)",pc],["reheat","Reheat valve",pc]];
@@ -580,7 +585,15 @@ function setListHtml(adv){
 // the Schedule tab: the week plan, the unit's own times, and the clock that runs them
 function schTabHtml(){
   return `${planRow()}${schHtml()}
-  <h2>Unit clock</h2><div class="card">${NOW&&NOW.ok&&NOW.clockOff!=null?clockLine(NOW):`<div class="row"><span class="k"><b>${NOW&&!NOW.ok?esc(NOW.error||"The unit didn't answer."):"Loading…"}</b></span></div>`}</div>`;
+  <h2>Unit clock</h2><div class="card">${NOW&&NOW.ok&&NOW.clockOff!=null?clockLine(NOW)+(HV.sched?clockTools(NOW):""):`<div class="row"><span class="k"><b>${NOW&&!NOW.ok?esc(NOW.error||"The unit didn't answer."):"Loading…"}</b></span></div>`}</div>`;
+}
+// super admins: set the unit's clock to the real time, and let it be set right by itself
+let CKBUSY=false;
+function clockTools(a){
+  const cf=a.clockFix||{},tested=!!(cf.test&&cf.test.ok),bad=a.clockOff!=null&&Math.abs(a.clockOff)>5;
+  return `<div class="row" style="display:block"><button class="btn${bad?" pri":""}" type="button" data-ckset style="width:100%"${CKBUSY?" disabled":""}>${CKBUSY?"Setting the clock…":"Set unit clock now"}</button>
+    <label class="ack" style="margin-top:10px;display:flex;gap:10px;align-items:flex-start${tested?"":";opacity:.55"}"><input type="checkbox" data-ckauto${cf.auto?" checked":""}${tested?"":" disabled"} style="margin-top:3px"> <span>Set it right by itself when it's more than 5 minutes off</span></label>
+    ${tested?"":`<p class="note" style="margin:6px 0 0">Press Set unit clock now once and check the unit's own screen first. Then this can be turned on.</p>`}</div>`;
 }
 let ADV_OPEN=false;
 // ---------- the unit's own on and off times ----------
@@ -1096,6 +1109,29 @@ document.addEventListener("click",async ev=>{
     HV.unit.name=names.ahu;HV.unit2={...(HV.unit2||{tag:"RTU-C1"}),name:names.rtu};UN=null;unSheet();frame();render();toast("Saved.");
   }
 });
+// name a value (super admins): what it is, and whether it was checked against the unit's own screen
+let VN=null;
+function vnSheet(){
+  const old=$(".sheet-bg");if(old)old.remove();if(window.vvMeasure)vvMeasure();
+  if(!VN)return;
+  const kind={h:"Register",i:"Input",c:"Coil",d:"Input bit"},bg=document.createElement("div");bg.className="sheet-bg";
+  bg.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="Name a value"><div class="grab"></div>
+    <h3>${kind[VN.k]} ${VN.a}</h3><div class="u">A plain name, as on the unit's points list</div>
+    <input class="search" style="margin:14px 0 0" id="vnin" maxlength="60" value="${esc(VN.name)}" aria-label="Name">
+    <label class="ack" style="margin-top:12px;display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="vnok"${VN.ok?" checked":""} style="margin-top:3px"> <span>Checked against the unit's own screen</span></label>
+    ${VN.err?`<div class="err">${esc(VN.err)}</div>`:""}
+    <div class="sbtns"><button class="btn" type="button" data-vnclose>Cancel</button><button class="btn pri" type="button" data-vnsave>Save</button></div></div>`;
+  document.body.appendChild(bg);const i=$("#vnin");if(i)i.focus();
+}
+document.addEventListener("click",async ev=>{
+  const t=ev.target;if(!VN)return;
+  if(t.closest("[data-vnclose]")||t.classList.contains("sheet-bg")){VN=null;vnSheet();return}
+  if(t.closest("[data-vnsave]")){
+    const r=await api("api/ahu/label",{k:VN.k,a:VN.a,name:($("#vnin").value||"").trim(),ok:$("#vnok").checked});
+    if(!r.ok){VN.err=r.error||"Didn't save.";vnSheet();return}
+    VN=null;vnSheet();VALS=await api("api/ahu/values");render();toast("Saved.");
+  }
+});
 let PRINTING=false;
 // ---------- render and events ----------
 function render(){
@@ -1127,6 +1163,11 @@ document.addEventListener("click",async ev=>{
   const sr=t.closest("[data-strange]");if(sr){ST.range=sr.dataset.strange;if(ST.range!=="day")ST.date=null;ST.data=null;render();await loadStats();render();return}
   const sd=t.closest("[data-stday]");if(sd){const today=nyDate();ST.date=addDays(ST.date||today,+sd.dataset.stday);if(ST.date>today)ST.date=today;ST.data=null;render();await loadStats();render();return}
   const sday=t.closest(".stc .hit[data-day]");if(sday){ST.range="day";ST.date=sday.dataset.day;ST.data=null;const tp=$(".sttip");if(tp)tp.style.display="none";render();window.scrollTo(0,0);await loadStats();render();return}
+  if(t.closest("[data-ckset]")){if(CKBUSY)return;if(!confirm("Set the air handler's clock to the real time now? Watch the unit's own screen to see the clock change."))return;
+    CKBUSY=true;render();const r=await api("api/ahu/clock",{});CKBUSY=false;toast(r.ok?"The unit's clock is set. Check its own screen too.":(r.error||"Couldn't set the clock."));await loadNow();render();return}
+  if(t.closest("[data-vmark]")){const r=await api("api/ahu/mark",{});if(!r.ok){toast(r.error||"Couldn't mark.");return}VALS=await api("api/ahu/values");VF="mark";render();toast("Marked. Now change one thing on the unit's own screen.");return}
+  if(t.closest("[data-vclear]")){await api("api/ahu/mark",{clear:true});VALS=await api("api/ahu/values");VF="all";render();return}
+  const vn=t.closest("[data-vname]");if(vn){const k=vn.dataset.vname[0],a=+vn.dataset.vname.slice(1),r=(VALS.regs||[]).find(x=>x.k===k&&x.a===a)||{};VN={k,a,name:r.name||"",ok:!!r.ok,err:""};vnSheet();return}
   const ed=t.closest("[data-edit]");if(ed){openEd(ed.dataset.edit);return}
   const bd=t.closest("[data-band]");if(bd){openBand(+bd.dataset.band);return}
   if(t.closest("[data-addband]")){openBand(null);return}
@@ -1159,7 +1200,8 @@ document.addEventListener("input",ev=>{
   if(t.id==="rf"){RF=t.value;return}
   if(t.id==="rt"){RT=t.value;return}
 });
-document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render();if(t.matches("[data-vf]")){VF=t.value;render()}if(t.matches("[data-bza]")&&BED){BED.za=t.value;bsheet()}if(t.matches("[data-bzba]")&&BED){BED.zo=Math.abs(BED.zo)*(+t.value)}});
+document.addEventListener("change",async ev=>{const t=ev.target;
+  if(t.matches("[data-ckauto]")){const on=t.checked,r=await api("api/ahu/clockauto",{on});if(!r.ok){t.checked=!on;toast(r.error||"Didn't save.");return}toast(on?"The unit's clock will be set right by itself.":"The automatic clock fix is off.");await loadNow();render();return}if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render();if(t.matches("[data-vf]")){VF=t.value;render()}if(t.matches("[data-bza]")&&BED){BED.za=t.value;bsheet()}if(t.matches("[data-bzba]")&&BED){BED.zo=Math.abs(BED.zo)*(+t.value)}});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ED){ED=null;sheet()}if(ev.key==="Escape"&&BED){BED=null;bsheet()}});
 frame();render();refresh();
 setInterval(()=>{if(onScreen()&&(TAB==="now"||(TAB==="set"&&VIEW==="comp"))&&!ED)refresh()},30000);

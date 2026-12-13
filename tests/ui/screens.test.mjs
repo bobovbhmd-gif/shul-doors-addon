@@ -36,6 +36,8 @@ before(async () => {
       rule({ id: 3, no: 3, name: "Wedding", doors: ["g:main"], inc: { fest: ["type:Wedding"] }, start: clock("17:00"), end: clock("01:00"), mode: "Card" }),
     ],
   });
+  // mikva staff (not a super admin) still get the air handler card; super admins get the full page in a frame
+  st.users = [...st.users, { name: "Mikva Staff", role: "Restricted", perm: {}, sched: "none", can: { mtview: true } }];
   fs.writeFileSync(path.join(data, "state.json"), JSON.stringify(st));
   fs.writeFileSync(path.join(data, "options.json"), JSON.stringify({ mode: "practice" }));
   let textPort; [port, textPort] = await freePorts(2);
@@ -51,9 +53,9 @@ after(async () => { await browser?.close(); srv?.kill(); ha?.close(); if (data) 
 
 // Home Assistant adds the signed in user's name to requests to the box only. Doing the same here:
 // sending it to other sites too (Google Fonts) makes the browser refuse those requests.
-async function newPage(w, h) {
+async function newPage(w, h, who = "Tester") {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
-  await page.route(`http://127.0.0.1:${port}/**`, (route) => route.continue({ headers: { ...route.request().headers(), "x-remote-user-name": "Tester" } }));
+  await page.route(`http://127.0.0.1:${port}/**`, (route) => route.continue({ headers: { ...route.request().headers(), "x-remote-user-name": who } }));
   return page;
 }
 
@@ -249,8 +251,8 @@ test("Mikva temperature: a special day saves from the Save button at the bottom 
   await page.close();
 });
 
-test("Mikva air handler tab: readings, a failed sensor says No reading, on/off times in clock order (phone)", async () => {
-  const page = await newPage(390, 844);
+test("Mikva air handler tab for mikva staff: readings, a failed sensor says No reading, on/off times in clock order (phone)", async () => {
+  const page = await newPage(390, 844, "Mikva Staff");
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route(`http://127.0.0.1:${port}/api/ahu`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, at: Date.now(), supplyAir: 58.5, returnAir: 72.4, afterCoil: 60.3, outside: null,
     bands: [{ n: 1, hour: 3, min: 0, on: true }, { n: 2, hour: 19, min: 0, on: false }, { n: 3, hour: 16, min: 0, on: true }] }) }));
@@ -269,124 +271,48 @@ test("Mikva air handler tab: readings, a failed sensor says No reading, on/off t
   await page.close();
 });
 
-test("Air handler: humidity, status, a clock 6 hours ahead, Set unit clock now, then the automatic fix (phone)", async () => {
-  const page = await newPage(390, 844);
+test("Air handler for mikva staff: the unit's clock 6 hours ahead shows, with no buttons to set it (phone)", async () => {
+  const page = await newPage(390, 844, "Mikva Staff");
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
-  let set = false, auto = null;
-  const data = () => ({ ok: true, at: Date.now(), supplyAir: 61, returnAir: 79.9, afterCoil: 68.3, outside: 46.2, roomRH: 24.9, outsideRH: 51.3, roomTarget: 73, fan: set ? 90 : 0,
-    status: set ? 3 : 5, statusText: set ? "Cooling" : "Off", clock: set ? { y: 2026, mo: 12, d: 12, h: 10, mi: 20, s: 0 } : { y: 2026, mo: 12, d: 12, h: 16, mi: 20, s: 0 },
-    clockOff: set ? 0 : 360, clockFix: { auto: !!auto, test: set ? { at: Date.now(), ok: true } : null }, bands: [] });
-  await page.route(`http://127.0.0.1:${port}/api/ahu`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(data()) }));
-  await page.route(`http://127.0.0.1:${port}/api/ahu/clock`, (r) => { set = true; r.fulfill({ contentType: "application/json", body: '{"ok":true}' }); });
-  await page.route(`http://127.0.0.1:${port}/api/ahu/clockauto`, (r) => { auto = JSON.parse(r.request().postData()).on; r.fulfill({ contentType: "application/json", body: '{"ok":true}' }); });
-  page.on("dialog", (d) => d.accept());
+  await page.route(`http://127.0.0.1:${port}/api/ahu`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, at: Date.now(), supplyAir: 61, returnAir: 79.9, afterCoil: 68.3, outside: 46.2, roomRH: 24.9, outsideRH: 51.3, roomTarget: 73, fan: 0,
+    status: 5, statusText: "Off", clock: { y: 2026, mo: 12, d: 12, h: 16, mi: 20, s: 0 }, clockOff: 360, clockFix: { auto: false, test: null }, bands: [] }) }));
   await page.goto(`http://127.0.0.1:${port}/`);
   await page.waitForFunction(() => typeof showTab === "function");
   await page.evaluate(() => { showTab("mair"); });
   await page.waitForSelector(".ahu-ck");
-  let t = await page.locator(".ahu").innerText();
+  const t = await page.locator(".ahu").innerText();
   assert.match(t, /Room humidity\s*25\s*%/);
-  assert.match(t, /Keeps the room at 73\.0°/);   // no heating setpoint read: just the cooling one
-  assert.match(t, /Outside humidity\s*51\s*%/);
-  assert.match(t, /\bOff\b/);
   assert.match(t, /4:20 PM, Dec 12/);
   assert.match(t, /6 hours ahead\./);
-  assert.equal(await page.locator("[data-ahcauto]").isDisabled(), true, "no automatic fix before the button worked once");
-  await page.screenshot({ path: new URL("../screens/air-handler-clock-ahead.png", import.meta.url).pathname, fullPage: true });
-  await page.click("[data-ahclock]");
-  await page.waitForFunction(() => /On time/.test(document.querySelector(".ahu-ck")?.innerText || ""));
-  assert.equal(set, true);
-  t = await page.locator(".ahu").innerText();
-  assert.match(t, /Cooling/);
-  assert.match(t, /10:20 AM, Dec 12/);
-  assert.equal(await page.locator("[data-ahcauto]").isDisabled(), false);
-  await page.check("[data-ahcauto]");
-  await page.waitForFunction(() => true);
-  await page.waitForTimeout(200);
-  assert.equal(auto, true);
-  await page.screenshot({ path: new URL("../screens/air-handler-clock-set.png", import.meta.url).pathname, fullPage: true });
+  assert.equal(await page.locator("[data-ahclock], [data-ahcauto], [data-ahropen], #ahFrame").count(), 0, "the clock buttons, the readings tools and the full page are for super admins");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   assert.deepEqual(errors, []);
   await page.close();
 });
 
-test("Air handler setpoints: change cooling and heating, written in a safe order, then read back (phone)", async () => {
-  const page = await newPage(390, 844);
-  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
-  let cool = 73, heat = 65; const posts = [];
-  await page.route(`http://127.0.0.1:${port}/api/ahu`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, at: Date.now(), supplyAir: 61, returnAir: 74.2, afterCoil: 68.3, outside: 46.2, roomTarget: cool, roomHeatTarget: heat, status: 3, statusText: "Cooling", bands: [] }) }));
-  await page.route(`http://127.0.0.1:${port}/api/ahu/setpoint`, (r) => { const b = JSON.parse(r.request().postData()); posts.push(b); if (b.which === "cool") cool = b.value; else heat = b.value; r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, after: b.value }) }); });
-  page.on("dialog", (d) => d.accept());
-  await page.goto(`http://127.0.0.1:${port}/`);
-  await page.waitForFunction(() => typeof showTab === "function");
-  await page.evaluate(() => { showTab("mair"); });
-  await page.waitForSelector("[data-ahspopen]");
-  assert.match(await page.locator("[data-ahspopen]").innerText(), /Keeps the room between 65\.0° and 73\.0°/);
-  await page.click("[data-ahspopen]");
-  assert.equal(await page.locator("[data-ahspsave]").isDisabled(), true, "nothing to save before a change");
-  // lower both: heating must go first so the 2° gap holds in between
-  for (let i = 0; i < 4; i++) await page.click('[data-ahsp="cool"][data-d="-0.5"]');   // 71.0
-  for (let i = 0; i < 2; i++) await page.click('[data-ahsp="heat"][data-d="-0.5"]');   // 64.0
-  assert.equal(await page.locator("#ahsp-cool").innerText(), "71.0°");
-  assert.equal(await page.locator("#ahsp-heat").innerText(), "64.0°");
-  await page.locator(".ahu-spbox").screenshot({ path: new URL("../screens/air-handler-setpoints.png", import.meta.url).pathname });
-  await page.click("[data-ahspsave]");
-  await page.waitForFunction(() => !document.querySelector(".ahu-spbox"));
-  assert.deepEqual(posts, [{ which: "heat", value: 64 }, { which: "cool", value: 71 }]);
-  await page.waitForFunction(() => /between 64\.0° and 71\.0°/.test(document.querySelector("[data-ahspopen]")?.innerText || ""));
-  // too close together is stopped before anything is written
-  await page.click("[data-ahspopen]");
-  for (let i = 0; i < 12; i++) await page.click('[data-ahsp="cool"][data-d="-0.5"]');  // 65.0, 1° above heating
-  await page.click("[data-ahspsave]");
-  assert.match(await page.locator(".ahu-sperr").innerText(), /at least 2° above heating/);
-  assert.equal(posts.length, 2);
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
-  assert.deepEqual(errors, []);
-  await page.close();
-});
-
-test("Air handler, All readings: copies folded, moved since the mark, name a value (phone)", async () => {
-  const page = await newPage(390, 844);
-  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
-  let marked = false, saved = null;
-  const regs = () => ({ configured: true, since: Date.now() - 864e5, at: Date.now(), mark: marked ? { t: Date.now() } : null, error: "", regs: [
-    { k: "h", a: 100, v: 590, min: 585, max: 590, n: 4, name: "Supply air", known: true, ok: false, also: [200, 206] },
-    { k: "h", a: 480, v: 730, min: 720, max: 730, n: 1, name: saved ? saved.name : "", known: false, ok: !!(saved && saved.ok), also: [], ...(marked ? { was: 720 } : {}) },
-    { k: "c", a: 122, v: 1, min: 0, max: 1, n: 3, name: "", known: false, ok: false, also: [] }] });
-  await page.route(`http://127.0.0.1:${port}/api/ahu`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, at: Date.now(), supplyAir: 59, returnAir: 72.4, afterCoil: 60.3, outside: 41.5, bands: [] }) }));
-  await page.route(`http://127.0.0.1:${port}/api/ahu/regs`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(regs()) }));
-  await page.route(`http://127.0.0.1:${port}/api/ahu/read`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(regs()) }));
-  await page.route(`http://127.0.0.1:${port}/api/ahu/mark`, (r) => { marked = true; r.fulfill({ contentType: "application/json", body: '{"ok":true}' }); });
-  await page.route(`http://127.0.0.1:${port}/api/ahu/label`, (r) => { saved = JSON.parse(r.request().postData()); r.fulfill({ contentType: "application/json", body: '{"ok":true}' }); });
-  await page.goto(`http://127.0.0.1:${port}/`);
-  await page.waitForFunction(() => typeof showTab === "function");
-  await page.evaluate(() => { showTab("mair"); });
-  await page.click("[data-ahropen]");
-  await page.waitForSelector(".ahr-row");
-  let t = await page.locator(".ahr-list").innerText();
-  assert.match(t, /Supply air/);
-  assert.match(t, /Register 100 · also at 200, 206/);
-  assert.match(t, /Coil 122/);
-  await page.click("[data-ahrmark]");
-  await page.waitForSelector('[data-ahrf="mark"].on');
-  t = await page.locator(".ahr-list").innerText();
-  assert.match(t, /Register 480/);
-  assert.match(t, /was 72\.0 at the mark/);
-  assert.doesNotMatch(t, /Coil 122/, "only what moved since the mark");
-  await page.click('[data-ahred="h480"]');
-  await page.fill("#ahrName", "Room setpoint");
-  await page.check("#ahrOk");
-  await page.click('[data-ahrsave="h480"]');
-  await page.waitForFunction(() => /Room setpoint/.test(document.querySelector(".ahr-list").innerText));
-  assert.deepEqual(saved, { k: "h", a: 480, name: "Room setpoint", ok: true });
-  assert.match(await page.locator(".ahr-list").innerText(), /Room setpoint\s*Checked/);
-  // Download log is a plain link to the spreadsheet, saved by the browser like the report's
-  await page.route(`http://127.0.0.1:${port}/api/ahu/log.csv**`, (r) => r.fulfill({ contentType: "text/csv", headers: { "Content-Disposition": 'attachment; filename="air-handler-readings.csv"' }, body: "time,kind\n" }));
-  assert.equal(await page.locator("[data-ahrcsv]").getAttribute("href"), "api/ahu/log.csv?days=30");
-  const dl = page.waitForEvent("download");
-  await page.click("[data-ahrcsv]");
-  assert.equal((await dl).suggestedFilename(), "air-handler-readings.csv");
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
-  assert.deepEqual(errors, []);
-  await page.close();
+test("Mikva, Air handler for a super admin: the full air handler page inside Shul Manager, one page to scroll", async () => {
+  for (const [w, h] of [[390, 844], [1280, 900]]) {
+    const page = await newPage(w, h);
+    const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.waitForFunction(() => typeof showTab === "function");
+    await page.evaluate(() => { showTab("mair"); });
+    const fr = page.frameLocator("#ahFrame");
+    await fr.locator('nav.tabs [data-tab="set"]').waitFor();
+    assert.equal(await page.locator(".ahu, [data-ahropen]").count(), 0, "the old card is gone for super admins");
+    assert.equal(await page.locator("#ahFrame").getAttribute("scrolling"), "no");
+    // inside the frame: no header of its own, the tabs on top as a switch, no way back (Shul Manager is around it)
+    assert.equal(await fr.locator("html.embed").count(), 1);
+    assert.equal(await fr.locator(".trow").isVisible(), false);
+    const pos = await fr.locator("nav.tabs").evaluate((n) => ({ pos: getComputedStyle(n).position, top: n.getBoundingClientRect().top, main: document.querySelector("main").getBoundingClientRect().top }));
+    assert.equal(pos.pos, "static"); assert.ok(pos.top < pos.main, "the tabs sit above the page");
+    // the frame grows to fit, so Shul Manager scrolls as one page
+    await page.waitForFunction(() => { const f = document.querySelector("#ahFrame"); return f && Math.abs(f.getBoundingClientRect().height - f.contentDocument.body.getBoundingClientRect().height) < 4; });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), w);
+    // leaving the tab stops the frame's reading: it counts as off the screen
+    await page.evaluate(() => { showTab("home"); });
+    assert.equal(await page.frameLocator("#ahFrame").locator("html").evaluate(() => onScreen()), false);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
 });
