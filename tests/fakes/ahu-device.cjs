@@ -16,7 +16,9 @@ set(481,3);set(596,900);set(485,730);set(486,650);  // RA Clg StPt 73.0, RA Htg 
  set(670,+p.year);set(671,+p.month);set(672,+p.day);set(673,+p.hour%24);set(674,+p.minute);set(675,+p.second);}
 // writes are accepted only on the clock (670..675) and the settings (one at a time); anything else is refused (Modbus error 2). "nowrite" refuses all writes; "ignore" accepts them but changes nothing (display only clock).
 const SETREGS=new Set([477,478,479,480,482,483,484,485,486,487,488,489,578,580,582,626,627,628,629,633,634,635,950,963,982]);
-const writable=(a,n)=>process.argv[5]!=="nowrite"&&((a>=670&&a+n<=676)||(n===1&&SETREGS.has(a)));
+const writable=(a,n)=>process.argv[5]!=="nowrite"&&((a>=670&&a+n<=676)||(n===1&&(SETREGS.has(a)||(a>=215&&a<=263))));
+// coils: only the schedule's day coils 647..758 can be written (function 5)
+const coilWritable=a=>process.argv[5]!=="nowrite"&&a>=647&&a<=758;
 // the settings, as on the real unit's setup screens (made up where unknown)
 [[477,600],[478,580],[479,500],[482,540],[483,698],[484,680],[487,850],[488,720],[489,680],[490,550],[578,900],[580,400],[582,1000],[626,50],[627,200],[628,200],[629,1000],[633,200],[634,950],[635,1000],[950,25],[963,90],[982,230],[499,1000]].forEach(([a,v])=>set(a,v));
 // compressor 1 running, compressor 2 stopped (points list order: suction temp, discharge temp, discharge psi, suction psi, ...)
@@ -29,7 +31,10 @@ bands.forEach((b,i)=>{set(216+i*3,b[0]);set(216+i*3+1,b[1]);set(216+i*3+2,b[2]);
 set(300,65496);          // -40 fault (a mirror reg, not read in summary)
 set(200,585);            // a mirror of supply air
 set(480,2);              // heat or cool: 2 = Auto
-const coils=new Array(2000).fill(0);coils[122]=1;const dins=new Array(2000).fill(0);dins[7]=1;
+const coils=new Array(2000).fill(0);coils[122]=1;
+// each band's days, as on the real unit (Dec 12): day d (0 Mon..6 Sun), band b at 647+16d+b-1.
+// band 1 every day, band 2 every day but Friday, band 3 Friday only; 759 = schedule enabled
+for(let d=0;d<7;d++){coils[647+16*d]=1;if(d!==4)coils[648+16*d]=1;}coils[647+16*4+2]=1;coils[759]=1;const dins=new Array(2000).fill(0);dins[7]=1;
 // band 1's weekday grid in a made up place (a high holding register, bits Mon..Sun)
 set(7000,0b1111111);
 // "live": values move the way a running unit's do (supply air and its mirror, one on/off value)
@@ -48,6 +53,9 @@ net.createServer(sock=>{
     const h=Buffer.alloc(ok?12:9);h.writeUInt16BE(tid,0);h.writeUInt16BE(0,2);h.writeUInt16BE(ok?6:3,4);h[6]=uid;
     if(ok){h[7]=fn;h.writeUInt16BE(start,8);h.writeUInt16BE(fn===6?cnt:cnt,10);}else{h[7]=0x80|fn;h[8]=2;}
     sock.write(h);continue;}
+   if(fn===5){const ok=coilWritable(start);if(ok&&process.argv[5]!=="ignore")coils[start]=cnt===0xff00?1:0;
+    const h=Buffer.alloc(ok?12:9);h.writeUInt16BE(tid,0);h.writeUInt16BE(0,2);h.writeUInt16BE(ok?6:3,4);h[6]=uid;
+    if(ok){h[7]=5;h.writeUInt16BE(start,8);h.writeUInt16BE(cnt,10);}else{h[7]=0x85;h[8]=2;}sock.write(h);continue;}
    if(fn===4){const h=Buffer.alloc(9);h.writeUInt16BE(tid,0);h.writeUInt16BE(0,2);h.writeUInt16BE(3,4);h[6]=uid;h[7]=0x84;h[8]=1;sock.write(h);continue;}  // no input registers on this unit
    if(fn===1||fn===2){const src=fn===1?coils:dins;const nb=Math.ceil(cnt/8),body=Buffer.alloc(1+nb);body[0]=nb;for(let i=0;i<cnt;i++)if(src[start+i])body[1+(i>>3)]|=1<<(i&7);
     const h=Buffer.alloc(8);h.writeUInt16BE(tid,0);h.writeUInt16BE(0,2);h.writeUInt16BE(2+body.length,4);h[6]=uid;h[7]=fn;sock.write(Buffer.concat([h,body]));continue;}

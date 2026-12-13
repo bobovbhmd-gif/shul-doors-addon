@@ -35,8 +35,8 @@ test("reads supply, return, after the coil, outside and the on/off times from th
     assert.equal(r.ambientRH, undefined);                  // 1005 isn't humidity (checked on the unit)
     assert.equal(r.activeBands, 5);
     assert.equal(r.bands.length, 5);                       // capped to the active count
-    assert.deepEqual(r.bands[0], { n: 1, hour: 3, min: 0, on: true });
-    assert.deepEqual(r.bands[3], { n: 4, hour: 16, min: 0, on: true });
+    assert.deepEqual(r.bands[0], { n: 1, hour: 3, min: 0, on: true, days: [true, true, true, true, true, true, true] });
+    assert.deepEqual(r.bands[3], { n: 4, hour: 16, min: 0, on: true, days: [false, false, false, false, false, false, false] });
   });
 });
 

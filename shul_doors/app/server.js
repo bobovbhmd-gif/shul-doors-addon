@@ -29,7 +29,7 @@ const { createAhuLog } = require("./lib/ahulog");
 const { createAhuChanges } = require("./lib/ahuchg");
 const { buildReport, reportCsv } = require("./lib/ahureport");
 const { createCfAccess } = require("./lib/cfaccess");
-const { SETTINGS: AHU_SETTINGS } = require("./lib/ahu");
+const { SETTINGS: AHU_SETTINGS, schedText } = require("./lib/ahu");
 const { createMtemp, createTempLog, usualRate, nyParts, nextChange } = require("./lib/mtemp");
 const sched = require("./lib/sched");
 const bacnet = require("./lib/bacnet");
@@ -585,6 +585,7 @@ async function ahuClockCheck(snap) {
 const ahuChg = createAhuChanges({ file: file("ahu-changes.jsonl"), log });
 async function ahuUnitChanges(prev, snap) {
   const found = ahuChg.detect(prev && prev.h, snap.h, snap.t);
+  const sch = ahuChg.detectSchedule(prev, snap, snap.t); if (sch) found.push(sch);
   if (!found.length) return;
   const what = found.map((c) => `${c.name} ${c.fromText} to ${c.toText}`).join(", ");
   log("info", "air handler changed at the unit: " + what);
@@ -620,6 +621,14 @@ async function ahuShared(req, res, p, u, who) {
     if (r.key) ahuChg.wrote({ ...r, by: who.name, where: who.where });
     log(r.ok ? "info" : "warn", `air handler ${r.name || b.key} ${r.before != null ? r.before + " to " : ""}${b.value} by ${who.name} (${who.where}): ${r.ok ? "worked" : r.error}`);
     return send(res, r.ok ? 200 : 400, r);
+  }
+  if (req.method === "POST" && p === "/api/ahu/schedule") {
+    if (!who.sched) return send(res, 403, { error: "Only a super admin can change the unit's on and off times." });
+    const b = (await readBody(req)) || {};
+    let r; try { r = await ahu.setSchedule(b.bands); } catch (e) { return send(res, 400, { ok: false, error: e.message }); }
+    ahuChg.wroteSchedule({ ...r, by: who.name, where: who.where });
+    log(r.ok ? "info" : "warn", `air handler on and off times by ${who.name} (${who.where}): ${schedText(r.before)} to ${schedText(r.after)}: ${r.ok ? "worked" : r.error}`);
+    return send(res, r.ok ? 200 : 400, { ok: r.ok, error: r.error, writes: r.writes, text: schedText(r.after) });
   }
   if (req.method === "GET" && p === "/api/ahu/changes") return send(res, 200, { list: ahuChg.list(Math.min(400, Math.max(1, +u.searchParams.get("days") || 30))) });
   if (req.method === "GET" && (p === "/api/ahu/report" || p === "/api/ahu/report.csv")) {
@@ -945,7 +954,7 @@ async function ctrlApi(req, res, p, u) {
     // the readings log: every value, mark and compare, names, the log as a spreadsheet (super admin only)
     if (p.startsWith("/api/ahu/")) {
       if (!meAdmin(req)) return send(res, 403, { error: "Only a super admin can check the air handler readings." });
-      if ((await ahuShared(req, res, p, u, { name: haUser(req) || "an admin", where: "Shul Manager", write: true })) !== false) return;
+      if ((await ahuShared(req, res, p, u, { name: haUser(req) || "an admin", where: "Shul Manager", write: true, sched: true })) !== false) return;
       if (req.method === "POST" && p === "/api/ahu/checked") {
         // a setting was checked on the unit's own screen after a change: it stops saying "not yet checked"
         const b = (await readBody(req)) || {}; if (!AHU_SETTINGS.some((x) => x.key === b.key)) return send(res, 400, { error: "Unknown setting." });
@@ -1629,12 +1638,12 @@ function contractorOf(email) {
   const e = String(email || "").toLowerCase(); if (!e) return null;
   const x = ((state && state.users) || []).find((y) => String(y.email || "").trim().toLowerCase() === e && (y.textOnly === "hvac" || y.role === "Super admin"));
   if (!x || x.off) return null;
-  return { name: x.name, where: x.textOnly === "hvac" ? "Contractor page" : "Contractor page (admin)", write: x.role === "Super admin" || (x.can || {}).ahuWrite !== false };
+  return { name: x.name, where: x.textOnly === "hvac" ? "Contractor page" : "Contractor page (admin)", write: x.role === "Super admin" || (x.can || {}).ahuWrite !== false, sched: x.role === "Super admin" };
 }
 const HVAC_NO = (title, text) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mikva HVAC</title><body style="font:17px -apple-system,Segoe UI,Roboto,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f5f7;color:#1d1d1f"><div style="max-width:420px;padding:32px;text-align:center"><div style="font-size:44px">🔒</div><h1 style="font-size:24px;margin:12px 0 8px">${title}</h1><p style="color:#6e6e73;line-height:1.5">${text}</p></div></body>`;
 function hvacPage(who, outside) {
   const html = fs.readFileSync(path.join(__dirname, "public", "hvac.html"), "utf8");
-  const boot = `<script>window.__HV=${JSON.stringify({ name: who.name, write: !!who.write, outside: !!outside, unit: { name: "Mikva air handler", tag: "AHU-2B", model: opts.ahu_model || "", serial: opts.ahu_serial || "" }, version: ADDON_VER }).replace(/</g, "\\u003c")};</script>`;
+  const boot = `<script>window.__HV=${JSON.stringify({ name: who.name, write: !!who.write, sched: !!who.sched, outside: !!outside, unit: { name: "Mikva air handler", tag: "AHU-2B", model: opts.ahu_model || "", serial: opts.ahu_serial || "" }, version: ADDON_VER }).replace(/</g, "\\u003c")};</script>`;
   return html.replace("<script>", boot + "<script>");
 }
 async function contractorSite(req, res, p, u) {
@@ -1708,7 +1717,7 @@ const server = http.createServer((req, res) => {
   if (req.method === "GET" && (p === "/" || p === "/index.html")) { if (haUser(req)) visit(personOf(req), { load: true, ip: clientIp(req), dev: deviceOf(req) }); return send(res, 200, portal(req), "text/html; charset=utf-8"); }
   if (req.method === "GET" && p === "/hvac") {
     if (!meAdmin(req)) return send(res, 403, HVAC_NO("Super admins only", "This page is for super admins. HVAC contractors use their own web address."), "text/html; charset=utf-8");
-    return send(res, 200, hvacPage({ name: haUser(req) || "Admin", write: true }, false), "text/html; charset=utf-8");
+    return send(res, 200, hvacPage({ name: haUser(req) || "Admin", write: true, sched: true }, false), "text/html; charset=utf-8");
   }
   if (req.method === "GET" && p === "/api/visits") {
     if (!superAdmin(haUser(req))) return send(res, 403, { error: "Only a super admin can see sign-ins." });

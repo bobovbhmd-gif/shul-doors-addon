@@ -67,6 +67,11 @@ function modbusTcp({ host, port = 502, unitId = 1, timeoutMs = 4000 }) {
       const p = Buffer.alloc(4); p.writeUInt16BE(addr, 0); p.writeUInt16BE(value & 0xffff, 2);
       await request(6, p); return true;
     },
+    // write one coil (function 5): on or off
+    async writeCoil(addr, on) {
+      const p = Buffer.alloc(4); p.writeUInt16BE(addr, 0); p.writeUInt16BE(on ? 0xff00 : 0, 2);
+      await request(5, p); return true;
+    },
     // write several holding registers in one go (function 16)
     async writeMany(start, values) {
       const p = Buffer.alloc(5 + values.length * 2);
@@ -163,7 +168,50 @@ const R = {
   clock: 670,          // 670-675: year, month, day, hour (0-23), minute, second
   bandCount: 215,
   bandsFrom: 216,      // 16 bands, 3 regs each: hour, minute, mode(1=on,0=off)
+  // each band's days are coils: day d (0 = Monday .. 6 = Sunday), band b (1..16) at 647 + 16 d + b - 1.
+  // Matched on Dec 12: every day has bands 1 and 2 except Friday, which has 1 and 3, as on the
+  // unit's Scheduler screen. 759 is likely "Schedule Enabled" (on); not yet checked, never written.
+  dayCoils: 647,
+  schedOn: 759,
 };
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];   // the unit's order
+// the unit's schedule from raw values: count (215), bands (216..263) and day coils (647..)
+// h and c are maps or arrays indexed by address
+function schedFrom(h, c) {
+  const count = h[R.bandCount];
+  if (typeof count !== "number" || count < 0 || count > 16) return null;
+  const bands = [];
+  for (let i = 0; i < 16; i++) {
+    const a = R.bandsFrom + i * 3;
+    const days = DAYS.map((_, d) => { const v = c ? c[R.dayCoils + 16 * d + i] : undefined; return v == null ? null : v === 1 || v === true; });
+    bands.push({ n: i + 1, hour: h[a], min: h[a + 1], on: h[a + 2] === 1, days: days.some((x) => x == null) ? null : days });
+  }
+  return { count, bands, enabled: c && c[R.schedOn] != null ? c[R.schedOn] === 1 : null };
+}
+// "Sun to Thu, Sat": days in Sunday first order, runs joined
+function daysText(days) {
+  if (!days) return "days not known";
+  const order = [6, 0, 1, 2, 3, 4, 5], short = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const on = order.map((d) => !!days[d]);
+  if (on.every(Boolean)) return "every day";
+  if (!on.some(Boolean)) return "no days";
+  const parts = [];
+  for (let i = 0; i < 7; i++) {
+    if (!on[i]) continue;
+    let j = i; while (j + 1 < 7 && on[j + 1]) j++;
+    parts.push(j - i >= 2 ? `${short[order[i]]} to ${short[order[j]]}` : j > i ? `${short[order[i]]}, ${short[order[j]]}` : short[order[i]]);
+    i = j;
+  }
+  return parts.join(", ");
+}
+const hm = (h, m) => `${(h % 12) || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+// the active bands in words: "On 3:00 AM every day; Off 12:00 PM Sun to Thu, Sat; ..."
+function schedText(s) {
+  if (!s) return "not known";
+  const act = s.bands.slice(0, s.count);
+  if (!act.length) return "no times";
+  return act.map((b) => `${b.on ? "On" : "Off"} ${hm(b.hour, b.min)} ${daysText(b.days)}`).join("; ");
+}
 
 // The two refrigerant circuits (compressors), 1000.. and 2000..: in the same order as the unit's
 // BACnet points list (C1_SuctionTemp 11001 ...), and they agree with each other on the Dec 11-12 log
@@ -199,6 +247,8 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     const bBands = await c.readHolding(216, 48);     // 216..263  (16 bands x 3)
     const b400 = await c.readHolding(400, 125);      // 400..524  (return 417, after the coil 422, outside 442)
     const b590 = await c.readHolding(590, 90);       // 590..679  (fan 596, clock 670..675)
+    let dayBits = null;
+    try { dayBits = await c.readCoils(R.dayCoils, 113); } catch (e) { if (!/^Modbus error/.test(e.message)) throw e; }
     const circuits = [];
     for (const [i, base] of CIRCUIT_BASE.entries()) {
       try { circuits.push({ n: i + 1, ...circuitOf(await c.readHolding(base, 14)) }); } catch (e) { if (!/^Modbus error/.test(e.message)) throw e; }
@@ -211,7 +261,8 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     for (let i = 0; i < show; i++) {
       const h = bBands[i * 3], m = bBands[i * 3 + 1], mode = bBands[i * 3 + 2];
       if (h > 23 || m > 59) continue;                // unused slot
-      bands.push({ n: i + 1, hour: h, min: m, on: mode === 1 });
+      const days = dayBits ? DAYS.map((_, d) => dayBits[16 * d + i] === 1) : null;
+      bands.push({ n: i + 1, hour: h, min: m, on: mode === 1, days });
     }
     const cl = b590.slice(R.clock - 590, R.clock - 590 + 6);
     const clock = (cl[0] && cl[2]) ? { y: cl[0], mo: cl[1], d: cl[2], h: cl[3], mi: cl[4], s: cl[5] } : null;
@@ -230,7 +281,7 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
       clock, clockOff: clockOff(clock),
       circuits,
       activeBands: typeof count === "number" && count <= 16 ? count : null,
-      bands,
+      bands, schedEnabled: dayBits ? dayBits[112] === 1 : null,
     };
   }
 
@@ -355,6 +406,54 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     return { ok, key, name: x.name, before, after, error: ok ? "" : `The unit took the new ${x.name.toLowerCase()} but still shows ${showVal(x, after)}.` };
   }
 
+  // the whole schedule straight from the unit: band count, all 16 bands, their days
+  async function readSchedule(c = client()) {
+    const h = {}, cl = {};
+    (await c.readHolding(R.bandCount, 49)).forEach((w, i) => { h[R.bandCount + i] = w; });
+    (await c.readCoils(R.dayCoils, 113)).forEach((v, i) => { cl[R.dayCoils + i] = v; });
+    return schedFrom(h, cl);
+  }
+  // change the unit's on and off times. list: up to 16 { hour, min, on, days: [Mon..Sun] }.
+  // Only what differs is written, one register (function 6) or coil (function 5) at a time, then
+  // everything is read back. Only 215..263 and the day coils 647..758 are ever written.
+  async function setSchedule(list) {
+    if (!configured()) throw new Error("The air handler address isn't set yet.");
+    if (!Array.isArray(list) || list.length > 16) throw new Error("The unit holds 1 to 16 times.");
+    if (!list.length) throw new Error("Keep at least one time. To stop the unit's own schedule, ask first.");
+    const want = list.map((b, i) => {
+      const hour = Number(b && b.hour), min = Number(b && b.min);
+      if (!Number.isInteger(hour) || hour < 0 || hour > 23 || !Number.isInteger(min) || min < 0 || min > 59) throw new Error(`Time ${i + 1} isn't a real time.`);
+      if (!Array.isArray(b.days) || b.days.length !== 7) throw new Error(`Time ${i + 1} needs its days.`);
+      const days = b.days.map(Boolean);
+      if (!days.some(Boolean)) throw new Error(`Time ${i + 1} has no days. Pick at least one day, or remove it.`);
+      return { hour, min, on: !!b.on, days };
+    });
+    const c = client(), cur = await readSchedule(c);
+    if (!cur || cur.bands.some((b) => !b.days)) throw new Error("Couldn't read the unit's schedule, so nothing was changed.");
+    const regs = [], coils = [];
+    want.forEach((b, i) => {
+      const was = cur.bands[i], a = R.bandsFrom + i * 3;
+      if (was.hour !== b.hour) regs.push([a, b.hour]);
+      if (was.min !== b.min) regs.push([a + 1, b.min]);
+      if (was.on !== b.on) regs.push([a + 2, b.on ? 1 : 0]);
+      b.days.forEach((on, d) => { if (was.days[d] !== on) coils.push([R.dayCoils + 16 * d + i, on]); });
+    });
+    const countFirst = want.length < cur.count;      // fewer times: stop using the extra ones before changing the rest
+    let writes = 0;
+    try {
+      if (countFirst) { await c.writeHolding(R.bandCount, want.length); writes++; }
+      for (const [a, v] of regs) { if (a < R.bandsFrom || a > R.bandsFrom + 47) throw new Error("bad address"); await c.writeHolding(a, v); writes++; }
+      for (const [a, on] of coils) { if (a < R.dayCoils || a > R.dayCoils + 111) throw new Error("bad address"); await c.writeCoil(a, on); writes++; }
+      if (!countFirst && want.length !== cur.count) { await c.writeHolding(R.bandCount, want.length); writes++; }
+    } catch (e) {
+      const after = await readSchedule(c).catch(() => null);
+      return { ok: false, before: cur, after, writes, error: /^Modbus error/.test(e.message) ? `The unit refused part of the change (${e.message}). Check the unit's Scheduler screen.` : e.message };
+    }
+    const after = await readSchedule(c);
+    const same = after && after.count === want.length && want.every((b, i) => { const x = after.bands[i]; return x.hour === b.hour && x.min === b.min && x.on === b.on && x.days && x.days.every((v, d) => v === b.days[d]); });
+    return { ok: !!same, before: cur, after, writes, error: same ? "" : "The unit took the change but reads back different times. Check the unit's Scheduler screen." };
+  }
+
   // light touch for the Settings "Test" button: just see if it answers
   async function test() {
     if (!configured()) return { ok: false, error: "Set the air handler address first." };
@@ -362,7 +461,7 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     catch (e) { return { ok: false, error: e.message }; }
   }
 
-  return { configured, read, scanAll, test, readClock, setClock, setSetpoint, readSettings, setSetting, _R: R, _modbus: modbusTcp };
+  return { configured, read, scanAll, test, readClock, setClock, setSetpoint, readSettings, setSetting, readSchedule, setSchedule, _R: R, _modbus: modbusTcp };
 }
 
-module.exports = { createAhu, modbusTcp, CIRCUIT, CIRCUIT_BASE, circuitOf, SETTINGS, SET_BY_REG, showVal, setVal, _t: { SET_PAIRS, signed, temp, pct, R, clockOff, STATUS, SETPOINTS, SP_MIN, SP_MAX, SP_GAP } };
+module.exports = { createAhu, modbusTcp, DAYS, schedFrom, schedText, daysText, CIRCUIT, CIRCUIT_BASE, circuitOf, SETTINGS, SET_BY_REG, showVal, setVal, _t: { SET_PAIRS, signed, temp, pct, R, clockOff, STATUS, SETPOINTS, SP_MIN, SP_MAX, SP_GAP } };

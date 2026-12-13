@@ -80,7 +80,7 @@ test("the contractor's address lets in only HVAC contractors and super admins, a
   assert.equal(r.status, 403); assert.match(await r.text(), /You're not added/);
   r = await outside("/", { email: "joe@example.com" });
   assert.equal(r.status, 200); const html = await r.text();
-  assert.match(html, /<title>Mikva HVAC<\/title>/); assert.match(html, /"name":"Joe Contractor","write":true,"outside":true/);
+  assert.match(html, /<title>Mikva HVAC<\/title>/); assert.match(html, /"name":"Joe Contractor","write":true,"sched":false,"outside":true/);
   assert.equal((await outside("/", { email: "TESTER@example.com" })).status, 200);   // a super admin may look too
   assert.equal((await outside("/", { email: "gabbai@example.com" })).status, 403);   // other Shul Manager users may not
   // nothing else in Shul Manager, signed in or not
@@ -200,6 +200,68 @@ test("inside Shul Manager the air handler card opens the same page, with a way b
   await page.click("[data-close]");
   await page.click("#back");
   await page.waitForFunction(() => typeof showTab === "function");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("the unit's on and off times: a super admin changes them on a phone; the contractor only sees them", async () => {
+  // the contractor can't change the times
+  let r = await outside("/api/ahu/schedule", { email: "joe@example.com", method: "POST", body: { bands: [{ hour: 3, min: 0, on: true, days: [1, 1, 1, 1, 1, 1, 1] }] } });
+  assert.equal(r.status, 403);
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  const dialogs = []; page.on("dialog", (d) => { dialogs.push(d.message()); d.accept(); });
+  await page.route(`http://127.0.0.1:${outPort}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "cf-access-jwt-assertion": token("joe@example.com") } }));
+  await page.goto(`http://127.0.0.1:${outPort}/`);
+  await page.click('[data-tab="set"]');
+  await page.waitForSelector("text=On and off times");
+  assert.match(await page.locator("#main").innerText(), /On at 3:00 AM\s+Every day[\s\S]*Off at 12:00 PM\s+Sun to Thu, Sat[\s\S]*Off at 7:00 PM\s+Fri/);
+  assert.equal(await page.locator("[data-band]").count(), 0, "the contractor can't open a time");
+  assert.equal(await page.locator("[data-addband]").count(), 0);
+  // a super admin inside Shul Manager
+  await page.unrouteAll(); await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
+  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.click('[data-tab="set"]');
+  await page.waitForSelector("[data-band]");
+  // the two spare times with no days go first
+  for (const i of [4, 3]) { await page.click(`[data-band="${i}"]`); await page.click("[data-brm]"); }
+  await page.click("[data-addband]");
+  await page.click('[data-bon="0"]');
+  await page.fill("#btime", "23:15");
+  await page.click('[data-ball="0"]');
+  await page.click("[data-bdone]");
+  assert.match(await page.locator(".sheet .err").innerText(), /at least one day/);
+  await page.click('[data-ball="1"]');
+  await page.click('[data-bday="6"]');     // not Sunday
+  await page.locator(".sheet").screenshot({ path: path.join(SHOTS, "schedule-time.png") });
+  await page.click("[data-bdone]");
+  assert.match(await page.locator("#main").innerText(), /Off at 11:15 PM\s+Mon to Sat[\s\S]*Not on the unit yet/);
+  await page.screenshot({ path: path.join(SHOTS, "schedule-draft.png"), fullPage: true });
+  // undo puts it back as the unit has it
+  await page.click("[data-schundo]");
+  assert.equal(await page.locator("[data-schsave]").count(), 0);
+  assert.equal(await page.locator("[data-band]").count(), 5);
+  // again, and save
+  for (const i of [4, 3]) { await page.click(`[data-band="${i}"]`); await page.click("[data-brm]"); }
+  await page.click("[data-addband]"); await page.click('[data-bon="0"]'); await page.fill("#btime", "23:15"); await page.click('[data-bday="6"]'); await page.click("[data-bdone]");
+  await page.click("[data-schsave]");
+  await page.waitForSelector(".toast");
+  assert.match(await page.locator(".toast").innerText(), /Saved/);
+  assert.match(dialogs.at(-1), /Off at 11:15 PM, Mon to Sat/);
+  assert.equal(await page.locator("[data-band]").count(), 4);
+  await page.screenshot({ path: path.join(SHOTS, "schedule-saved.png"), fullPage: true });
+  // the unit has it, and Changes says who
+  const a = await (await inside("/api/ahu", "Tester")).json();
+  assert.equal(a.activeBands, 4);
+  assert.deepEqual([a.bands[3].hour, a.bands[3].min, a.bands[3].on, a.bands[3].days.join()], [23, 15, false, "true,true,true,true,true,true,false"]);
+  const c = await (await inside("/api/ahu/changes", "Tester")).json();
+  assert.deepEqual([c.list[0].name, c.list[0].by, c.list[0].where], ["On and off times", "Tester", "Shul Manager"]);
+  assert.match(c.list[0].toText, /Off 11:15 PM Mon to Sat$/);
+  await page.click('[data-tab="chg"]');
+  await page.waitForSelector(".chg");
+  assert.match(await page.locator("#main").innerText(), /On and off times changed\s+Was: [\s\S]*Now: [\s\S]*Off 11:15 PM Mon to Sat/);
+  await page.screenshot({ path: path.join(SHOTS, "schedule-change-log.png"), fullPage: true });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   assert.deepEqual(errors, []);
   await page.close();
 });

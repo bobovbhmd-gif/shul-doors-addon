@@ -121,6 +121,16 @@ details.rday>summary::-webkit-details-marker{display:none}
 details.rday>summary .chev{transform:rotate(45deg);margin-left:auto}
 details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .sk{color:var(--muted);text-align:center;padding:24px}
+.row .k span.bon,.row .k span.boff{display:inline;font-size:inherit;font-weight:600;color:var(--ok)}.row .k span.boff{color:var(--muted)}
+.dayp{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:8px 0 4px}
+.dayp button{border:1px solid var(--line);background:var(--surface);border-radius:10px;min-height:44px;font-size:14px;font-weight:500;cursor:pointer;padding:0}
+.dayp button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.tin{display:block;width:100%;font-size:28px;font-family:var(--mono);text-align:center;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);margin:14px 0 4px;min-height:56px}
+.lab{font-size:13px;color:var(--muted);margin:14px 2px 0}
+.lnk.bad{color:var(--bad)}
+.draft{background:var(--warn-soft);border-radius:12px;padding:12px 14px;margin-top:10px}
+.draft b{display:block;color:var(--warn);font-size:14px;margin-bottom:8px}
+.draft .sbtns{margin-top:0}
 @media print{
   body{background:#fff;color:#000;padding:0;font-size:11px}
   header.top,nav.tabs,.noprint,.toast{display:none!important}
@@ -205,7 +215,7 @@ function nowHtml(){
   if(!a)return `<div class="sk">Loading…</div>`;
   if(!a.ok)return `<div class="err">${esc(a.error||"The unit didn't answer.")}</div><button class="btn wide" type="button" data-refresh>Try again</button>`;
   const st=a.statusText||"Unknown",cl=STCLS[a.status]||"";
-  const bands=(a.bands||[]).map(b=>`${b.on?"On":"Off"} at ${((b.hour%12)||12)}:${String(b.min).padStart(2,"0")} ${b.hour<12?"AM":"PM"}`);
+  const bands=(a.bands||[]).map(b=>`${b.on?"On":"Off"} at ${((b.hour%12)||12)}:${String(b.min).padStart(2,"0")} ${b.hour<12?"AM":"PM"}${b.days?" ("+daysText(b.days).toLowerCase().replace(/\b(mon|tue|wed|thu|fri|sat|sun)\b/g,x=>x[0].toUpperCase()+x.slice(1))+")":""}`);
   const circ=(a.circuits||[]).map(c=>`Compressor ${c.n}: ${c.running?"running "+pc(c.speed):"stopped"}`).join(" · ");
   return `<h2>${esc(HV.unit.name)}</h2>
   <div class="card"><div class="hero">
@@ -226,7 +236,7 @@ function nowHtml(){
   </div>
   <h2>Schedule and clock</h2>
   <div class="card">
-    <div class="row"><span class="k"><b>The unit's own on and off times</b><span>${bands.length?esc(bands.join(", ")):"None set"}</span></span></div>
+    <div class="row"><span class="k"><b>The unit's own on and off times</b><span>${bands.length?esc(bands.join("; ")):"None set"}</span></span></div>
     ${clockLine(a)}
   </div>
   <p class="note">Read ${fmtT(a.at||NOW_AT)}. Updates every 30 seconds.</p>
@@ -266,7 +276,7 @@ function setHtml(){
   if(!SETS)return `<div class="sk">Loading…</div>`;
   if(!SETS.list)return `<div class="err">${esc(SETS.error||"Couldn't load the settings.")}</div>`;
   const temps=SETS.list.filter(x=>!x.adv),adv=SETS.list.filter(x=>x.adv);
-  return `${SETS.error?`<div class="err">${esc(SETS.error)}</div>`:""}
+  return `${schHtml()}${SETS.error?`<div class="err">${esc(SETS.error)}</div>`:""}
   ${SETS.write?"":`<div class="warnbox">You can see the settings but not change them.</div>`}
   <h2>Temperatures</h2><div class="card">${temps.map(setRow).join("")}</div>
   <p class="note">Tap a setting to change it. Each change is written to the unit, then read back, and kept in Changes with your name.</p>
@@ -277,6 +287,70 @@ function setHtml(){
   <p class="note">"Not yet checked" means the name was matched from the unit's setup screens and points list, but no change was checked on the unit's own screen yet.</p>`;
 }
 let ADV_OPEN=false;
+// ---------- the unit's own on and off times ----------
+// days are in the unit's order, Monday first; shown Sunday first
+const DORD=[6,0,1,2,3,4,5],DSHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],DLET=["M","T","W","T","F","S","S"];
+function daysText(days){
+  if(!days)return "days not known";
+  const on=DORD.map(d=>!!days[d]);
+  if(on.every(Boolean))return "Every day";
+  if(!on.some(Boolean))return "No days";
+  const parts=[];
+  for(let i=0;i<7;i++){if(!on[i])continue;let j=i;while(j+1<7&&on[j+1])j++;
+    parts.push(j-i>=2?`${DSHORT[DORD[i]]} to ${DSHORT[DORD[j]]}`:j>i?`${DSHORT[DORD[i]]}, ${DSHORT[DORD[j]]}`:DSHORT[DORD[i]]);i=j}
+  return parts.join(", ");
+}
+const hmT=(h,m)=>`${(h%12)||12}:${String(m).padStart(2,"0")} ${h<12?"AM":"PM"}`;
+let DRAFT=null,BED=null,SCHBUSY=false;
+const liveBands=()=>NOW&&NOW.ok?(NOW.bands||[]).map(b=>({hour:b.hour,min:b.min,on:b.on,days:b.days?b.days.slice():null})):null;
+const sameB=(a,b)=>a.length===b.length&&a.every((x,i)=>x.hour===b[i].hour&&x.min===b[i].min&&x.on===b[i].on&&JSON.stringify(x.days)===JSON.stringify(b[i].days));
+function schHtml(){
+  const live=liveBands();
+  if(!live)return `<h2>On and off times</h2><div class="card"><div class="row"><span class="k"><b>${NOW&&!NOW.ok?esc(NOW.error||"The unit didn't answer."):"Loading…"}</b></span></div></div>`;
+  const list=DRAFT||live,can=!!HV.sched&&live.every(b=>b.days),dirty=DRAFT&&!sameB(DRAFT,live);
+  return `<h2>On and off times</h2><div class="card">
+    ${list.map((b,i)=>`<${can?"button":"div"} class="row"${can?` type="button" data-band="${i}"`:""}><span class="k"><b><span class="${b.on?"bon":"boff"}">${b.on?"On":"Off"}</span> at ${hmT(b.hour,b.min)}</b><span>${esc(daysText(b.days))}</span></span>${can?`<span class="chev"></span>`:""}</${can?"button":"div"}>`).join("")||`<div class="row"><span class="k"><b>No times set</b></span></div>`}
+    ${can&&list.length<16?`<button class="row" type="button" data-addband><span class="k"><b style="color:var(--accent)">Add a time</b></span></button>`:""}
+  </div>
+  ${dirty?`<div class="draft"><b>Not on the unit yet</b><div class="sbtns"><button class="btn" type="button" data-schundo>Undo</button><button class="btn pri" type="button" data-schsave${SCHBUSY?" disabled":""}>${SCHBUSY?"Saving…":"Save to the unit"}</button></div></div>`:""}
+  <p class="note">${HV.sched?"The unit turns itself on and off at these times by its own clock. Saving writes them to the unit, reads them back, and keeps the change in Changes with your name.":"The unit turns itself on and off at these times by its own clock. Only the shul's super admin can change them."}</p>`;
+}
+function bsheet(){
+  const old=$(".sheet-bg");if(old)old.remove();
+  if(!BED)return;
+  const b=BED.b,bg=document.createElement("div");bg.className="sheet-bg";
+  bg.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="On or off time"><div class="grab"></div>
+    <h3>${BED.i==null?"Add a time":"Change this time"}</h3>
+    <div class="choices" style="grid-template-columns:1fr 1fr"><button type="button" data-bon="1" class="${b.on?"on":""}">Turn on</button><button type="button" data-bon="0" class="${b.on?"":"on"}">Turn off</button></div>
+    <div class="lab">At</div>
+    <input class="tin" type="time" id="btime" value="${String(b.hour).padStart(2,"0")}:${String(b.min).padStart(2,"0")}" aria-label="Time">
+    <div class="lab">On these days</div>
+    <div class="dayp">${DORD.map(d=>`<button type="button" data-bday="${d}" class="${b.days[d]?"on":""}" aria-pressed="${!!b.days[d]}" aria-label="${DSHORT[d]}">${DLET[d]}</button>`).join("")}</div>
+    <div class="quick" style="padding:4px 0 0"><button type="button" data-ball="1">Every day</button><button type="button" data-ball="0">No days</button></div>
+    ${BED.err?`<div class="err">${esc(BED.err)}</div>`:""}
+    <div class="sbtns"><button class="btn" type="button" data-bclose>Cancel</button><button class="btn pri" type="button" data-bdone>Done</button></div>
+    ${BED.i==null?"":`<button class="lnk bad" type="button" data-brm style="width:100%">Remove this time</button>`}
+  </div>`;
+  document.body.appendChild(bg);
+}
+function openBand(i){const list=DRAFT||liveBands();const src=i==null?{hour:12,min:0,on:false,days:[1,1,1,1,1,1,1].map(Boolean)}:list[i];BED={i,b:{...src,days:src.days.slice()},err:""};bsheet()}
+function bandDone(){
+  const b=BED.b;
+  if(!b.days.some(Boolean)){BED.err="Pick at least one day, or remove this time.";bsheet();return}
+  const list=(DRAFT||liveBands()).map(x=>({...x,days:x.days.slice()}));
+  if(BED.i==null)list.push(b);else list[BED.i]=b;
+  DRAFT=list;BED=null;bsheet();render();
+}
+async function schSave(){
+  const list=DRAFT;if(!list)return;
+  if(!list.length){toast("Keep at least one time.");return}
+  if(!confirm("Write these on and off times to the unit?\n\n"+list.map(b=>`${b.on?"On":"Off"} at ${hmT(b.hour,b.min)}, ${daysText(b.days)}`).join("\n")))return;
+  SCHBUSY=true;render();
+  const r=await api("api/ahu/schedule",{bands:list});
+  SCHBUSY=false;await loadNow();
+  if(r.ok){DRAFT=null;CHG=null;render();toast("Saved. The unit reads back the new times.")}
+  else{render();toast(r.error||"It didn't save.")}
+}
 function sheet(){
   const old=$(".sheet-bg");if(old)old.remove();
   if(!ED)return;
@@ -310,6 +384,8 @@ async function save(){
   SETS=await api("api/ahu/settings");CHG=null;render();
 }
 // ---------- Changes ----------
+// a setting reads "Name: old to new"; the on and off times are long, so they get a line each
+function chgWhat(c){return c.key==="schedule"?`<b>${esc(c.name)} changed</b><span>Was: ${esc(c.fromText)}</span><span>Now: ${esc(c.toText)}</span>`:`<b>${esc(c.name)}: ${esc(c.fromText)} to ${esc(c.toText)}</b>`}
 let CHG=null;
 function chgHtml(){
   if(!CHG)return `<div class="sk">Loading…</div>`;
@@ -319,7 +395,7 @@ function chgHtml(){
   for(const c of CHG.list){
     const d=nyDate(c.at);if(d!==day){if(day)out+="</div>";out+=`<div class="day">${esc(dLong(d))}</div><div class="card">`;day=d}
     const unit=c.where==="At the unit";
-    out+=`<div class="row chg"><span class="k"><b>${esc(c.name)}: ${esc(c.fromText)} to ${esc(c.toText)}</b><span>${fmtT(c.at)} · ${unit?"":esc(c.by||"")+(c.by?", ":"")}${esc(c.where)}</span></span>${unit?`<span class="pill warn">At the unit</span>`:""}</div>`;
+    out+=`<div class="row chg"><span class="k">${chgWhat(c)}<span>${fmtT(c.at)} · ${unit?"":esc(c.by||"")+(c.by?", ":"")}${esc(c.where)}</span></span>${unit?`<span class="pill warn">At the unit</span>`:""}</div>`;
   }
   return out+"</div><p class=\"note\">A change at the unit means someone changed it on the unit's own screen (or something other than Shul Manager did).</p>";
 }
@@ -356,7 +432,7 @@ function reportHtml(r){
     ${d.clock.length?`<dt>Unit clock</dt><dd>${d.clock.map(c=>c.off?`${fmtT(c.t)}: off by ${Math.abs(c.off)} min ${c.off>0?"ahead":"behind"}`:`${fmtT(c.t)}: right again`).join("; ")}</dd>`:""}
     <dt>Readings</dt><dd>${hrs(d.covered)} of the day${d.covered<23&&d.date!==nyDate()?" (the box wasn't reading the rest)":""}</dd>
   </dl></div>`).join("");
-  const chg=`<div class="card rsec" style="margin-top:14px"><div class="rhead"><h3 style="font-size:17px">Changes</h3></div>${r.changes.length?r.changes.map(c=>`<div class="dsum"><b>${esc(c.name)}: ${esc(c.fromText)} to ${esc(c.toText)}</b><div class="sub">${fmtDT(c.at)} · ${esc(c.where==="At the unit"?"At the unit":(c.by?c.by+", ":"")+c.where)}</div></div>`).join(""):`<div class="dsum">No settings were changed in these days.</div>`}</div>`;
+  const chg=`<div class="card rsec" style="margin-top:14px"><div class="rhead"><h3 style="font-size:17px">Changes</h3></div>${r.changes.length?r.changes.map(c=>`<div class="dsum">${chgWhat(c).replace(/<span>/g,'<div class="sub">').replace(/<\/span>/g,"</div>")}<div class="sub">${fmtDT(c.at)} · ${esc(c.where==="At the unit"?"At the unit":(c.by?c.by+", ":"")+c.where)}</div></div>`).join(""):`<div class="dsum">No settings were changed in these days.</div>`}</div>`;
   const byDay={};for(const x of r.rows){(byDay[nyDate(x.t)]=byDay[nyDate(x.t)]||[]).push(x)}
   const rows=Object.entries(byDay).map(([d,list])=>`<details class="rday"${PRINTING?" open":""}><summary>${esc(dLong(d))}<span class="sub">${list.length} rows</span><span class="chev"></span></summary><div class="tbl"><table>
     <thead><tr><th>Time</th><th>Room</th><th>RH</th><th>Supply</th><th>Coil</th><th>Outside</th><th>Status</th><th>Fan</th><th>C1 suct</th><th>C1 disch</th><th>C2 suct</th><th>C2 disch</th></tr></thead><tbody>
@@ -381,7 +457,7 @@ function render(){
 }
 async function refresh(){
   if(TAB==="now"||TAB==="comp"){if(VIEW==="values"){VALS=await api("api/ahu/values")}else await loadNow()}
-  else if(TAB==="set")SETS=await api("api/ahu/settings");
+  else if(TAB==="set"){const [s]=await Promise.all([api("api/ahu/settings"),loadNow()]);SETS=s}
   else if(TAB==="chg"){CHG=await api("api/ahu/changes?days=90");if(!CHG.list&&!CHG.error)CHG.error="Couldn't load the changes."}
   if(!(TAB==="now"&&VIEW==="values"&&$("[data-vq]")===document.activeElement))render();
 }
@@ -392,6 +468,18 @@ document.addEventListener("click",async ev=>{
   if(t.closest("[data-values]")){VIEW="values";VALS=null;render();refresh();window.scrollTo(0,0);return}
   if(t.closest("[data-back]")){VIEW="";render();refresh();return}
   const ed=t.closest("[data-edit]");if(ed){openEd(ed.dataset.edit);return}
+  const bd=t.closest("[data-band]");if(bd){openBand(+bd.dataset.band);return}
+  if(t.closest("[data-addband]")){openBand(null);return}
+  if(BED){
+    const bo=t.closest("[data-bon]");if(bo){BED.b.on=bo.dataset.bon==="1";bsheet();return}
+    const dy=t.closest("[data-bday]");if(dy){const d=+dy.dataset.bday;BED.b.days[d]=!BED.b.days[d];BED.err="";bsheet();return}
+    const al=t.closest("[data-ball]");if(al){BED.b.days=BED.b.days.map(()=>al.dataset.ball==="1");BED.err="";bsheet();return}
+    if(t.closest("[data-bdone]")){bandDone();return}
+    if(t.closest("[data-brm]")){const list=(DRAFT||liveBands()).filter((_,i)=>i!==BED.i);if(!list.length){BED.err="Keep at least one time.";bsheet();return}DRAFT=list;BED=null;bsheet();render();return}
+    if(t.closest("[data-bclose]")||t.classList.contains("sheet-bg")){BED=null;bsheet();return}
+  }
+  if(t.closest("[data-schundo]")){DRAFT=null;render();return}
+  if(t.closest("[data-schsave]")){schSave();return}
   if(t.closest("[data-close]")||t.classList.contains("sheet-bg")){ED=null;sheet();return}
   const st=t.closest("[data-st]");if(st&&ED){const x=ED.x,base=ED.v==null?x.value:ED.v;ED.v=clampStep(x,(base==null?x.min:base)+(+st.dataset.st)*x.step);ED.err="";sheet();return}
   const pk=t.closest("[data-pick]");if(pk&&ED){ED.v=+pk.dataset.pick;ED.err="";sheet();return}
@@ -406,11 +494,12 @@ document.addEventListener("input",ev=>{
   const t=ev.target;
   if(t.matches("[data-vq]")){VQ=t.value;const pos=t.selectionStart;render();const n=$("[data-vq]");n.focus();try{n.setSelectionRange(pos,pos)}catch{}return}
   if(t.id==="edv"&&ED){const v=parseFloat(t.value);ED.v=Number.isFinite(v)?v:null;ED.err="";const b=$("[data-save]");if(b)b.disabled=!(ED.v!=null&&ED.v!==ED.x.value&&(!ED.x.adv||ED.ack));return}
+  if(t.id==="btime"&&BED){const m=/^(\d{1,2}):(\d{2})/.exec(t.value);if(m){BED.b.hour=+m[1];BED.b.min=+m[2]}return}
   if(t.id==="rf"){RF=t.value;return}
   if(t.id==="rt"){RT=t.value;return}
 });
 document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render()});
-document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ED){ED=null;sheet()}});
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ED){ED=null;sheet()}if(ev.key==="Escape"&&BED){BED=null;bsheet()}});
 frame();render();refresh();
 setInterval(()=>{if(document.visibilityState==="visible"&&(TAB==="now"||TAB==="comp")&&!ED)refresh()},30000);
 </script>

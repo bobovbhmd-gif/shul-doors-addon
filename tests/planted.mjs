@@ -119,6 +119,13 @@ const BUGS = [
   ["lib/cfaccess.js", "if (!body.exp || body.exp < t - 30) throw", "if (false) throw", "a run out sign-in still works"],
   ["lib/ahu.js", "cool: { reg: 485, name: \"cooling\" }, heat: { reg: 486,", "cool: { reg: 486, name: \"cooling\" }, heat: { reg: 485,", "cooling and heating setpoints written to each other's place"],
   ["lib/ahu.js", "3: \"Cooling\", 4: \"Drying the air\", 5: \"Off\",", "3: \"Off\", 4: \"Drying the air\", 5: \"Cooling\",", "Cooling and Off swapped"],
+  ["lib/ahu.js", "  dayCoils: 647,", "  dayCoils: 648,", "each band's days are read one coil off"],
+  ["lib/ahu.js", "if (was.min !== b.min) regs.push", "regs.push", "a schedule change rewrites minutes that didn't change"],
+  ["lib/ahu.js", "if (!days.some(Boolean)) throw new Error(`Time ${i + 1} has no days.", "if (false) throw new Error(`Time ${i + 1} has no days.", "a time with no days is sent to the unit"],
+  ["lib/ahu.js", "if (!countFirst && want.length !== cur.count) {", "if (false) {", "adding a time never tells the unit to use it"],
+  ["lib/ahu.js", "const parts = [];\n  for (let i = 0; i < 7; i++) {\n    if (!on[i]) continue;", "const parts = [];\n  for (let i = 0; i < 7; i++) {\n    if (!on[i]) continue; parts.push(short[order[i]]); continue;", "the days read one by one instead of Sun to Thu"],
+  ["lib/ahuchg.js", "if (schedOurs && at - schedOurs.at < OURS && schedOurs.text === toText) return null;", "", "a schedule change from Shul Manager is logged again as made at the unit"],
+  ["lib/ahu.js", "const act = s.bands.slice(0, s.count);", "const act = s.bands;", "spare times past the count are logged as changes"],
 ];
 const UI_BUGS = [
   ["public/index.html", "if(S.yieldWhile||!isAdmin()||", "if(!isAdmin()||", "the override switch card stays after switching", "ui"],
@@ -163,6 +170,9 @@ const UI_BUGS = [
   ["public/hvac.html", "<details class=\"adv\"${ADV_OPEN?\" open\":\"\"}>", "<details class=\"adv\" open>", "advanced settings are open from the start", "ui"],
   ["public/hvac.html", "$(\"#back\").hidden=!!HV.outside;", "$(\"#back\").hidden=false;", "the contractor's page has a link into Shul Manager", "ui"],
   ["public/index.html", ".ptabs{display:flex;gap:22px;margin-top:10px;overflow-x:auto;scrollbar-width:none}", ".ptabs{display:flex;gap:22px;margin-top:10px;scrollbar-width:none}", "tab row no longer scrolls on its own", "ui"],
+  ["server.js", "if (!who.sched) return send(res, 403", "if (false) return send(res, 403", "the contractor can change the unit's on and off times", "ui"],
+  ["public/hvac.html", "can=!!HV.sched&&live.every(b=>b.days)", "can=live.every(b=>b.days)", "the contractor's page offers to change the times", "ui"],
+  ["public/hvac.html", "if(!b.days.some(Boolean)){BED.err=", "if(false){BED.err=", "a time with no days can be added on the page", "ui"],
 ];
 
 const list = [...BUGS.map((b) => [...b, "unit"]), ...(withUi ? UI_BUGS : [])];
