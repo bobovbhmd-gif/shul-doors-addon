@@ -736,10 +736,15 @@ setInterval(() => {
 }, 5 * 60e3).unref();
 // The air handler pages both Shul Manager (super admins) and the contractor's own page use:
 // readings, every value, settings, changes, the report. who: { name, where, write }
+// a read of the unit that takes too long gives an error, so the page never waits forever on "Reading..."
+function ahuWithin(work, ms) {
+  let tm; const late = new Promise((_, no) => { tm = setTimeout(() => no(new Error("The air handler took too long to answer. Try again in a minute.")), ms); });
+  return Promise.race([work, late]).finally(() => clearTimeout(tm));
+}
 async function ahuShared(req, res, p, u, who) {
   if (req.method === "GET" && p === "/api/ahu") {
     if (!ahu.configured()) return send(res, 200, { ok: false, configured: false, error: "The air handler address isn't set yet. Add it under Settings, Controllers." });
-    try { const cf = state.ahuClock || {}; return send(res, 200, { ...(await ahu.read()), clockFix: { auto: !!cf.auto, test: cf.test || null }, run: ahuRunActive() ? { until: state.ahuRun.until, by: state.ahuRun.by, minutes: state.ahuRun.minutes } : null, canRun: !!who.write }); }
+    try { const cf = state.ahuClock || {}; return send(res, 200, { ...(await ahuWithin(ahu.read(), 25000)), clockFix: { auto: !!cf.auto, test: cf.test || null }, run: ahuRunActive() ? { until: state.ahuRun.until, by: state.ahuRun.by, minutes: state.ahuRun.minutes } : null, canRun: !!who.write }); }
     catch (e) { return send(res, 200, { ok: false, configured: true, error: e.message }); }
   }
   if (req.method === "GET" && p === "/api/ahu/values") { if (!ahuLog.lastSnap() && ahu.configured()) await ahuLog.tick(); return send(res, 200, { configured: ahu.configured(), ...ahuLog.regs() }); }
