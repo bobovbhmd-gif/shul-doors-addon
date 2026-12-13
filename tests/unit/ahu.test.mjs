@@ -62,6 +62,24 @@ test("a full scan reads all four kinds, skips a kind the unit doesn't offer and 
   });
 });
 
+test("a part of the unit that doesn't answer is skipped and listed, the rest still read (Dec 12)", async () => {
+  await withUnit(async (port) => {
+    const a = createAhu({ host: "127.0.0.1", port, timeoutMs: 300 });
+    const s = await a.scanAll();
+    assert.deepEqual(s.noAnswer, ["holding 3000 to 3009"]);
+    assert.equal(s.h[100], 585); assert.equal(s.h[7000], 127); assert.equal(s.c[122], 1);   // before and after the quiet part
+    assert.equal(s.h[3010], 0); assert.equal(s.h[3000], undefined);
+    assert.deepEqual(s.gaps, ["h2500"]);   // not remembered as refused: tried again next time
+  }, "x", "x", "x", "silent");
+});
+
+test("a unit that stops answering part way stops the scan, with a plain message", async () => {
+  await withUnit(async (port) => {
+    const a = createAhu({ host: "127.0.0.1", port, timeoutMs: 200 });
+    await assert.rejects(a.scanAll(), /stopped answering part way \(holding 3/);
+  }, "x", "x", "x", "deaf");
+});
+
 test("a wrong address stops the full scan at once instead of reading nothing (seen with a typo in the address)", async () => {
   const a = createAhu({ host: "no-such-unit.invalid" });
   const slow = new Promise((_, no) => setTimeout(() => no(new Error("still scanning after 8 seconds")), 8000).unref());

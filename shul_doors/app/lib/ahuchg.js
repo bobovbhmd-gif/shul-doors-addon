@@ -34,6 +34,8 @@ function createAhuChanges({ file, log = () => {} }) {
   // the unit's on and off times changed between two readings without Shul Manager
   function detectSchedule(prev, snap, at = Date.now()) {
     if (!prev || !snap || !prev.h || !snap.h || !prev.c || !snap.c) return null;
+    // a read that skipped part of the unit (no answer) can't say the times changed
+    for (const x of [prev, snap]) { for (let r = 215; r <= 263; r++) if (x.h[r] == null) return null; for (let k = 647; k <= 758; k++) if (x.c[k] == null) return null; }
     const a = schedFrom(prev.h, prev.c), b = schedFrom(snap.h, snap.c);
     if (!a || !b) return null;
     const fromText = schedText(a), toText = schedText(b);

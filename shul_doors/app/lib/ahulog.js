@@ -92,7 +92,7 @@ function createAhuLog({ ahu, dir, keepDays = 30, log = () => {}, labels = () => 
         out.push(r);
       }
     }
-    return { since: stats.since || null, at: last.t, mark: mark && { t: mark.t }, error: lastErr, gaps: last.gaps || [], regs: out };
+    return { since: stats.since || null, at: last.t, mark: mark && { t: mark.t }, error: lastErr, gaps: last.gaps || [], noAnswer: last.noAnswer || [], regs: out };
   }
   function setMark() { if (!last) return null; mark = { t: last.t, h: last.h, i: last.i, c: last.c, d: last.d }; wr("mark.json", mark); return mark.t; }
   function clearMark() { mark = null; try { fs.unlinkSync(f("mark.json")); } catch { /* none */ } }

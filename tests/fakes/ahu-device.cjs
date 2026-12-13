@@ -41,12 +41,16 @@ set(7000,0b1111111);
 if(process.argv[3]==="live"){let k=0;setInterval(()=>{k++;const v=585+(k%5);set(100,v);set(200,v);coils[122]=k%2;},300).unref();}
 // addresses this unit doesn't have: any read that touches 2500..2509 is refused (Modbus error 2)
 const gap=(a,n)=>a<2510&&a+n>2500;
+// "silent" (any argument): reads that touch holding 3000..3009 get no answer at all (seen Dec 12)
+// "deaf": from holding 3000 up, nothing answers (a unit that stops answering part way)
+const silent=(a,n)=>(process.argv.includes("silent")&&a<3010&&a+n>3000)||(process.argv.includes("deaf")&&a+n>3000);
 net.createServer(sock=>{
  let buf=Buffer.alloc(0);
  sock.on("data",d=>{buf=Buffer.concat([buf,d]);
   while(buf.length>=12){const len=buf.readUInt16BE(4);if(buf.length<6+len)break;
    const tid=buf.readUInt16BE(0),uid=buf[6],fn=buf[7];
    const start=buf.readUInt16BE(8),cnt=buf.readUInt16BE(10);const buf0=buf;buf=buf.subarray(6+len);
+   if(fn===3&&silent(start,cnt))continue;
    if((fn===3||fn===1)&&gap(start,cnt)&&fn===3){const h=Buffer.alloc(9);h.writeUInt16BE(tid,0);h.writeUInt16BE(0,2);h.writeUInt16BE(3,4);h[6]=uid;h[7]=0x83;h[8]=2;sock.write(h);continue;}
    if(fn===6||fn===16){const n=fn===6?1:cnt;const ok=writable(start,n);
     if(ok&&process.argv[5]!=="ignore"){if(fn===6)set(start,cnt);else for(let i=0;i<cnt;i++)set(start+i,buf0.readUInt16BE(13+i*2));}

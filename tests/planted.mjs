@@ -130,6 +130,9 @@ const BUGS = [
   ["lib/ahu.js", "{ key: \"saClg\", reg: 504,", "{ key: \"saClg\", reg: 478,", "Supply air when cooling points at the Start Set Up setting again"],
   ["lib/ahu.js", "[\"clgRstMin\", \"clgRstMax\", 0], ", "", "Cooling supply lowest no longer kept below highest"],
   ["lib/ahu.js", "{ key: \"clgRstMin\", reg: 490,", "{ key: \"clgRstMin\", reg: 489,", "Clg Rst Min points at Clg Rst Max"],
+  ["lib/ahu.js", "const quiet = (e) => answered > 0 && /didn't answer/.test(e.message);", "const quiet = (e) => false;", "one quiet part of the unit stops the whole scan again"],
+  ["lib/ahu.js", "if (out.noAnswer.length > 8)", "if (out.noAnswer.length > 9999)", "a unit that stops answering part way keeps the scan going for ever"],
+  ["lib/ahuchg.js", "for (let r = 215; r <= 263; r++) if (x.h[r] == null) return null;", "", "a read with a quiet part looks like the times changed"],
 ];
 const UI_BUGS = [
   ["public/index.html", "if(S.yieldWhile||!isAdmin()||", "if(!isAdmin()||", "the override switch card stays after switching", "ui"],

@@ -103,7 +103,9 @@ const SP_MIN = 60, SP_MAX = 85, SP_GAP = 2;
 // screen's Heating, Cooling and Dehum Mode (477..479) did not move: separate settings. The same test on
 // the Temp Set Points screen proved Room Clg 483, Room Htg 484, Htg Rst Max 487, Htg Rst Min 488,
 // Clg Rst Max 489, Clg Rst Min 490 and Back Up Htg 982. On Start Set Up: Heating Mode 477,
-// Cooling Mode 478, and Heat Cool SW 480 (Auto 2 to Cool 1). The unit won't take Dehum Mode below 50. Left out on purpose: Dewpoint, the BMS command.
+// Cooling Mode 478, and Heat Cool SW 480 (Auto 2 to Cool 1). The unit won't take Dehum Mode below 50.
+// Fan and Damper Settings: SA Fan Spd 578, Min 580, Max 582, OA Dmpr Min 627, Pos 628, Max 629, RA Dmpr
+// Min 633, Pos 634, Max 635, Econ Enbl 626 (each set to its own test value, all seen at once). Left out on purpose: Dewpoint, the BMS command.
 const SETTINGS = [
   { key: "raClg", reg: 485, name: "Room cooling", unit: "RA Clg StPt", help: "Cools when the room is above this.", f: "t", min: 60, max: 85, step: 0.5, sure: true },
   { key: "raHtg", reg: 486, name: "Room heating", unit: "RA Htg StPt", help: "Heats when the room is below this.", f: "t", min: 55, max: 80, step: 0.5, sure: true },
@@ -123,16 +125,16 @@ const SETTINGS = [
   { key: "clgRstMax", reg: 489, name: "Cooling supply, highest", unit: "Clg Rst Max", f: "t", min: 50, max: 80, step: 0.5, sure: true },
   { key: "backup", reg: 982, name: "Backup heat below (outside)", unit: "Back Up Htg StPt", help: "The electric heat helps when it's colder than this outside.", f: "t", min: -20, max: 60, step: 1, sure: true },
   { key: "mode", reg: 480, name: "Heat or cool", unit: "HeatCoolSwitch", f: "c", choices: { 0: "Heat only", 1: "Cool only", 2: "Auto" }, adv: true, sure: true },
-  { key: "saFan", reg: 578, name: "Supply fan speed", unit: "SA Fan Spd", f: "p", min: 30, max: 100, step: 5, adv: true },
-  { key: "saFanMin", reg: 580, name: "Supply fan, lowest", unit: "SA Fan Min", f: "p", min: 20, max: 100, step: 5, adv: true },
-  { key: "saFanMax", reg: 582, name: "Supply fan, highest", unit: "SA Fan Max", f: "p", min: 40, max: 100, step: 5, adv: true },
-  { key: "oaMin", reg: 627, name: "Fresh air damper, lowest", unit: "OA Dmpr Min", f: "p", min: 0, max: 100, step: 5, adv: true },
-  { key: "oaPos", reg: 628, name: "Fresh air damper", unit: "OA Dmpr Pos", f: "p", min: 0, max: 100, step: 5, adv: true },
-  { key: "oaMax", reg: 629, name: "Fresh air damper, highest", unit: "OA Dmpr Max", f: "p", min: 0, max: 100, step: 5, adv: true },
-  { key: "raMin", reg: 633, name: "Return air damper, lowest", unit: "RA Dmpr Min", f: "p", min: 0, max: 100, step: 5, adv: true },
-  { key: "raPos", reg: 634, name: "Return air damper", unit: "RA Dmpr Pos", f: "p", min: 0, max: 100, step: 5, adv: true },
-  { key: "raMax", reg: 635, name: "Return air damper, highest", unit: "RA Dmpr Max", f: "p", min: 0, max: 100, step: 5, adv: true },
-  { key: "econ", reg: 626, name: "Free cooling: outside colder by", unit: "Econ Enbl Stpt", help: "Uses outside air to cool when it's at least this much colder than the room.", f: "d", min: 0, max: 20, step: 0.5, adv: true },
+  { key: "saFan", reg: 578, name: "Supply fan speed", unit: "SA Fan Spd", f: "p", min: 30, max: 100, step: 5, adv: true, sure: true },
+  { key: "saFanMin", reg: 580, name: "Supply fan, lowest", unit: "SA Fan Min", f: "p", min: 20, max: 100, step: 5, adv: true, sure: true },
+  { key: "saFanMax", reg: 582, name: "Supply fan, highest", unit: "SA Fan Max", f: "p", min: 40, max: 100, step: 5, adv: true, sure: true },
+  { key: "oaMin", reg: 627, name: "Fresh air damper, lowest", unit: "OA Dmpr Min", f: "p", min: 0, max: 100, step: 5, adv: true, sure: true },
+  { key: "oaPos", reg: 628, name: "Fresh air damper", unit: "OA Dmpr Pos", f: "p", min: 0, max: 100, step: 5, adv: true, sure: true },
+  { key: "oaMax", reg: 629, name: "Fresh air damper, highest", unit: "OA Dmpr Max", f: "p", min: 0, max: 100, step: 5, adv: true, sure: true },
+  { key: "raMin", reg: 633, name: "Return air damper, lowest", unit: "RA Dmpr Min", f: "p", min: 0, max: 100, step: 5, adv: true, sure: true },
+  { key: "raPos", reg: 634, name: "Return air damper", unit: "RA Dmpr Pos", f: "p", min: 0, max: 100, step: 5, adv: true, sure: true },
+  { key: "raMax", reg: 635, name: "Return air damper, highest", unit: "RA Dmpr Max", f: "p", min: 0, max: 100, step: 5, adv: true, sure: true },
+  { key: "econ", reg: 626, name: "Free cooling: outside colder by", unit: "Econ Enbl Stpt", help: "Uses outside air to cool when it's at least this much colder than the room.", f: "d", min: 0, max: 20, step: 0.5, adv: true, sure: true },
   { key: "alarmDelay", reg: 950, name: "Alarm delay", unit: "Alarm Inhibit Delay", f: "s", min: 0, max: 600, step: 5, adv: true, sure: true },
   { key: "fanDelay", reg: 963, name: "Fan start delay", unit: "Fan Start Delay", f: "s", min: 0, max: 600, step: 5, adv: true, sure: true },
 ];
@@ -244,9 +246,9 @@ function circuitOf(words) {
   return c;
 }
 
-function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = modbusTcp } = {}) {
+function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = modbusTcp, timeoutMs } = {}) {
   const configured = () => !!String(host || "").trim();
-  const client = () => makeClient({ host: String(host).trim(), port: Number(port) || 502, unitId: Number(unitId) || 1 });
+  const client = () => makeClient({ host: String(host).trim(), port: Number(port) || 502, unitId: Number(unitId) || 1, ...(timeoutMs ? { timeoutMs } : {}) });
 
   // one read of everything worth showing. Scans 100..680 and 1000..1006 in a few blocks.
   async function read() {
@@ -311,11 +313,17 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
   const dead = (e) => !/^Modbus error \d+$/.test(e.message);
   async function scanAll() {
     if (!configured()) throw new Error("The air handler address isn't set yet.");
-    const c = client(), out = { t: 0, gaps: [] };
+    const c = client(), out = { t: 0, gaps: [], noAnswer: [] };
+    // Dec 12: after a change on the unit's screen, one part of the unit stopped answering while the rest
+    // did. Once the unit has answered in this scan, a part that doesn't answer is skipped (and listed),
+    // not the whole scan; it's tried again next time. Too many quiet parts, or no answer at all, stops it.
+    const KN = { h: "holding", i: "input", c: "coil", d: "discrete" };
+    let answered = 0;
+    const quiet = (e) => answered > 0 && /didn't answer/.test(e.message);
     for (const K of KINDS) {
       const vals = (out[K.k] = {});
       if (noKind.has(K.k)) continue;
-      const piece = async (s, n) => { (await K.read(c, s, n)).forEach((v, i) => { vals[s + i] = v; }); };
+      const piece = async (s, n) => { (await K.read(c, s, n)).forEach((v, i) => { vals[s + i] = v; }); answered++; };
       for (let s = 0; s < K.to && !noKind.has(K.k); s += K.size) {
         const n = Math.min(K.size, K.to - s);
         let whole = true;
@@ -323,14 +331,20 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
         if (whole) {
           try { await piece(s, n); continue; }
           catch (e) {
-            if (dead(e)) throw e;
+            if (dead(e) && !quiet(e)) throw e;
             if (/Modbus error 1$/.test(e.message) && s === 0) { noKind.add(K.k); break; }
           }
         }
         for (let x = s; x < s + n; x += K.step) {
           if (refused.has(K.k + x)) continue;
-          try { await piece(x, Math.min(K.step, s + n - x)); }
-          catch (e) { if (dead(e)) throw e; refused.add(K.k + x); }
+          const m = Math.min(K.step, s + n - x);
+          try { await piece(x, m); }
+          catch (e) {
+            if (!dead(e)) { refused.add(K.k + x); continue; }
+            if (!quiet(e)) throw e;
+            out.noAnswer.push(`${KN[K.k]} ${x} to ${x + m - 1}`);
+            if (out.noAnswer.length > 8) throw new Error(`The air handler stopped answering part way (${KN[K.k]} ${x}).`);
+          }
         }
       }
     }

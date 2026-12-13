@@ -5573,6 +5573,7 @@ function ahrHtml(){if(!AHR){ahrLoad();return `<p class="gf top">Reading…</p>`}
     <div class="ahu-head"><button type="button" class="ahr-back" data-ahrback aria-label="Back to the air handler">‹ Back</button><div class="ahu-name">All readings<small>Mikva air handler</small></div></div>
     <div class="ahr-body">
       ${A.error?`<p class="ahr-err">${esc(A.error)}</p>`:""}
+      ${!A.error&&(A.noAnswer||[]).length?`<p class="ahr-err">No answer from part of the unit (${esc(A.noAnswer.join(", "))}). Everything else was read; that part is tried again on every read.</p>`:""}
       <p class="ahr-note">Every value the unit shares, read every 2 minutes and kept 30 days. Nothing is changed on the unit.${A.since?` Logging since ${ahrTime(A.since)}.`:""}${A.at?` Last read ${ahrTime(A.at)}.`:""}</p>
       <div class="ahr-btns"><button type="button" class="btn pri" data-ahrmark>${mk?"Mark again":"Mark now"}</button><button type="button" class="btn" data-ahrnow>Read now</button><button type="button" class="btn" data-ahrcsv>Download log</button></div>
       <p class="ahr-mk">${mk?`Marked ${ahrTime(mk.t)}. Change one thing on the unit's own screen, then tap Read now: what moved shows under Moved since mark. <button type="button" class="lnk" data-ahrclear>Clear the mark</button>`:`To find a setting: tap Mark now, change one thing on the unit's own screen, then tap Read now.`}</p>

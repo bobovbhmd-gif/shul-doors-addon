@@ -130,6 +130,11 @@ test("the change log: who changed the times, not counted twice, and changes made
   // a band past the count changing isn't a change to the times the unit uses
   const s4 = snap(3, 20, true); s4.h[225] = 9;
   assert.equal(chg.detectSchedule(s3, s4), null);
+  // a read that skipped part of the unit (no answer) isn't a change either
+  const s5 = snap(3, 20, false); delete s5.h[222];
+  assert.equal(chg.detectSchedule(s3, s5), null);
+  const s6 = snap(3, 20, false); delete s6.c[650];
+  assert.equal(chg.detectSchedule(s3, s6), null);
   assert.equal(chg.list().length, 2);
   // a change that didn't take and changed nothing isn't logged
   assert.equal(chg.wroteSchedule({ before: schedFrom(s3.h, s3.c), after: schedFrom(s3.h, s3.c), ok: false, by: "x", where: "Shul Manager", error: "no" }), null);
