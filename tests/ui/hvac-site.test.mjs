@@ -138,17 +138,17 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   assert.equal(await page.locator("#back").isVisible(), false, "no way back into Shul Manager from the contractor's page");
   // the air diagram: running, so the air moves; the room, outside, the coil, the fan and the supply air
   assert.equal(await page.locator(".flow.run").count(), 1);
-  // the unit's own main screen, without the parts this unit doesn't have (exhaust, wheel, 0.0 sensors)
-  const svg = await page.locator(".flow").innerHTML();
-  assert.match(svg, /72\.4[\s\S]*Return[\s\S]*60\.3[\s\S]*Outside Air[\s\S]*100\.0[\s\S]*53\.8[\s\S]*Ambient[\s\S]*64\.6[\s\S]*90\.0[\s\S]*Supply[\s\S]*58\.5/);
-  assert.doesNotMatch(svg, /Exhaust|Closed|CFM|>0\.0</);
-  assert.equal(await page.locator(".flow .fanc").count(), 1, "only the supply fan");
-  assert.equal(await page.locator(".flow .blades").nth(0).evaluate((g) => getComputedStyle(g).animationName), "hvspin", "it turns while the unit runs");
-  // the dampers' blades turn with them: room air 60% in between, fresh air 100% open (along the air)
+  // the same places and labels as the unit's own main screen
+  assert.match(await page.locator(".flow").innerHTML(), /Exhaust[\s\S]*Closed[\s\S]*72\.4[\s\S]*Return[\s\S]*60\.3[\s\S]*Outside Air[\s\S]*100\.0[\s\S]*53\.8[\s\S]*Ambient[\s\S]*64\.6[\s\S]*90\.0[\s\S]*CFM[\s\S]*Supply[\s\S]*58\.5/);
+  assert.equal(await page.locator(".flow .fanc").count(), 2, "exhaust fan and supply fan, as on the unit");
+  // the supply fan turns while it runs; the exhaust fan (this unit has none) stays still
+  assert.equal(await page.locator(".flow .blades").nth(1).evaluate((g) => getComputedStyle(g).animationName), "hvspin");
+  assert.equal(await page.locator(".flow .blades").nth(0).evaluate((g) => getComputedStyle(g).animationName), "none");
+  // the dampers' blades turn with them: fresh air 100% open (along the air), exhaust shut (across), room air 60% in between
   const turns = await page.locator(".flow ellipse.bl").evaluateAll((els) => els.map((e) => +e.getAttribute("transform").match(/rotate\(([\d.]+)/)[1]));
-  assert.equal(turns.length, 8);
-  assert.ok(turns.slice(0, 4).every((t) => Math.abs(t - 125.7) < 0.2), "room air damper 60% open: " + turns.slice(0, 4));
-  assert.deepEqual(turns.slice(4, 8), [0, 0, 0, 0], "fresh air damper fully open");
+  assert.deepEqual(turns.slice(0, 4), [90, 90, 90, 90], "exhaust damper shut");
+  assert.ok(turns.slice(4, 8).every((t) => Math.abs(t - 125.7) < 0.2), "room air damper 60% open: " + turns.slice(4, 8));
+  assert.deepEqual(turns.slice(8, 12), [0, 0, 0, 0], "fresh air damper fully open");
   assert.match(await page.locator("#main").innerText(), /Cooling[\s\S]*72\.4°[\s\S]*Fans and dampers[\s\S]*Supply fan/i);
   await page.screenshot({ path: path.join(SHOTS, "contractor-now.png"), fullPage: true });
   await page.click('[data-tab="comp"]');
