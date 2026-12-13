@@ -121,6 +121,28 @@ details.rday>summary::-webkit-details-marker{display:none}
 details.rday>summary .chev{transform:rotate(45deg);margin-left:auto}
 details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .sk{color:var(--muted);text-align:center;padding:24px}
+/* the air diagram */
+.flow{display:block;width:100%;height:auto;padding:6px 4px 2px}
+.flow .duct{fill:var(--surface2);stroke:var(--line);stroke-width:1}
+.flow .t{fill:var(--fg);font:600 12.5px var(--f)}
+.flow .s{fill:var(--muted);font:11px var(--f)}
+.flow .v{fill:var(--fg);font:600 13px var(--mono)}
+.flow .air{fill:none;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:5 7}
+.flow .air.ret{stroke:var(--heat)}.flow .air.out{stroke:var(--muted)}.flow .air.sup{stroke:var(--accent)}
+.flow .air.sup.cool{stroke:var(--cool)}.flow .air.sup.heat{stroke:var(--heat)}.flow .air.sup.dry{stroke:var(--dry)}
+.flow.run .air{animation:hvflow 1.1s linear infinite}
+@keyframes hvflow{to{stroke-dashoffset:-12}}
+.flow .slat{stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+.flow .coil{fill:var(--surface);stroke:var(--muted);stroke-width:1}
+.flow .coil line{stroke:var(--muted);stroke-width:1}
+.flow .coil.cool{fill:var(--cool-soft);stroke:var(--cool)}.flow .coil.heat{fill:var(--heat-soft);stroke:var(--heat)}.flow .coil.dry{fill:var(--dry-soft);stroke:var(--dry)}
+.flow .fanc{fill:var(--surface);stroke:var(--muted);stroke-width:1.5}
+.flow .blades{fill:var(--muted)}
+.flow.run .blades{fill:var(--accent);animation:hvspin 1.2s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes hvspin{to{transform:rotate(360deg)}}
+.flow .chip{fill:var(--surface2);stroke:var(--line)}.flow .chip.on{fill:var(--cool-soft);stroke:var(--cool)}
+.flow .chipt{fill:var(--muted);font:600 11px var(--f)}.flow .chipt.on{fill:var(--cool)}
+@media (prefers-reduced-motion:reduce){.flow.run .air,.flow.run .blades{animation:none}}
 .row .k span.bon,.row .k span.boff{display:inline;font-size:inherit;font-weight:600;color:var(--ok)}.row .k span.boff{color:var(--muted)}
 .dayp{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:8px 0 4px}
 .dayp button{border:1px solid var(--line);background:var(--surface);border-radius:10px;min-height:44px;font-size:14px;font-weight:500;cursor:pointer;padding:0}
@@ -224,6 +246,8 @@ function nowHtml(){
     <div class="sub">${a.roomHeatTarget!=null&&a.roomTarget!=null?`Keeps the room between ${deg(a.roomHeatTarget)} and ${deg(a.roomTarget)}`:""}${a.roomRH!=null?` · Humidity ${pc(a.roomRH)}`:""}</div>
     ${circ?`<div class="sub" style="margin-top:4px">${esc(circ)}</div>`:""}
   </div></div>
+  <h2>How the air moves</h2>
+  <div class="card">${flowSvg(a)}</div>
   <h2>Air</h2>
   <div class="card grid">
     ${[["Room",deg(a.returnAir)],["Room humidity",pc(a.roomRH)],["Room dew point",deg(a.roomDew)],["Supply air",deg(a.supplyAir)],["Air after the coil",deg(a.afterCoil)],["Outside",deg(a.outside)],["Outside humidity",pc(a.outsideRH)],["Outside dew point",deg(a.outsideDew)]].map(([l,n])=>`<div class="tile"><div class="l">${l}</div><div class="n">${n}</div></div>`).join("")}
@@ -241,6 +265,39 @@ function nowHtml(){
   </div>
   <p class="note">Read ${fmtT(a.at||NOW_AT)}. Updates every 30 seconds.</p>
   <div class="card" style="margin-top:14px"><button class="row" type="button" data-values><span class="k"><b>Every value</b><span>All the readings the controller shares, with names</span></span><span class="chev"></span></button></div>`;
+}
+// ---------- the air diagram: room air back in, fresh air in, the coil, the fan, out to the room ----------
+function flowSvg(a){
+  const run=(a.fan||0)>0,cl=STCLS[a.status]||"",oa=a.oaDamper||0,ra=a.raDamper||0;
+  const T=(x,y,t,c="t",anc="start")=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${anc}">${esc(t)}</text>`;
+  // a damper: three blades across the duct, along the air when open, across it when shut, slanted between
+  const slats=(x,y,upDown,open)=>{const ang=(upDown?90:0)+(open>=90?0:open<=5?90:45);let o="";for(let i=-1;i<=1;i++){const cx=upDown?x+i*11:x,cy=upDown?y:y+i*11;o+=`<line class="slat" x1="${cx-5}" y1="${cy}" x2="${cx+5}" y2="${cy}" transform="rotate(${ang} ${cx} ${cy})"/>`}return o};
+  const c1=(a.circuits||[])[0],c2=(a.circuits||[])[1];
+  const chip=(x,c,n)=>c?`<rect class="chip${c.running?" on":""}" x="${x}" y="104" width="44" height="20" rx="10"/><text x="${x+22}" y="118" class="chipt${c.running?" on":""}" text-anchor="middle">C${n} ${c.running?pc(c.speed):"off"}</text>`:"";
+  return `<svg class="flow${run?" run":""}" viewBox="0 0 360 250" role="img" aria-label="Air ${run?"moving":"stopped"}: room air ${deg(a.returnAir)}, outside ${deg(a.outside)}, after the coil ${deg(a.afterCoil)}, supply ${deg(a.supplyAir)}, fan ${pc(a.fan)}">
+    <rect class="duct" x="70" y="34" width="282" height="40" rx="8"/>
+    <rect class="duct" x="70" y="60" width="44" height="90"/>
+    <rect class="duct" x="8" y="136" width="344" height="40" rx="8"/>
+    <rect x="71" y="61" width="42" height="88" fill="var(--surface2)"/>
+    ${T(70,22,"From the room","s")}
+    ${T(352,22,`${deg(a.returnAir)} · ${pc(a.roomRH)}`,"v","end")}
+    ${run&&ra>0?`<path class="air ret" d="M346 54 H92 V156 H128"/>`:""}
+    ${slats(92,104,true,ra)}
+    ${T(122,80,"Room air back in","s")}${T(122,95,pc(a.raDamper),"v")}
+    ${run&&oa>0?`<path class="air out" d="M14 156 H128"/>`:""}
+    ${slats(30,156,false,oa)}
+    ${T(8,196,"Fresh air in","s")}${T(8,212,pc(a.oaDamper),"v")}
+    ${T(8,232,`Outside ${deg(a.outside)} · ${pc(a.outsideRH)}`,"s")}
+    ${chip(146,c1,1)}${chip(196,c2,2)}
+    <g class="coil ${cl}"><rect x="146" y="130" width="26" height="52" rx="3"/>${[140,148,156,164,172].map(y=>`<line x1="146" y1="${y}" x2="172" y2="${y}"/>`).join("")}</g>
+    ${run?`<path class="air sup ${cl}" d="M178 156 H230 M268 156 H346"/>`:""}
+    ${T(159,196,"After the coil","s","middle")}${T(159,212,deg(a.afterCoil),"v","middle")}
+    <circle class="fanc" cx="249" cy="156" r="18"/>
+    <g class="blades"><path d="M249 156 l-3 -13 a6 6 0 0 1 6 0z M249 156 l12 6 a6 6 0 0 1 -3 5z M249 156 l-9 9 a6 6 0 0 1 -3 -5z"/></g>
+    ${T(249,196,"Supply fan","s","middle")}${T(249,212,pc(a.fan),"v","middle")}
+    ${T(352,196,"To the room","s","end")}${T(352,212,deg(a.supplyAir),"v","end")}
+    <path d="M338 148 l10 8 -10 8" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
 }
 // ---------- Every value ----------
 let VALS=null,VQ="";

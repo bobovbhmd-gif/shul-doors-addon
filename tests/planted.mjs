@@ -126,6 +126,13 @@ const BUGS = [
   ["lib/ahu.js", "const parts = [];\n  for (let i = 0; i < 7; i++) {\n    if (!on[i]) continue;", "const parts = [];\n  for (let i = 0; i < 7; i++) {\n    if (!on[i]) continue; parts.push(short[order[i]]); continue;", "the days read one by one instead of Sun to Thu"],
   ["lib/ahuchg.js", "if (schedOurs && at - schedOurs.at < OURS && schedOurs.text === toText) return null;", "", "a schedule change from Shul Manager is logged again as made at the unit"],
   ["lib/ahu.js", "const act = s.bands.slice(0, s.count);", "const act = s.bands;", "spare times past the count are logged as changes"],
+  ["lib/ahu.js", "[[477, 14], [503, 2], [577, 6],", "[[477, 14], [577, 6],", "the supply air setpoints aren't read from the unit"],
+  ["lib/ahu.js", "{ key: \"saClg\", reg: 504,", "{ key: \"saClg\", reg: 478,", "Supply air when cooling points at the Start Set Up setting again"],
+  ["lib/ahu.js", "[\"clgRstMin\", \"clgRstMax\", 0], ", "", "Cooling supply lowest no longer kept below highest"],
+  ["lib/ahu.js", "{ key: \"clgRstMin\", reg: 490,", "{ key: \"clgRstMin\", reg: 489,", "Clg Rst Min points at Clg Rst Max"],
+  ["lib/ahu.js", "const quiet = (e) => answered > 0 && /didn't answer/.test(e.message);", "const quiet = (e) => false;", "one quiet part of the unit stops the whole scan again"],
+  ["lib/ahu.js", "if (out.noAnswer.length > 8)", "if (out.noAnswer.length > 9999)", "a unit that stops answering part way keeps the scan going for ever"],
+  ["lib/ahuchg.js", "for (let r = 215; r <= 263; r++) if (x.h[r] == null) return null;", "", "a read with a quiet part looks like the times changed"],
 ];
 const UI_BUGS = [
   ["public/index.html", "if(S.yieldWhile||!isAdmin()||", "if(!isAdmin()||", "the override switch card stays after switching", "ui"],
@@ -173,6 +180,8 @@ const UI_BUGS = [
   ["server.js", "if (!who.sched) return send(res, 403", "if (false) return send(res, 403", "the contractor can change the unit's on and off times", "ui"],
   ["public/hvac.html", "can=!!HV.sched&&live.every(b=>b.days)", "can=live.every(b=>b.days)", "the contractor's page offers to change the times", "ui"],
   ["public/hvac.html", "if(!b.days.some(Boolean)){BED.err=", "if(false){BED.err=", "a time with no days can be added on the page", "ui"],
+  ["public/hvac.html", "const run=(a.fan||0)>0,", "const run=false,", "the air diagram never shows the air moving", "ui"],
+  ["public/hvac.html", "${run&&oa>0?`<path class=\"air out\"", "${0?`<path class=\"air out\"", "the air diagram leaves out the fresh air coming in", "ui"],
 ];
 
 const list = [...BUGS.map((b) => [...b, "unit"]), ...(withUi ? UI_BUGS : [])];

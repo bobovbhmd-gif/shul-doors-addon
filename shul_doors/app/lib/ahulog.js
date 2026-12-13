@@ -12,11 +12,12 @@ const KNOWN = {
   h434: "Room humidity", h438: "Room dew point", h446: "Outside humidity", h450: "Outside dew point",
   h481: "Status (3 Cooling, 5 Off)", h596: "Supply fan now (Supply Fan output)",
   // settings, named as on the unit's own setup screens (checked Dec 12)
-  h477: "Heating Mode StPt (supply air)", h478: "Cooling Mode StPt (supply air)", h479: "Dehum Mode StPt (supply air)",
+  h477: "Heating Mode StPt (Start Set Up)", h478: "Cooling Mode StPt (Start Set Up)", h479: "Dehum Mode StPt (Start Set Up)",
+  h503: "SA Htg StPt", h504: "SA Clg StPt", h577: "Reheat StPt",
   h482: "Evap Out StPt", h483: "Room Clg StPt", h484: "Room Htg StPt",
   h485: "RA Clg StPt: keeps the room at this", h486: "RA Htg StPt",
-  h487: "Htg Rst Max", h488: "Htg Rst Min", h489: "Clg Rst Max", h490: "Clg Rst Min or Humidity StPt (both 55, not sure which)",
-  h698: "Humidity StPt or Clg Rst Min (both 55, not sure which)", h950: "Alarm Inhibit Delay", h963: "Fan Start Delay",
+  h487: "Htg Rst Max", h488: "Htg Rst Min", h489: "Clg Rst Max", h490: "Clg Rst Min",
+  h698: "Humidity StPt", h950: "Alarm Inhibit Delay", h963: "Fan Start Delay",
   h578: "SA Fan Spd (setting)", h580: "SA Fan Min", h582: "SA Fan Max",
   h626: "Econ Enbl Stpt", h627: "OA Dmpr Min", h628: "OA Dmpr Pos (setting)", h629: "OA Dmpr Max",
   h633: "RA Dmpr Min", h634: "RA Dmpr Pos (setting)", h635: "RA Dmpr Max",
@@ -91,7 +92,7 @@ function createAhuLog({ ahu, dir, keepDays = 30, log = () => {}, labels = () => 
         out.push(r);
       }
     }
-    return { since: stats.since || null, at: last.t, mark: mark && { t: mark.t }, error: lastErr, gaps: last.gaps || [], regs: out };
+    return { since: stats.since || null, at: last.t, mark: mark && { t: mark.t }, error: lastErr, gaps: last.gaps || [], noAnswer: last.noAnswer || [], regs: out };
   }
   function setMark() { if (!last) return null; mark = { t: last.t, h: last.h, i: last.i, c: last.c, d: last.d }; wr("mark.json", mark); return mark.t; }
   function clearMark() { mark = null; try { fs.unlinkSync(f("mark.json")); } catch { /* none */ } }
