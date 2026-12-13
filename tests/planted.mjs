@@ -133,8 +133,23 @@ const BUGS = [
   ["lib/ahu.js", "const quiet = (e) => answered > 0 && /didn't answer/.test(e.message);", "const quiet = (e) => false;", "one quiet part of the unit stops the whole scan again"],
   ["lib/ahu.js", "if (out.noAnswer.length > 8)", "if (out.noAnswer.length > 9999)", "a unit that stops answering part way keeps the scan going for ever"],
   ["lib/ahuchg.js", "for (let r = 215; r <= 263; r++) if (x.h[r] == null) return null;", "", "a read with a quiet part looks like the times changed"],
+  // the week plan (0.7.7)
+  ["lib/ahuplan.js", "if (key === \"shabbos\") return info.w === 6;", "if (key === \"shabbos\") return info.w === 5;", "the week plan takes Friday for Shabbos"],
+  ["lib/ahuplan.js", "const CHANUKA = [\"erev_chanuka\", \"chanuka1\",", "const CHANUKA = [\"chanuka1\",", "erev Chanuka left out of Chanuka"],
+  ["lib/ahuplan.js", "const CHANUKA = [\"erev_chanuka\", \"chanuka1\", \"chanuka2\", \"chanuka3\", \"chanuka4\", \"chanuka5\", \"chanuka6\", \"chanuka7\"];", "const CHANUKA = [\"erev_chanuka\", \"chanuka1\", \"chanuka2\", \"chanuka3\", \"chanuka4\", \"chanuka5\", \"chanuka6\", \"chanuka7\", \"zos_chanuka\"];", "Zos Chanuka runs the Chanuka times"],
+  ["lib/ahuplan.js", "if ((k.wd || []).length && !k.wd.includes(info.w)) continue;", "", "special days run on weekdays they were kept off"],
+  ["lib/ahuplan.js", "map.get(key).days[(d.w + 6) % 7] = true;", "map.get(key).days[d.w] = true;", "the week written to the unit a day off (unit weeks start Monday)"],
+  ["lib/ahuplan.js", "bands.length > 16 ?", "bands.length > 99 ?", "more than the unit's 16 times let through"],
+  ["lib/ahuplan.js", "return a.length === b.length && a.every((x, i) => x === b[i]);", "return a.length === b.length;", "the plan thinks the unit has its times when it doesn't"],
+  ["lib/ahuplan.js", "? z + (+at.o || 0) : null;", "? z : null;", "minutes after candle lighting ignored"],
+  ["lib/ahuplan.js", "closed: !!k.closed, times: k.closed ? [] : t(k.times || [], name)", "closed: !!k.closed, times: t(k.times || [], name)", "a closed day keeps times"],
+  ["lib/ahuwarm.js", "(c.need === \"cool\" && ra <= target)", "(c.need === \"cool\" && ra < target - 1)", "warm up counted as reached too late"],
+  ["lib/ahuwarm.js", "if (h[481] == null || h[417] == null", "if (false", "a quiet read counts as the unit turning off"],
 ];
 const UI_BUGS = [
+  ["public/hvac.html", "if(p.mode===\"live\"&&PL.plan.mode!==\"live\"&&!confirm(", "if(false&&!confirm(", "the week plan runs the unit without asking", "ui"],
+  ["server.js", "if (!who.sched) return send(res, 403, { error: \"Only a super admin can change the week plan.\" });", "", "a contractor can change the week plan", "ui"],
+  ["server.js", "if (cur && ahuPlanLib.sameBands(cur, wk.bands))", "if (cur)", "the week plan never writes to the unit", "ui"],
   ["public/index.html", "if(S.yieldWhile||!isAdmin()||", "if(!isAdmin()||", "the override switch card stays after switching", "ui"],
   ["public/index.html", "if(A[m].r.mode===B[m].r.mode){m++;continue}", "if(true){m++;continue}", "the override switch list shows nothing", "ui"],
   ["public/index.html", "if(seen){const A=Math.max(t,seen.t),B=Math.min(t+h,seen.b);if(B-A>120){t=A;h=B-A}}", "", "pop-ups placed under Home Assistant's top bar or below the screen again (fixed in 0.4.17)", "ui"],

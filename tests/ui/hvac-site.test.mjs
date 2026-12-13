@@ -316,3 +316,84 @@ test("inside Home Assistant's taller frame the pop-ups and tabs stay on the scre
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("the week plan: special days and the regular week set on a phone, shown, then written to the unit", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  const dialogs = []; page.on("dialog", (d) => { dialogs.push(d.message()); d.accept(); });
+  await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
+  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.click('[data-tab="set"]');
+  await page.click("[data-plan]");
+  await page.waitForSelector("text=Regular week");
+  assert.equal(await page.locator('[data-pmode="off"].on').count(), 1, "off until the shul turns it on");
+  await page.click("[data-pstarter]");
+  assert.equal(await page.locator("[data-pkind]").count(), 6);
+  await page.click("[data-pfromunit]");
+  assert.match(dialogs.pop(), /regular week/);
+  assert.match(await page.locator("#main").innerText(), /Fri\s+On 3:00 AM · Off 11:15 PM|Fri\s+On 3:00 AM/);
+  // Shabbos and Yom Tov: on 3:30 AM, off 10:15 AM (made up times)
+  await page.click('[data-pkind="2"]');
+  await page.click("[data-tadd]"); await page.fill('[data-tt="0"]', "03:30");
+  await page.click("[data-tadd]"); await page.fill('[data-tt="1"]', "10:15");
+  assert.equal(await page.locator('[data-ton="1:0"].on').count(), 1, "the second time turns off");
+  await page.click("[data-pdone]");
+  // Friday and erev Yom Tov: off 45 minutes after candle lighting
+  await page.click('[data-pkind="4"]');
+  await page.click("[data-tadd]"); await page.fill('[data-tt="0"]', "03:00");
+  await page.click("[data-tadd]"); await page.selectOption('[data-ta="1"]', "candles"); await page.fill('[data-to="1"]', "45");
+  await page.locator(".sheet").screenshot({ path: path.join(SHOTS, "plan-kind.png") });
+  await page.click("[data-pdone]");
+  // the closed days have no times to set
+  await page.click('[data-pkind="0"]');
+  assert.equal(await page.locator("[data-kclosed]").isChecked(), true);
+  assert.equal(await page.locator("[data-tadd]").count(), 0);
+  await page.click("[data-pclose]");
+  // a kind needs a kind of day
+  await page.click("[data-paddk]"); await page.fill("[data-kname]", "Purim"); await page.click("[data-pdone]");
+  assert.match(await page.locator(".sheet .err").innerText(), /at least one kind of day/);
+  await page.click("[data-pclose]");
+  let main = await page.locator("#main").innerText();
+  assert.match(main, /Shabbos and Yom Tov[\s\S]*On 3:30 AM · Off 10:15 AM/);
+  assert.match(main, /Friday and Erev Yom Tov[\s\S]*On 3:00 AM · Off 45 min after candle lighting/);
+  assert.match(main, /Not saved yet/);
+  await page.click('[data-pmode="show"]');
+  await page.click("[data-psave]");
+  await page.waitForSelector("text=Coming 7 days");
+  await page.waitForFunction(() => !document.body.innerText.includes("Not saved yet"));
+  main = await page.locator("#main").innerText();
+  assert.match(main, /Shabbos and Yom Tov\s+On 3:30 AM · Off 10:15 AM/);
+  assert.match(main, /Friday and Erev Yom Tov\s+On 3:00 AM · Off \d+:\d\d PM \(45 minutes after candle lighting\)/);
+  assert.match(main, /The unit has different times now\. The unit needs \d+ of its 16 times/);
+  await page.screenshot({ path: path.join(SHOTS, "plan-week.png"), fullPage: true });
+  // nothing went to the unit
+  const before = await (await page.request.get(`http://127.0.0.1:${port}/api/ahu`, { headers: { "x-remote-user-name": "Tester" } })).json();
+  // runs the unit: asked first, then written and read back
+  await page.click('[data-pmode="live"]');
+  await page.click("[data-psave]");
+  await page.waitForFunction(() => /Last (written|checked)/.test(document.body.innerText));
+  assert.match(dialogs.pop(), /run the unit\?[\s\S]*replaced/);
+  const plan = await (await page.request.get(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: { "x-remote-user-name": "Tester" } })).json();
+  assert.equal(plan.last.ok, true);
+  const now = await (await page.request.get(`http://127.0.0.1:${port}/api/ahu`, { headers: { "x-remote-user-name": "Tester" } })).json();
+  const key = (b) => `${b.hour}:${b.min}:${b.on}:${b.days.join("")}`;
+  assert.deepEqual(now.bands.map(key).sort(), plan.week.bands.map(key).sort(), "the unit has the coming week");
+  assert.notDeepEqual(now.bands.map(key).sort(), before.bands.map(key).sort());
+  const ch = await (await page.request.get(`http://127.0.0.1:${port}/api/ahu/changes`, { headers: { "x-remote-user-name": "Tester" } })).json();
+  assert.match(ch.list[0].where, /Week plan/);
+  // the settings page says the plan writes the times
+  await page.click("[data-back]");
+  await page.waitForSelector("text=The week plan writes these every night");
+  // the contractor sees the plan but can't change it
+  await page.unrouteAll(); await page.route(`http://127.0.0.1:${outPort}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "cf-access-jwt-assertion": token("joe@example.com") } }));
+  await page.goto(`http://127.0.0.1:${outPort}/`);
+  await page.click('[data-tab="set"]'); await page.click("[data-plan]");
+  await page.waitForSelector("text=Regular week");
+  assert.equal(await page.locator("[data-pkind]").count(), 0);
+  assert.equal(await page.locator('[data-pmode="off"]').isDisabled(), true);
+  const r = await page.request.post(`http://127.0.0.1:${outPort}/api/ahu/plan`, { data: { plan: { mode: "off" } }, headers: { "cf-access-jwt-assertion": token("joe@example.com") } });
+  assert.equal(r.status(), 403);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
