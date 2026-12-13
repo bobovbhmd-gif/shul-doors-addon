@@ -102,7 +102,8 @@ const SP_MIN = 60, SP_MAX = 85, SP_GAP = 2;
 // Reheat 577, Humidity 698, Evap Out 482, Alarm Inhibit 950, Fan Start 963 (sure). The Start Set Up
 // screen's Heating, Cooling and Dehum Mode (477..479) did not move: separate settings. The same test on
 // the Temp Set Points screen proved Room Clg 483, Room Htg 484, Htg Rst Max 487, Htg Rst Min 488,
-// Clg Rst Max 489, Clg Rst Min 490 and Back Up Htg 982. Left out on purpose: Dewpoint, the BMS command.
+// Clg Rst Max 489, Clg Rst Min 490 and Back Up Htg 982. On Start Set Up: Heating Mode 477,
+// Cooling Mode 478, and Heat Cool SW 480 (Auto 2 to Cool 1). The unit won't take Dehum Mode below 50. Left out on purpose: Dewpoint, the BMS command.
 const SETTINGS = [
   { key: "raClg", reg: 485, name: "Room cooling", unit: "RA Clg StPt", help: "Cools when the room is above this.", f: "t", min: 60, max: 85, step: 0.5, sure: true },
   { key: "raHtg", reg: 486, name: "Room heating", unit: "RA Htg StPt", help: "Heats when the room is below this.", f: "t", min: 55, max: 80, step: 0.5, sure: true },
@@ -113,15 +114,15 @@ const SETTINGS = [
   { key: "humidity", reg: 698, name: "Room humidity", unit: "Humidity StPt", help: "Takes out humidity when the room is above this.", f: "p", min: 30, max: 70, step: 1, sure: true },
   { key: "reheat", reg: 577, name: "Reheat", unit: "Reheat StPt", help: "While taking out humidity, warms the air back up to this.", f: "t", min: 55, max: 85, step: 0.5, sure: true },
   { key: "evapOut", reg: 482, name: "Air after the coil", unit: "Evap Out StPt", help: "How cold the coil makes the air.", f: "t", min: 40, max: 65, step: 0.5, sure: true },
-  { key: "clgMode", reg: 478, name: "Cooling mode setpoint", unit: "Cooling Mode StPt", help: "On the unit's Start Set Up screen. Not the same as Supply air when cooling.", f: "t", min: 45, max: 70, step: 0.5 },
-  { key: "htgMode", reg: 477, name: "Heating mode setpoint", unit: "Heating Mode StPt", help: "On the unit's Start Set Up screen. Not the same as Supply air when heating.", f: "t", min: 45, max: 95, step: 0.5 },
-  { key: "dehMode", reg: 479, name: "Drying mode setpoint", unit: "Dehum Mode StPt", help: "On the unit's Start Set Up screen.", f: "t", min: 40, max: 65, step: 0.5 },
+  { key: "clgMode", reg: 478, name: "Cooling mode setpoint", unit: "Cooling Mode StPt", help: "On the unit's Start Set Up screen. Not the same as Supply air when cooling.", f: "t", min: 45, max: 70, step: 0.5, sure: true },
+  { key: "htgMode", reg: 477, name: "Heating mode setpoint", unit: "Heating Mode StPt", help: "On the unit's Start Set Up screen. Not the same as Supply air when heating.", f: "t", min: 45, max: 95, step: 0.5, sure: true },
+  { key: "dehMode", reg: 479, name: "Drying mode setpoint", unit: "Dehum Mode StPt", help: "On the unit's Start Set Up screen.", f: "t", min: 50, max: 65, step: 0.5 },
   { key: "htgRstMax", reg: 487, name: "Heating supply, highest", unit: "Htg Rst Max", f: "t", min: 60, max: 110, step: 0.5, sure: true },
   { key: "htgRstMin", reg: 488, name: "Heating supply, lowest", unit: "Htg Rst Min", f: "t", min: 55, max: 100, step: 0.5, sure: true },
   { key: "clgRstMin", reg: 490, name: "Cooling supply, lowest", unit: "Clg Rst Min", f: "t", min: 45, max: 75, step: 0.5, sure: true },
   { key: "clgRstMax", reg: 489, name: "Cooling supply, highest", unit: "Clg Rst Max", f: "t", min: 50, max: 80, step: 0.5, sure: true },
   { key: "backup", reg: 982, name: "Backup heat below (outside)", unit: "Back Up Htg StPt", help: "The electric heat helps when it's colder than this outside.", f: "t", min: -20, max: 60, step: 1, sure: true },
-  { key: "mode", reg: 480, name: "Heat or cool", unit: "HeatCoolSwitch", f: "c", choices: { 0: "Heat only", 1: "Cool only", 2: "Auto" }, adv: true },
+  { key: "mode", reg: 480, name: "Heat or cool", unit: "HeatCoolSwitch", f: "c", choices: { 0: "Heat only", 1: "Cool only", 2: "Auto" }, adv: true, sure: true },
   { key: "saFan", reg: 578, name: "Supply fan speed", unit: "SA Fan Spd", f: "p", min: 30, max: 100, step: 5, adv: true },
   { key: "saFanMin", reg: 580, name: "Supply fan, lowest", unit: "SA Fan Min", f: "p", min: 20, max: 100, step: 5, adv: true },
   { key: "saFanMax", reg: 582, name: "Supply fan, highest", unit: "SA Fan Max", f: "p", min: 40, max: 100, step: 5, adv: true },

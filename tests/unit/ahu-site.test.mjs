@@ -33,7 +33,7 @@ test("every setting has a register, a name, limits or choices, and temperatures 
     assert.equal(!!x.adv, x.f !== "t" && x.key !== "humidity", `${x.key}: only temperatures and humidity are up front`);
   }
   // proven on the unit (Dec 12): a change from Shul Manager, or each Set Points value lowered by 1 at the unit
-  assert.equal(SETTINGS.filter((x) => x.sure).map((x) => x.reg).join(), "485,486,483,484,504,503,698,577,482,487,488,490,489,982,950,963");
+  assert.equal(SETTINGS.filter((x) => x.sure).map((x) => x.reg).join(), "485,486,483,484,504,503,698,577,482,478,477,487,488,490,489,982,480,950,963");
 });
 
 test("reads every setting from the unit, with the right scale", async () => {
@@ -61,6 +61,7 @@ test("changes a setting, reads it back, and keeps it in its limits and in order"
     assert.deepEqual([r.ok, r.before, r.after], [true, 55, 50]);
     r = await a.setSetting("saClg", 57.5);
     assert.deepEqual([r.ok, r.before, r.after], [true, 58, 57.5]);
+    await assert.rejects(a.setSetting("dehMode", 49), /from 50/);   // the unit itself refuses below 50
     await assert.rejects(a.setSetting("humidity", 80), /from 30% to 70%/);
     r = await a.setSetting("clgMode", 56.5);
     assert.deepEqual([r.ok, r.after], [true, 56.5]);
