@@ -211,6 +211,35 @@ nav.tabs{bottom:auto;top:calc(var(--vvt,0px) + var(--vvh,100dvh));transform:tran
   .sheet .grab{display:none}
   .sheet h3{margin-top:6px}
 }
+/* the look (0.7.24): soft floating cards, and the top card takes the color of what the unit is doing
+   (blue cooling, orange heating, teal drying, green fan only, gray off) */
+:root{--shadow:0 2px 10px rgba(20,30,60,.06);--hero-a:#2f80ed;--hero-b:#1b4fb8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--shadow:none}}
+:root[data-theme="dark"]{--shadow:none}
+.card{border:0;border-radius:18px;box-shadow:var(--shadow)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .card{border:1px solid var(--line)}}
+:root[data-theme="dark"] .card{border:1px solid var(--line)}
+h2{text-transform:none;letter-spacing:-.01em;font-size:19px;color:var(--fg);font-weight:700;margin:24px 4px 10px}
+.trow h1{font-weight:700}
+.card:has(> .grid){background:none;box-shadow:none;border:0;overflow:visible}
+.grid{background:none;gap:10px}
+.tile{border-radius:16px;box-shadow:var(--shadow);padding:14px 14px 12px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tile{border:1px solid var(--line)}}
+:root[data-theme="dark"] .tile{border:1px solid var(--line)}
+.tile .n{font-size:26px;font-weight:600}
+.hero2{--hero-a:#8e97a8;--hero-b:#5f6878;background:linear-gradient(160deg,var(--hero-a) 0%,var(--hero-b) 100%)!important;color:#fff;border:0!important;box-shadow:0 10px 28px color-mix(in srgb,var(--hero-b) 35%,transparent)}
+.hero2.st-cool{--hero-a:#2f80ed;--hero-b:#1b4fb8}.hero2.st-heat{--hero-a:#f2994a;--hero-b:#d4580f}
+.hero2.st-dry{--hero-a:#20b2a0;--hero-b:#0f7d71}.hero2.st-fan{--hero-a:#3cb371;--hero-b:#1f7a4d}
+.hero2 .ht{font-size:78px;font-weight:200}
+.hero2 .ht span,.hero2 .hl,.hero2 .hstats span,.hero2 .hstats b,.hero2 .runban .rs{color:#fff}
+.hero2 .hl,.hero2 .hstats span,.hero2 .runban .rs{opacity:.85}
+.hero2 .pill{background:rgba(255,255,255,.22)!important;color:#fff!important}
+.hero2 .hstats{border-top-color:rgba(255,255,255,.28)}.hero2 .hstats div+div{border-left-color:rgba(255,255,255,.28)}
+.hero2 .chip{background:rgba(255,255,255,.16);color:#fff}.hero2 .chip.on{background:#fff;color:var(--hero-b)}
+.hero2 select{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.4);color:#fff}
+.hero2 select option{color:#000;background:#fff}
+.hero2 .runban{background:rgba(255,255,255,.16)}.hero2 .runban b,.hero2 .runban .rt span{color:#fff}
+.hero2 .runban .rbar{background:rgba(255,255,255,.25)}.hero2 .runban .rbar i{background:#fff}
 </style>
 </head>
 <body>
@@ -338,7 +367,7 @@ function nowHtml(){
   const bands=(a.bands||[]).map(b=>`${b.on?"On":"Off"} at ${((b.hour%12)||12)}:${String(b.min).padStart(2,"0")} ${b.hour<12?"AM":"PM"}${b.days?" ("+daysText(b.days).toLowerCase().replace(/\b(mon|tue|wed|thu|fri|sat|sun)\b/g,x=>x[0].toUpperCase()+x.slice(1))+")":""}`);
   const circ=(a.circuits||[]).map(c=>`Compressor ${c.n}: ${c.running?"running "+pc(c.speed):"stopped"}`).join(" · ");
   const circ2=(a.circuits||[]).map(c=>`<span class="chip${c.running?" on":""}">Compressor ${c.n} · ${c.running?pc(c.speed):"Off"}</span>`).join("");
-  return `<div class="card hero2">
+  return `<div class="card hero2 st-${cl||"off"}">
     <span class="pill ${cl}">${esc(st)}</span>
     <div class="ht">${a.returnAir==null?"·":Number(a.returnAir).toFixed(1)}<span>°F</span></div>
     <div class="hl">Room temperature</div>
