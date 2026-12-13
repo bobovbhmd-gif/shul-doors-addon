@@ -136,7 +136,7 @@ details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .flow .sec{fill:#e4e8ec;stroke:#a4adb7;stroke-width:2}
 .flow .fanc{fill:url(#ffan);stroke:#3f4750;stroke-width:3}
 .flow .blades path{fill:none;stroke:#6e7883;stroke-width:2.5}.flow .blades .tri{fill:#3f4750;stroke:none}
-/* the supply fan turns while it runs, like on the unit's screen (this unit has no exhaust fan) */
+/* the supply fan turns while it runs, like on the unit's screen (this unit has no exhaust fan: the submittal lists Enthalpy Wheel / Exhaust Fan: None, the supply fan pulls in the outside air) */
 .flow.run .blades.spin{animation:hvspin 1.2s linear infinite;transform-box:fill-box;transform-origin:center}
 @keyframes hvspin{to{transform:rotate(360deg)}}
 .row .k span.bon,.row .k span.boff{display:inline;font-size:inherit;font-weight:600;color:var(--ok)}.row .k span.boff{color:var(--muted)}
@@ -367,7 +367,7 @@ function setHtml(){
     <div class="warnbox">These change how the unit runs. Change them only if you know what they do. Each one asks you to confirm twice.</div>
     <div class="card">${adv.map(setRow).join("")}</div>
   </details>
-  <p class="note">"Not yet checked" means the name was matched from the unit's setup screens and points list, but no change was checked on the unit's own screen yet.</p>`;
+  ${SETS.list.some(x=>!x.sure)?`<p class="note">"Not yet checked" means the name was matched from the unit's setup screens and points list, but no change was checked on the unit's own screen yet.</p>`:""}`;
 }
 let ADV_OPEN=false;
 // ---------- the unit's own on and off times ----------

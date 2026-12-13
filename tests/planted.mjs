@@ -184,6 +184,7 @@ const UI_BUGS = [
   ["public/hvac.html", "root.style.setProperty(\"--vvh\",h+\"px\");", "", "the HVAC page stops measuring the part of the screen you can see", "ui"],
   ["public/hvac.html", "turn=90*(1-p/100);", "turn=45;", "the dampers on the air diagram look the same open or shut", "ui"],
   ["public/hvac.html", "${fan(985,420,52,true)}", "${fan(985,420,52)}", "the supply fan on the diagram stays still while it runs", "ui"],
+  ["public/hvac.html", "${SETS.list.some(x=>!x.sure)?`<p class=\"note\">", "${true?`<p class=\"note\">", "the not yet checked note shows even when every setting is proven", "ui"],
   ["public/hvac.html", "const run=(a.fan||0)>0;", "const run=false;", "the air diagram never shows the fan turning", "ui"],
   ["public/hvac.html", "${T(33,438,f1(a.oaDamper))}", "${T(33,438,\"0.0\")}", "the air diagram shows the fresh air damper shut whatever it is", "ui"],
 ];
