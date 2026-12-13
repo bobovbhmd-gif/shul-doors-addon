@@ -368,7 +368,16 @@ test("the week plan: special days and the regular week set on a phone, shown, th
   assert.equal(await page.locator("[data-kclosed]").isChecked(), true);
   assert.equal(await page.locator("[data-tadd]").count(), 0);
   await page.click("[data-pclose]");
-  // a kind needs a kind of day
+  // the holiday list, the same as the door rules: grouped, picked days show as chips
+  await page.click("[data-paddk]"); await page.fill("[data-kname]", "Pesach");
+  const groups = await page.locator("[data-kadd] optgroup").evaluateAll((gs) => gs.map((g) => g.label));
+  assert.equal(groups[0], "Most used"); assert.ok(groups.includes("Pesach") && groups.includes("Fasts") && groups.includes("Event types"));
+  await page.selectOption("[data-kadd]", "yt_any"); await page.selectOption("[data-kadd]", "chol_any");
+  assert.deepEqual(await page.locator(".sheet [data-kday]").allInnerTexts(), ["Yom Tov (any day) ×", "Chol Hamoed ×"]);
+  await page.click('.sheet [data-kday="yt_any"]');
+  assert.deepEqual(await page.locator(".sheet [data-kday]").allInnerTexts(), ["Chol Hamoed ×"]);
+  await page.click("[data-pclose]");
+    // a kind needs a kind of day
   await page.click("[data-paddk]"); await page.fill("[data-kname]", "Purim"); await page.click("[data-pdone]");
   assert.match(await page.locator(".sheet .err").innerText(), /at least one kind of day/);
   await page.click("[data-pclose]");

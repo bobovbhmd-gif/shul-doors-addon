@@ -36,7 +36,8 @@ function fits(key, info) {
   if (key === "friday") return info.w === 5;
   if (key === "rh") return k.has("rh1") || k.has("rh2");
   if (key === "chanuka") return CHANUKA.some((x) => k.has(x));
-  return k.has(key);
+  // an event kept to HVAC counts here too
+  return k.has(key) || k.has(String(key).replace(/^(ev|type):/, "$1@hvac:"));
 }
 const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const ampm = (m) => { const h = Math.floor(m / 60), mi = m % 60; return `${h % 12 || 12}:${String(mi).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
@@ -133,7 +134,8 @@ function regularFromUnit(unit) {
 }
 
 // a plan from the page, checked
-function clean(p) {
+// known: every other day key the calendar has (holidays, your dates, events); without it only the common days
+function clean(p, known) {
   const t = (l, where) => {
     if (!Array.isArray(l) || l.length > 8) throw new Error(`${where}: up to 8 times.`);
     return l.map((x, i) => {
@@ -149,7 +151,8 @@ function clean(p) {
   const regular = Array.from({ length: 7 }, (_, w) => t(((p && p.regular) || [])[w] || [], `Regular ${WD[w]}`));
   const kinds = ((p && p.kinds) || []).slice(0, 20).map((k, i) => {
     const name = String((k && k.name) || "").trim().slice(0, 60) || `Special days ${i + 1}`;
-    const days = (k.days || []).filter((d) => DAY_LABEL[d]);
+    // the common days above, or any day the door rules know: holidays and periods, your own dates, events
+    const days = [...new Set((k.days || []).map(String).filter((d) => DAY_LABEL[d] || (known && known.has(d))))].slice(0, 40);
     if (!days.length) throw new Error(`${name}: pick at least one kind of day.`);
     const wd = (k.wd || []).map(Number).filter((w) => w >= 0 && w <= 6);
     return { id: String(k.id || "k" + i).slice(0, 20), name, days, wd: wd.length === 7 ? [] : [...new Set(wd)].sort(), closed: !!k.closed, times: k.closed ? [] : t(k.times || [], name) };
