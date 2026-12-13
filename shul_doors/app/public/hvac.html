@@ -136,7 +136,7 @@ details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .flow .sec{fill:#e4e8ec;stroke:#a4adb7;stroke-width:2}
 .flow .fanc{fill:url(#ffan);stroke:#3f4750;stroke-width:3}
 .flow .blades path{fill:none;stroke:#6e7883;stroke-width:2.5}.flow .blades .tri{fill:#3f4750;stroke:none}
-/* the supply fan turns while it runs, like on the unit's screen (this unit has no exhaust fan: the submittal lists Enthalpy Wheel / Exhaust Fan: None, the supply fan pulls in the outside air) */
+/* the supply fan turns while it runs (this unit has no exhaust fan: the submittal lists Enthalpy Wheel / Exhaust Fan: None; the supply fan pulls in the outside air) */
 .flow.run .blades.spin{animation:hvspin 1.2s linear infinite;transform-box:fill-box;transform-origin:center}
 @keyframes hvspin{to{transform:rotate(360deg)}}
 .row .k span.bon,.row .k span.boff{display:inline;font-size:inherit;font-weight:600;color:var(--ok)}.row .k span.boff{color:var(--muted)}
@@ -146,6 +146,12 @@ details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .tin{display:block;width:100%;font-size:28px;font-family:var(--mono);text-align:center;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);margin:14px 0 4px;min-height:56px}
 .lab{font-size:13px;color:var(--muted);margin:14px 2px 0}
 .lnk.bad{color:var(--bad)}
+.runsel{margin-top:12px;font-weight:500;text-align:center;text-align-last:center}
+.ptime{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px}
+.psel{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 10px;font-size:15px;color:var(--fg)}
+.pzrow{display:flex;align-items:center;gap:8px;margin-top:8px}.pzrow .pmin{width:80px;min-height:44px;border:1px solid var(--line);border-radius:10px;text-align:center;font-size:17px;font-family:var(--mono);background:var(--bg);color:var(--fg)}.pzrow .psel{flex:1}
+.quick button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+
 .draft{background:var(--warn-soft);border-radius:12px;padding:12px 14px;margin-top:10px}
 .draft b{display:block;color:var(--warn);font-size:14px;margin-bottom:8px}
 .draft .sbtns{margin-top:0}
@@ -235,6 +241,28 @@ function clockLine(a){
   const h=Math.floor(m/60),mi=m%60,txt=[h?h+" h":"",mi?mi+" min":""].filter(Boolean).join(" ")+(a.clockOff>0?" ahead":" behind");
   return `<div class="row"><span class="k"><b>Unit clock</b><span>Wrong, so it turns on and off at the wrong times</span></span><span class="pill bad">${txt}</span></div>`;
 }
+// a quick turn on: one drop-down (30 minutes to 12 hours, or back to the schedule while it runs)
+const RUNS=[[30,"30 minutes"],[60,"1 hour"],[90,"1½ hours"],[120,"2 hours"],[180,"3 hours"],[240,"4 hours"],[300,"5 hours"],[360,"6 hours"],[480,"8 hours"],[600,"10 hours"],[720,"12 hours"]];
+function runCtl(a){
+  if(!a.canRun&&!a.run)return "";
+  const r=a.run;
+  if(!a.canRun)return `<div class="sub" style="margin-top:8px">Turned on by ${esc(r.by)} until ${esc(fmtT(r.until))}</div>`;
+  return `<select class="psel runsel" data-run aria-label="Turn the unit on"${RUNBUSY?" disabled":""}>
+    <option value="">${RUNBUSY?"Writing to the unit…":r?`On until ${esc(fmtT(r.until))} (${esc(r.by)})`:"Turn on for…"}</option>
+    ${r?`<option value="stop">Stop: back to the schedule</option>`:""}
+    ${RUNS.map(([m,l])=>`<option value="${m}">${r?"Run for "+l+" from now":l}</option>`).join("")}
+  </select>`;
+}
+let RUNBUSY=false;
+async function runPick(v){
+  const lab=(RUNS.find(x=>String(x[0])===v)||[])[1];
+  if(!confirm(v==="stop"?"Stop and go back to the unit's schedule?":`Turn the air handler on now for ${lab}?\n\nIt starts within 2 minutes (the fan waits its start delay) and goes back to its schedule after.`)){render();return}
+  RUNBUSY=true;render();
+  const r=await api("api/ahu/run",v==="stop"?{stop:true}:{minutes:+v});
+  RUNBUSY=false;await loadNow();render();CHG=null;
+  toast(r.ok?(v==="stop"?"Back to the schedule.":r.text||"Turned on."):(r.error||"It didn't work."));
+}
+document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-run]")&&t.value)runPick(t.value)});
 function nowHtml(){
   const a=NOW;
   if(!a)return `<div class="sk">Loading…</div>`;
@@ -248,6 +276,7 @@ function nowHtml(){
     <div class="big">${deg(a.returnAir)}<small>room</small></div>
     <div class="sub">${a.roomHeatTarget!=null&&a.roomTarget!=null?`Keeps the room between ${deg(a.roomHeatTarget)} and ${deg(a.roomTarget)}`:""}${a.roomRH!=null?` · Humidity ${pc(a.roomRH)}`:""}</div>
     ${circ?`<div class="sub" style="margin-top:4px">${esc(circ)}</div>`:""}
+    ${runCtl(a)}
   </div></div>
   <h2>How the air moves</h2>
   <div class="card">${flowSvg(a)}</div>
@@ -272,8 +301,9 @@ function nowHtml(){
 // ---------- the air diagram: room air back in, fresh air in, the coil, the fan, out to the room ----------
 function flowSvg(a){
   // A copy of the unit's own main screen (Wecon panel, photo Dec 12), same places, same labels.
-  // Parts this unit doesn't have (exhaust fan and damper, energy wheel, a sensor after the wheel,
-  // supply pressure, airflow) read 0.0 or nothing there, as on the unit's screen.
+  // Left out: the parts this unit doesn't have (the submittal: no exhaust fan or damper, no energy
+  // wheel; no sensors after the wheel, no supply pressure or airflow), which read 0.0 on the unit's
+  // screen. The return duct starts at the mixing box; outside air comes in through its damper.
   const run=(a.fan||0)>0;
   const f1=v=>v==null||isNaN(v)?"":Number(v).toFixed(1);
   const T=(x,y,t,c="v",anc="start")=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${anc}">${esc(t)}</text>`;
@@ -294,33 +324,22 @@ function flowSvg(a){
       <radialGradient id="ffan" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#c3cad2"/><stop offset="1" stop-color="#7d8792"/></radialGradient>
       <linearGradient id="fwh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5d656e"/><stop offset=".5" stop-color="#9aa3ac"/><stop offset="1" stop-color="#5d656e"/></linearGradient></defs>
     <rect x="0" y="0" width="1290" height="640" rx="18" fill="url(#fbg)"/>
-    <rect class="duct" x="140" y="158" width="1075" height="100" fill="url(#fdh)"/>
+    <rect class="duct" x="570" y="158" width="645" height="100" fill="url(#fdh)"/>
     <rect class="duct" x="115" y="385" width="590" height="100" fill="url(#fdh)"/>
     <rect class="duct" x="685" y="368" width="590" height="104" fill="url(#fdh)"/>
     <rect x="570" y="252" width="115" height="140" fill="url(#fdv)"/><rect x="686" y="369" width="22" height="102" fill="url(#fdh)"/>
     <line class="dedge" x1="570" y1="258" x2="570" y2="385"/><line class="dedge" x1="685" y1="258" x2="685" y2="368"/>
-    ${T(45,153,"Exhaust","lb")}
-    ${damper(120,170,32,100,false,0)}${T(40,232,"0.0")}
-    ${fan(225,228,50)}${T(205,305,"0.0")}
-    ${probe(305,140,205)}${T(295,112,"0.0")}${T(360,108,"°F","u")}
-    <rect class="wheel" x="372" y="175" width="80" height="270" rx="4"/>${[195,225,255,285,315,345,375,405,430].map(y=>`<line class="wl" x1="372" y1="${y}" x2="452" y2="${y}"/>`).join("")}
-    <rect class="dfr" x="402" y="176" width="20" height="30" rx="2"/><rect class="dfr" x="402" y="412" width="20" height="32" rx="2"/>
-    ${T(370,152,"Closed","lb")}${T(357,509,"Closed","lb")}
-    ${T(290,337,"0.0")}
-    ${probe(550,135,200)}${T(607,100,"°F","u")}
     ${probe(795,127,195)}${T(725,106,f1(a.returnAir))}${T(803,100,"°F","u")}${T(855,106,f1(a.roomRH))}${T(930,102,"%rh","u")}
     ${T(1055,202,"Return","dl")}
     ${damper(565,303,123,30,true,a.raDamper||0)}${T(720,324,f1(a.raDamper))}
     ${T(35,368,"Outside Air","lb")}
     ${damper(113,400,32,90,false,a.oaDamper||0)}${T(33,438,f1(a.oaDamper))}
     ${probe(225,515,440)}${T(132,552,f1(a.outside))}${T(212,546,"°F","u")}${T(263,552,f1(a.outsideRH))}${T(343,548,"%rh","u")}${T(162,594,"Ambient","lb")}
-    ${probe(555,505,440)}${T(535,547,"0.0")}${T(602,543,"°F","u")}
     <rect class="sec" x="725" y="372" width="36" height="96"/><rect class="sec" x="761" y="372" width="100" height="96"/><rect class="sec" x="861" y="372" width="40" height="96"/>
     ${probe(810,492,430)}${T(782,534,f1(a.afterCoil))}${T(870,530,"°F","u")}
-    ${T(962,352,f1(a.fan))}${T(1088,350,"0.0")}
+    ${T(962,352,f1(a.fan))}
     ${fan(985,420,52,true)}
     <rect class="sec" x="1090" y="372" width="42" height="96"/>
-    ${T(988,502,"0","vb")}${T(1057,500,"CFM","u")}
     ${T(1140,397,"Supply","dl2")}
     ${probe(1195,492,430)}${T(1160,527,f1(a.supplyAir))}${T(1235,523,"°F","u")}
   </svg>`;
@@ -355,11 +374,12 @@ function compHtml(){
 let SETS=null,ED=null;
 const showV=(x,v)=>v==null?"·":x.f==="c"?(x.choices[v]||String(v)):x.f==="t"||x.f==="d"?Number(v).toFixed(1)+"°":x.f==="p"?Math.round(v)+"%":x.f==="s"?v+" sec":String(v);
 function setRow(x){return `<button class="row" type="button" data-edit="${x.key}"><span class="k"><b>${esc(x.name)}${x.sure?"":`<span class="tag">Not yet checked</span>`}</b><span>${esc(x.unit)}</span></span><span class="v">${showV(x,x.value)}</span><span class="chev"></span></button>`}
+function planRow(){return `<div class="card" style="margin-bottom:6px"><button class="row" type="button" data-plan><span class="k"><b>Week plan</b><span>${SETS&&SETS.planMode==="live"?"Runs the unit: writes the coming week every night":SETS&&SETS.planMode==="show"?"Show only: nothing goes to the unit":"Shabbos, Yom Tov, candle lighting and the closed days, set a week ahead"}</span></span><span class="chev"></span></button></div>`}
 function setHtml(){
   if(!SETS)return `<div class="sk">Loading…</div>`;
   if(!SETS.list)return `<div class="err">${esc(SETS.error||"Couldn't load the settings.")}</div>`;
   const temps=SETS.list.filter(x=>!x.adv),adv=SETS.list.filter(x=>x.adv);
-  return `${schHtml()}${SETS.error?`<div class="err">${esc(SETS.error)}</div>`:""}
+  return `${planRow()}${schHtml()}${SETS.error?`<div class="err">${esc(SETS.error)}</div>`:""}
   ${SETS.write?"":`<div class="warnbox">You can see the settings but not change them.</div>`}
   <h2>Temperatures</h2><div class="card">${temps.map(setRow).join("")}</div>
   <p class="note">Tap a setting to change it. Each change is written to the unit, then read back, and kept in Changes with your name.</p>
@@ -396,6 +416,7 @@ function schHtml(){
     ${can&&list.length<16?`<button class="row" type="button" data-addband><span class="k"><b style="color:var(--accent)">Add a time</b></span></button>`:""}
   </div>
   ${dirty?`<div class="draft"><b>Not on the unit yet</b><div class="sbtns"><button class="btn" type="button" data-schundo>Undo</button><button class="btn pri" type="button" data-schsave${SCHBUSY?" disabled":""}>${SCHBUSY?"Saving…":"Save to the unit"}</button></div></div>`:""}
+  ${SETS&&SETS.planMode==="live"?`<div class="warnbox" style="margin-top:10px">The week plan writes these every night. A change here lasts until then; change the week plan instead.</div>`:""}
   <p class="note">${HV.sched?"The unit turns itself on and off at these times by its own clock. Saving writes them to the unit, reads them back, and keeps the change in Changes with your name.":"The unit turns itself on and off at these times by its own clock. Only the shul's super admin can change them."}</p>`;
 }
 function bsheet(){
@@ -528,21 +549,168 @@ function reportHtml(r){
     ${chg}
     <div class="card rsec" style="margin-top:14px"><div class="rhead"><h3 style="font-size:17px">Readings every 15 minutes</h3><div class="m">Temperatures in °F, pressures in psi. Tap a day to open it.</div></div>${rows||`<div class="dsum">No readings.</div>`}</div>`;
 }
+// ---------- Week plan: the coming 7 days by the Jewish calendar and candle lighting ----------
+// The shul sets every time; nothing is built in. Off: not used. Show only: shows what it would write.
+// Runs the unit: writes the coming week into the unit's on and off times every night.
+let PL=null,PD=null,PE=null,PBUSY=false,WARM=null;
+const WDN=["Sun","Mon","Tue","Wed","Thu","Fri","Shabbos"],WDL=["S","M","T","W","T","F","S"];
+const ZM={clock:"Clock time",candles:"Candle lighting",sunset:"Sunset",tzeis:"Tzeis",havdalah:"Havdalah"};
+const ZW={candles:"candle lighting",sunset:"sunset",tzeis:"tzeis",havdalah:"havdalah"};
+const t12=t=>{const [h,m]=String(t||"0:0").split(":").map(Number);return hmT(h,m)};
+const m12=m=>hmT(Math.floor(m/60),m%60);
+function atTxt(at){if(!at)return "";if(at.a==="clock")return t12(at.t);const o=+at.o||0,n=Math.abs(o),w=n%60===0&&n?`${n/60} hour${n===60?"":"s"}`:`${n} min`;return o?`${w} ${o>0?"after":"before"} ${ZW[at.a]}`:ZW[at.a]}
+const timesTxt=l=>(l||[]).length?l.map(x=>`${x.on?"On":"Off"} ${atTxt(x.at)}`).join(" · "):"No times";
+const planDirty=()=>PD&&PL&&JSON.stringify(PD)!==JSON.stringify(PL.plan);
+const curPlan=()=>PD||(PL&&PL.plan);
+const keyName=k=>{const x=(PL.dayKeys||[]).find(y=>y[0]===k);return x?x[1]:k};
+function wdTxt(wd){if(!wd||!wd.length||wd.length===7)return "";const s=[...wd].sort();
+  if(s.length>=3&&s.every((w,i)=>i===0||w===s[i-1]+1))return `${WDN[s[0]]} to ${WDN[s[s.length-1]]}`;return s.map(w=>WDN[w]).join(", ")}
+function planHtml(){
+  const head=`<button class="lnk" type="button" data-back>‹ Settings</button><h2 style="margin-top:4px">Week plan</h2>`;
+  if(!PL)return head+`<div class="sk">Loading…</div>`;
+  if(PL.error&&!PL.plan)return head+`<div class="err">${esc(PL.error)}</div>`;
+  const p=curPlan(),ed=!!PL.edit,wk=PL.week,mode=p.mode;
+  const modes=[["off","Off"],["show","Show only"],["live","Runs the unit"]];
+  const reg=p.regular||[[],[],[],[],[],[],[]];
+  const anyReg=reg.some(l=>l.length);
+  return head+`
+  <div class="card">
+    <div class="row"><span class="k"><b>How it runs</b><span>${mode==="live"?"Writes the coming week into the unit's on and off times every night after 12:20 AM.":mode==="show"?"Only shows what it would write. Nothing goes to the unit.":"Not used. The unit runs its own times."}</span></span></div>
+    <div class="choices" style="grid-template-columns:1fr 1fr 1fr;margin:0 14px 14px">${modes.map(([k,l])=>`<button type="button" data-pmode="${k}" class="${mode===k?"on":""}"${ed?"":" disabled"}>${l}</button>`).join("")}</div>
+  </div>
+  ${planDirty()?`<div class="draft"><b>Not saved yet</b><div class="sbtns"><button class="btn" type="button" data-pundo>Undo</button><button class="btn pri" type="button" data-psave${PBUSY?" disabled":""}>${PBUSY?"Saving…":"Save"}</button></div></div>`:""}
+  ${PL.last&&!planDirty()?`<p class="note">${PL.last.ok?(PL.last.same?"Last checked":"Last written")+" "+esc(fmtDT(PL.last.at))+".":`<span style="color:var(--bad)">Couldn't write ${esc(fmtDT(PL.last.at))}: ${esc(PL.last.error||"")}</span>`}</p>`:""}
+  <h2>Coming 7 days</h2>
+  ${planDirty()?`<p class="note" style="margin-top:0">Save to see the week with your changes.</p>`:""}
+  ${wk?`<div class="card">${wk.days.map(d=>`<div class="row"><span class="k"><b>${esc(fmtD(new Date(d.date+"T12:00:00Z").getTime()))}<span class="tag" style="background:var(--surface2);color:var(--muted)">${esc(d.name)}</span></b><span>${d.closed?"Off all day":d.times.map(x=>`${x.on?"On":"Off"} ${m12(x.min)}${x.how?` (${esc(x.how)})`:""}`).join(" · ")||"No times"}</span></span></div>`).join("")}</div>
+  ${wk.error?`<div class="err">${esc(wk.error)}</div>`:""}${(wk.warnings||[]).map(w=>`<div class="warnbox" style="margin-top:10px">${esc(w)}</div>`).join("")}
+  ${!wk.error&&anyReg?`<p class="note">${PL.unitSame?"The unit has these times now.":mode==="live"?"The unit has different times now. They are written tonight.":"The unit has different times now."} The unit needs ${wk.bands.length} of its 16 times for this week.</p>`:""}`:""}
+  <h2>Special days</h2>
+  <div class="card">${(p.kinds||[]).map((k,i)=>`<${ed?"button":"div"} class="row"${ed?` type="button" data-pkind="${i}"`:""}><span class="k"><b>${i+1}. ${esc(k.name)}</b><span>${esc(k.days.map(keyName).join(", "))}${wdTxt(k.wd)?`, only ${esc(wdTxt(k.wd))}`:""}</span><span>${k.closed?"Off all day":esc(timesTxt(k.times))}</span></span>${ed?`<span class="chev"></span>`:""}</${ed?"button":"div"}>`).join("")}
+    ${ed?`<button class="row" type="button" data-paddk><span class="k"><b style="color:var(--accent)">Add special days</b></span></button>`:""}
+    ${ed&&!(p.kinds||[]).length?`<button class="row" type="button" data-pstarter><span class="k"><b style="color:var(--accent)">Start with the usual special days</b><span>Mikva closed, Rosh Hashana on a weekday, Shabbos and Yom Tov, Erev Yom Kippur, Friday and Erev Yom Tov, Chanuka. You set the times.</span></span></button>`:""}
+  </div>
+  <p class="note">The first one in the list that fits a day sets that day's times. Days that none of them fit run the regular week.</p>
+  <h2>Regular week</h2>
+  <div class="card">${WDN.map((n,w)=>`<${ed?"button":"div"} class="row"${ed?` type="button" data-preg="${w}"`:""}><span class="k"><b>${n}</b><span>${esc(timesTxt(reg[w]))}</span></span>${ed?`<span class="chev"></span>`:""}</${ed?"button":"div"}>`).join("")}
+    ${ed?`<button class="row" type="button" data-pfromunit><span class="k"><b style="color:var(--accent)">Copy the unit's times now</b><span>${esc(PL.unitText||"Not read yet")}</span></span></button>`:""}
+  </div>
+  <h2>Time to reach the set temperature</h2>
+  ${warmHtml()}`;
+}
+function warmHtml(){
+  if(!WARM)return `<div class="sk">Loading…</div>`;
+  const l=WARM.list||[];
+  const row=x=>{const what=x.need==="cool"?`cooled ${deg(x.from)} to ${deg(x.to)}`:x.need==="heat"?`heated ${deg(x.from)} to ${deg(x.to)}`:`already at ${deg(x.from)}`;
+    return `<div class="row"><span class="k"><b>${esc(fmtD(x.start))}, on at ${esc(fmtT(x.start))}</b><span>${x.reached==null?`Turned off after ${x.minutes} min before reaching ${deg(x.target)} (${x.need==="cool"?"cooled":"heated"} ${deg(x.from)} to ${deg(x.to)})`:esc(what)}</span></span><span class="v">${x.reached==null?"not reached":x.minutes+" min"}</span></div>`};
+  return `<div class="card">${WARM.now?`<div class="row"><span class="k"><b>Now: ${WARM.now.need==="cool"?"cooling":"heating"} to ${deg(WARM.now.target)}</b><span>Started ${esc(fmtT(WARM.now.start))} at ${deg(WARM.now.from)}</span></span><span class="v">${WARM.now.minutes} min</span></div>`:""}${l.map(row).join("")||(WARM.now?"":`<div class="row"><span class="k"><b>No starts yet</b><span>Each time the unit turns on, the minutes until the room reaches its set temperature are kept here.</span></span></div>`)}</div>
+  <p class="note">From turning on until the room (return air) reaches the room set temperature, read every 2 minutes.</p>`;
+}
+// the editor for one special day kind (PE.k) or one regular weekday (PE.w)
+function psheet(){
+  const old=$(".sheet-bg");if(old)old.remove();if(window.vvMeasure)vvMeasure();
+  if(!PE)return;
+  const k=PE.k,times=k?k.times:PE.times,bg=document.createElement("div");bg.className="sheet-bg";
+  const trow=(x,i)=>`<div class="ptime">
+      <div class="choices" style="grid-template-columns:1fr 1fr;margin:0 0 8px"><button type="button" data-ton="${i}:1" class="${x.on?"on":""}">Turn on</button><button type="button" data-ton="${i}:0" class="${x.on?"":"on"}">Turn off</button></div>
+      <select class="psel" data-ta="${i}" aria-label="Time ${i+1} by">${Object.entries(ZM).map(([a,l])=>`<option value="${a}"${x.at.a===a?" selected":""}>${l}</option>`).join("")}</select>
+      ${x.at.a==="clock"?`<input class="tin" style="margin:8px 0 0;font-size:22px;min-height:48px" type="time" data-tt="${i}" value="${esc(x.at.t)}" aria-label="Time ${i+1}">`
+        :`<div class="pzrow"><input class="pmin" inputmode="numeric" data-to="${i}" value="${Math.abs(+x.at.o||0)}" aria-label="Minutes"><span>minutes</span><select class="psel" data-tba="${i}" aria-label="Before or after"><option value="1"${(+x.at.o||0)>=0?" selected":""}>after</option><option value="-1"${(+x.at.o||0)<0?" selected":""}>before</option></select></div>`}
+      <button class="lnk bad" type="button" data-trm="${i}">Remove this time</button></div>`;
+  bg.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="${k?"Special days":"Regular "+WDN[PE.w]}"><div class="grab"></div>
+    <h3>${k?(PE.i==null?"Add special days":esc(k.name||"Special days")):"Regular "+WDN[PE.w]}</h3>
+    ${k?`<div class="lab">Name</div><input class="search" style="margin:6px 0 0" data-kname value="${esc(k.name)}" aria-label="Name">
+      <div class="lab">These days</div>
+      <div class="quick" style="padding:8px 0 0">${(PL.dayKeys||[]).map(([d,l])=>`<button type="button" data-kday="${d}" class="${k.days.includes(d)?"on":""}" aria-pressed="${k.days.includes(d)}">${esc(l)}</button>`).join("")}</div>
+      <div class="lab">Only when it falls on</div>
+      <div class="dayp">${[0,1,2,3,4,5,6].map(w=>`<button type="button" data-kwd="${w}" class="${!k.wd.length||k.wd.includes(w)?"on":""}" aria-pressed="${!k.wd.length||k.wd.includes(w)}" aria-label="${WDN[w]}">${WDL[w]}</button>`).join("")}</div>
+      <label class="ack"><input type="checkbox" data-kclosed${k.closed?" checked":""}><span>Mikva closed: the unit stays off all day</span></label>`:""}
+    ${k&&k.closed?"":`<div class="lab">Times</div>${times.map(trow).join("")||`<p class="sub">No times yet.</p>`}
+      ${times.length<8?`<button class="lnk" type="button" data-tadd>Add a time</button>`:""}`}
+    ${PE.err?`<div class="err">${esc(PE.err)}</div>`:""}
+    <div class="sbtns"><button class="btn" type="button" data-pclose>Cancel</button><button class="btn pri" type="button" data-pdone>Done</button></div>
+    ${k&&PE.i!=null?`<div class="sbtns" style="margin-top:6px"><button class="btn" type="button" data-kmove="-1"${PE.i===0?" disabled":""}>Move up</button><button class="btn" type="button" data-kmove="1"${PE.i===curPlan().kinds.length-1?" disabled":""}>Move down</button></div>
+      <button class="lnk bad" type="button" data-krm style="width:100%">Remove these special days</button>`:""}
+  </div>`;
+  document.body.appendChild(bg);
+}
+const clonePlan=()=>JSON.parse(JSON.stringify(curPlan()));
+function pEdit(){if(!PD)PD=clonePlan();return PD}
+function pDone(){
+  const k=PE.k,times=k?k.times:PE.times;
+  if(k&&!k.name.trim()){PE.err="Give it a name.";psheet();return}
+  if(k&&!k.days.length){PE.err="Pick at least one kind of day.";psheet();return}
+  if((!k||!k.closed)&&times.some(x=>x.at.a==="clock"&&!/^\d\d:\d\d$/.test(x.at.t))){PE.err="Each time needs a time.";psheet();return}
+  const p=pEdit();
+  if(k){const kk={...k,wd:k.wd.length===7?[]:k.wd,times:k.closed?[]:k.times};if(PE.i==null)p.kinds.push(kk);else p.kinds[PE.i]=kk}
+  else p.regular[PE.w]=times.slice().sort((a,b)=>a.at.a==="clock"&&b.at.a==="clock"?a.at.t.localeCompare(b.at.t):0);
+  PE=null;psheet();render();
+}
+async function pSave(){
+  const p=PD;if(!p)return;
+  if(p.mode==="live"&&PL.plan.mode!=="live"&&!confirm("Let the week plan run the unit?\n\nEvery night it writes the coming 7 days into the unit's on and off times, and the unit's own times are replaced. Changes made at the unit are written over the next night."))return;
+  PBUSY=true;render();
+  const r=await api("api/ahu/plan",{plan:p});
+  PBUSY=false;
+  if(r.error&&!r.last){render();toast(r.error);return}
+  PD=null;PL=await api("api/ahu/plan");render();toast(r.ok?"Saved.":"Saved, but "+(r.error||"writing to the unit didn't work."));
+}
+document.addEventListener("click",ev=>{
+  const t=ev.target;
+  if(t.closest("[data-plan]")){VIEW="plan";PL=null;PD=null;render();loadPlan();window.scrollTo(0,0);return}
+  if(VIEW!=="plan"||TAB!=="set")return;
+  const pm=t.closest("[data-pmode]");if(pm&&PL&&PL.edit){pEdit().mode=pm.dataset.pmode;render();return}
+  if(t.closest("[data-pundo]")){PD=null;render();return}
+  if(t.closest("[data-psave]")){pSave();return}
+  if(t.closest("[data-pstarter]")){pEdit().kinds=JSON.parse(JSON.stringify(PL.starter||[]));render();return}
+  if(t.closest("[data-pfromunit]")){if(!confirm("Use the unit's on and off times now as the regular week?"))return;pEdit().regular=JSON.parse(JSON.stringify(PL.fromUnit));render();return}
+  const pk=t.closest("[data-pkind]");if(pk){const i=+pk.dataset.pkind;PE={i,k:JSON.parse(JSON.stringify(curPlan().kinds[i])),err:""};psheet();return}
+  if(t.closest("[data-paddk]")){PE={i:null,k:{id:"k"+Date.now().toString(36),name:"",days:[],wd:[],closed:false,times:[]},err:""};psheet();return}
+  const pr=t.closest("[data-preg]");if(pr){const w=+pr.dataset.preg;PE={w,times:JSON.parse(JSON.stringify((curPlan().regular||[])[w]||[])),err:""};psheet();return}
+  if(!PE)return;
+  const times=PE.k?PE.k.times:PE.times;
+  const to=t.closest("[data-ton]");if(to){const [i,v]=to.dataset.ton.split(":");times[+i].on=v==="1";psheet();return}
+  const rm=t.closest("[data-trm]");if(rm){times.splice(+rm.dataset.trm,1);psheet();return}
+  if(t.closest("[data-tadd]")){times.push({on:!times.length||!times[times.length-1].on,at:{a:"clock",t:"12:00"}});psheet();return}
+  const kd=t.closest("[data-kday]");if(kd){const d=kd.dataset.kday,a=PE.k.days;PE.k.days=a.includes(d)?a.filter(x=>x!==d):[...a,d];PE.err="";psheet();return}
+  const kw=t.closest("[data-kwd]");if(kw){const w=+kw.dataset.kwd;let a=PE.k.wd.length?PE.k.wd.slice():[0,1,2,3,4,5,6];a=a.includes(w)?a.filter(x=>x!==w):[...a,w].sort();if(!a.length){PE.err="Pick at least one weekday.";psheet();return}PE.k.wd=a.length===7?[]:a;PE.err="";psheet();return}
+  const mv=t.closest("[data-kmove]");if(mv&&!mv.disabled){const p=pEdit(),j=PE.i+(+mv.dataset.kmove);const [x]=p.kinds.splice(PE.i,1);p.kinds.splice(j,0,x);PE=null;psheet();render();return}
+  if(t.closest("[data-krm]")){if(!confirm(`Remove "${PE.k.name}"?`))return;pEdit().kinds.splice(PE.i,1);PE=null;psheet();render();return}
+  if(t.closest("[data-pdone]")){pDone();return}
+  if(t.closest("[data-pclose]")||t.classList.contains("sheet-bg")){PE=null;psheet();return}
+});
+document.addEventListener("input",ev=>{
+  const t=ev.target;if(!PE)return;
+  const times=PE.k?PE.k.times:PE.times;
+  if(t.matches("[data-kname]")){PE.k.name=t.value;return}
+  if(t.matches("[data-tt]")){times[+t.dataset.tt].at.t=t.value;return}
+  if(t.matches("[data-to]")){const x=times[+t.dataset.to].at,s=(+x.o||0)<0?-1:1,n=Math.max(0,Math.min(600,parseInt(t.value,10)||0));x.o=s*n;return}
+});
+document.addEventListener("change",ev=>{
+  const t=ev.target;if(!PE)return;
+  const times=PE.k?PE.k.times:PE.times;
+  if(t.matches("[data-ta]")){const x=times[+t.dataset.ta];x.at=t.value==="clock"?{a:"clock",t:"12:00"}:{a:t.value,o:x.at.a==="clock"?0:(+x.at.o||0)};psheet();return}
+  if(t.matches("[data-tba]")){const x=times[+t.dataset.tba].at;x.o=Math.abs(+x.o||0)*(+t.value);return}
+  if(t.matches("[data-kclosed]")){PE.k.closed=t.checked;psheet();return}
+});
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&PE){PE=null;psheet()}});
+async function loadPlan(){const [p,w]=await Promise.all([api("api/ahu/plan"),api("api/ahu/warmup")]);PL=p;WARM=w;if(VIEW==="plan")render()}
 let PRINTING=false;
 // ---------- render and events ----------
 function render(){
   const m=$("#main");
   if(TAB==="now")m.innerHTML=VIEW==="values"?valuesHtml():nowHtml();
   else if(TAB==="comp")m.innerHTML=compHtml();
-  else if(TAB==="set")m.innerHTML=setHtml();
+  else if(TAB==="set")m.innerHTML=VIEW==="plan"?planHtml():setHtml();
   else if(TAB==="chg")m.innerHTML=chgHtml();
   else m.innerHTML=repHtml();
 }
 async function refresh(){
   if(TAB==="now"||TAB==="comp"){if(VIEW==="values"){VALS=await api("api/ahu/values")}else await loadNow()}
+  else if(TAB==="set"&&VIEW==="plan"){if(!planDirty()&&!PE)await loadPlan();return}
   else if(TAB==="set"){const [s]=await Promise.all([api("api/ahu/settings"),loadNow()]);SETS=s}
   else if(TAB==="chg"){CHG=await api("api/ahu/changes?days=90");if(!CHG.list&&!CHG.error)CHG.error="Couldn't load the changes."}
-  if(!(TAB==="now"&&VIEW==="values"&&$("[data-vq]")===document.activeElement))render();
+  if(!(TAB==="now"&&VIEW==="values"&&$("[data-vq]")===document.activeElement)&&!(document.activeElement&&document.activeElement.matches&&document.activeElement.matches("[data-run]")))render();
 }
 document.addEventListener("click",async ev=>{
   const t=ev.target;

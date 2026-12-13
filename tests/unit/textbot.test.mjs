@@ -76,3 +76,44 @@ test("a door person without the mikva switch is not offered the mikva", async ()
   assert.deepEqual(ai.calls[0].tools.map((t) => t.name), ["do_door"]);
   assert.equal(JSON.parse(ai.calls[1].messages.at(-1).content[0].content).status, "refused");
 });
+
+// 0.7.7: the mikva air handler by text: status for those who may see it, turning on only with OK
+function ahBot(ai, ran) {
+  return createTextBot({
+    store: {}, chat: ai.chat, users: () => USERS, doorsFor: () => [], isAdmin: (u) => u.role === "Super admin",
+    act: {}, timeText: () => "9:00 PM",
+    ahu: { canSee: (u) => u.role === "Super admin" || u.name === "Gabbai", canRun: (u) => u.role === "Super admin",
+      status: async () => "Mikva air handler: cooling. Room 72.4°.", run: async (u, m) => { ran.push([u.name, "run", m]); return { ok: true, text: "On until 9:30 PM." }; }, stop: async (u) => { ran.push([u.name, "stop"]); return { ok: true, text: "Back on its schedule." }; } },
+  });
+}
+test("the air handler by text: status, and turning it on waits for OK", async () => {
+  const ran = [];
+  let ai = fakeAi([toolUse("mikva_air_handler", { action: "status" }), say("It's cooling, room 72.4°.")]);
+  let b = ahBot(ai, ran);
+  assert.equal(await b.handle({ from: PH.boss, body: "how's the mikva hvac" }), "It's cooling, room 72.4°.");
+  assert.deepEqual(ai.calls[0].tools.map((t) => t.name), ["mikva_air_handler"]);
+  assert.match(JSON.parse(ai.calls[1].messages.at(-1).content[0].content).result, /cooling/);
+  ai = fakeAi([toolUse("mikva_air_handler", { action: "run", minutes: 45 }), say("Turning the mikva air handler on for 45 minutes. Reply OK to confirm.")]);
+  b = ahBot(ai, ran);
+  assert.match(await b.handle({ from: PH.boss, body: "turn on the mikva ac for 45 min" }), /Reply OK/);
+  assert.deepEqual(ran, [], "nothing yet");
+  assert.equal(await b.handle({ from: PH.boss, body: "ok" }), "On until 9:30 PM.");
+  assert.deepEqual(ran, [["Boss", "run", 45]]);
+  // a no changes nothing
+  ai = fakeAi([toolUse("mikva_air_handler", { action: "stop" }), say("Back to its schedule? Reply OK to confirm.")]);
+  b = ahBot(ai, ran);
+  await b.handle({ from: PH.boss, body: "turn it off" });
+  assert.equal(await b.handle({ from: PH.boss, body: "no" }), "OK, nothing was changed.");
+  assert.equal(ran.length, 1);
+});
+test("someone who may see the air handler can't turn it on by text; others aren't offered it", async () => {
+  const ran = [];
+  let ai = fakeAi([toolUse("mikva_air_handler", { action: "run", minutes: 30 }), say("Sorry, you can't turn it on.")]);
+  let b = ahBot(ai, ran);
+  await b.handle({ from: PH.gabbai, body: "turn on the mikva ac" });
+  assert.equal(JSON.parse(ai.calls[1].messages.at(-1).content[0].content).status, "refused");
+  assert.equal(await b.handle({ from: PH.gabbai, body: "ok" }) === "On until 9:30 PM.", false);
+  assert.deepEqual(ran, []);
+  ai = fakeAi([say("hi")]); b = ahBot(ai, ran);
+  assert.match(await b.handle({ from: PH.nobody, body: "mikva ac status" }), /don't have any doors or thermostats/);
+});

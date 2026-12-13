@@ -30,6 +30,9 @@ const { createAhuChanges } = require("./lib/ahuchg");
 const { buildReport, reportCsv } = require("./lib/ahureport");
 const { createCfAccess } = require("./lib/cfaccess");
 const { SETTINGS: AHU_SETTINGS, schedText } = require("./lib/ahu");
+const ahuPlanLib = require("./lib/ahuplan");
+const { createAhuWarm } = require("./lib/ahuwarm");
+const { schedFrom: ahuSchedFrom } = require("./lib/ahu");
 const { createMtemp, createTempLog, usualRate, nyParts, nextChange } = require("./lib/mtemp");
 const sched = require("./lib/sched");
 const bacnet = require("./lib/bacnet");
@@ -75,7 +78,7 @@ async function init() {
   store = loadStore();
   sms = createSms({ opts, file: file("sms.jsonl"), store, save: () => writeJson("store.json", store), log });
   if (!store.textHook) { store.textHook = crypto.randomBytes(18).toString("hex"); writeJson("store.json", store); }
-  textbot = createTextBot({ hvac: hvTextApi, mikva: { can: mtTextOk, only: (u) => u.textOnly === "mikva", status: (u) => mtStatusText({ simple: !!u.textOnly }) }, store, chat: opts.anthropic_api_key ? async ({ system, messages, tools }) => {
+  textbot = createTextBot({ hvac: hvTextApi, ahu: ahuTextApi, mikva: { can: mtTextOk, only: (u) => u.textOnly === "mikva", status: (u) => mtStatusText({ simple: !!u.textOnly }) }, store, chat: opts.anthropic_api_key ? async ({ system, messages, tools }) => {
       const r = await aiAsk({ system, messages, tools, max_tokens: 500 });
       if (r.status !== 200) throw new Error("assistant answered " + r.status + (r.body && r.body.code ? " (" + r.body.code + ")" : ""));
       return r.body;
@@ -595,16 +598,142 @@ async function ahuUnitChanges(prev, snap) {
 async function ahuTick() {
   const prev = ahuLog.lastSnap(), snap = await ahuLog.tick();
   if (!snap) return;
+  try { ahuWarm.feed(snap); } catch (e) { log("warn", "air handler warm up log: " + e.message); }
   await ahuUnitChanges(prev, snap).catch((e) => log("warn", "air handler changes: " + e.message));
   await ahuClockCheck(snap).catch((e) => log("warn", "air handler clock check: " + e.message));
 }
 setInterval(() => ahuChg.trim(), 864e5).unref();
+// how long the unit takes to reach its set temperature after each start
+const ahuWarm = createAhuWarm({ file: file("ahu-warmup.json"), log });
+// The week plan: the coming 7 days by the Jewish calendar and candle lighting, written into the
+// unit's own on and off times every night (live), or only shown (show).
+const ahuPlanOf = () => (state && state.ahuPlan) || { mode: "off", regular: [[], [], [], [], [], [], []], kinds: [] };
+function ahuUnitSched() { const sn = ahuLog.lastSnap(); return sn && sn.h && sn.c ? ahuSchedFrom(sn.h, sn.c) : null; }
+function ahuPlanWeek() { return ahuPlanLib.planWeek(engine, ahuPlanOf(), engine.today()); }
+let ahuPlanBusy = false;
+async function ahuPlanWrite(by) {
+  const plan = ahuPlanOf();
+  if (plan.mode !== "live" || !ahu.configured() || ahuPlanBusy) return null;
+  const wk = ahuPlanWeek();
+  if (!wk.error && ahuRunActive()) wk.bands = ahuRunOverlay(wk.bands);
+  if (wk.error) { state.ahuPlanLast = { at: Date.now(), ok: false, error: wk.error }; return state.ahuPlanLast; }
+  ahuPlanBusy = true;
+  try {
+    let cur = null; try { cur = await ahu.readSchedule(); } catch { /* read below */ }
+    if (cur && ahuPlanLib.sameBands(cur, wk.bands)) { state.ahuPlanLast = { at: Date.now(), ok: true, same: true, from: wk.from }; return state.ahuPlanLast; }
+    let r; try { r = await ahu.setSchedule(wk.bands); } catch (e) { r = { ok: false, error: e.message }; }
+    if (r.before || r.after) ahuChg.wroteSchedule({ ...r, by, where: "Week plan" });
+    log(r.ok ? "info" : "warn", `air handler week plan from ${wk.from} by ${by}: ${r.ok ? "written" : r.error}`);
+    state.ahuPlanLast = { at: Date.now(), ok: !!r.ok, error: r.ok ? "" : r.error, from: wk.from };
+    if (!r.ok) { const a = state.alerts || {}; if (sms && a.push) await sms.alertOnce(state, "ahuplan:" + wk.from, `The mikva air handler's week plan couldn't be written: ${String(r.error).slice(0, 160)}`, "problem", 0); }
+    return state.ahuPlanLast;
+  } finally { ahuPlanBusy = false; writeJson("state.json", state); }
+}
+// A quick turn on (30 minutes, or some hours): the unit's own times get an extra on and off today
+// (and tomorrow, past midnight). When it ends, the week plan (when it runs the unit) or the unit's
+// times from before are written back. state.ahuRun: { from, until, minutes, by, start: unit minute, base }
+const ahuRunActive = () => !!(state.ahuRun && state.ahuRun.until > Date.now());
+function ahuUnitNow() {   // the unit's own clock, as minutes from midnight and its weekday (0 = Monday)
+  const sn = ahuLog.lastSnap(), h = (sn && sn.h) || {};
+  const off = ahuT.clockOff({ y: h[670], mo: h[671], d: h[672], h: h[673], mi: h[674], s: h[675] }, sn ? sn.t : Date.now()) || 0;
+  const t = Date.now() + off * 60e3, ny = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(new Date(t));
+  const g = (k) => ny.find((x) => x.type === k).value;
+  return { min: (+g("hour") % 24) * 60 + +g("minute"), day: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(g("weekday")) };
+}
+function ahuRunOverlay(bands) {
+  const r = state.ahuRun; if (!r) return bands;
+  const a = r.start, b = a + r.minutes;
+  let out = ahuPlanLib.withRun(bands, r.day, a, Math.min(1440, b));
+  if (b > 1440) out = ahuPlanLib.withRun(out, (r.day + 1) % 7, 0, b - 1440, ahuPlanLib._t.endState(bands, r.day));
+  return out;
+}
+const runText = (m) => (m < 60 ? `${m} minutes` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} hour${m === 60 ? "" : "s"}`);
+let ahuRunBusy = false;
+async function ahuRunStart(minutes, by, where) {
+  minutes = Math.round(+minutes);
+  if (!ahu.configured()) return { ok: false, error: "The air handler address isn't set yet." };
+  if (!(minutes >= 15 && minutes <= 720)) return { ok: false, error: "Pick 15 minutes to 12 hours." };
+  if (ahuRunBusy) return { ok: false, error: "Already changing the unit's times. Try again in a minute." };
+  ahuRunBusy = true;
+  try {
+    const live = ahuPlanOf().mode === "live";
+    let base;
+    if (live) { const wk = ahuPlanWeek(); if (wk.error) return { ok: false, error: wk.error }; base = wk.bands; }
+    else if (ahuRunActive() && state.ahuRun.base) base = state.ahuRun.base;
+    else { const cur = await ahu.readSchedule(); if (!cur || cur.bands.some((b) => !b.days)) return { ok: false, error: "Couldn't read the unit's times, so nothing was changed." }; base = cur.bands.slice(0, cur.count).map((b) => ({ hour: b.hour, min: b.min, on: b.on, days: b.days })); }
+    const u = ahuUnitNow(), start = u.min + 1;   // the next minute on the unit's clock
+    const run = { from: Date.now(), until: Date.now() + (minutes + 1) * 60e3, minutes, by, start: start % 1440, day: start >= 1440 ? (u.day + 1) % 7 : u.day, base: live ? null : base };
+    const was = state.ahuRun; state.ahuRun = run;
+    const bands = ahuRunOverlay(base);
+    if (bands.length > 16) { state.ahuRun = was; return { ok: false, error: "The unit holds 16 times, and this would need more. Nothing was changed." }; }
+    let r; try { r = await ahu.setSchedule(bands); } catch (e) { r = { ok: false, error: e.message }; }
+    if (r.before || r.after) ahuChg.wroteSchedule({ ...r, by, where: `${where} (turn on for ${runText(minutes)})` });
+    if (!r.ok) { state.ahuRun = was; log("warn", `air handler turn on by ${by}: ${r.error}`); return { ok: false, error: r.error }; }
+    log("info", `air handler turned on for ${runText(minutes)} by ${by} (${where})`);
+    writeJson("state.json", state);
+    return { ok: true, until: run.until, text: `The air handler turns on within 2 minutes and runs until ${fmtNY(run.until)}.` };
+  } finally { ahuRunBusy = false; }
+}
+// back to the schedule: the week plan (when it runs the unit), or the unit's times from before
+async function ahuRunEnd(by, where) {
+  const r = state.ahuRun; if (!r) return { ok: true };
+  if (ahuRunBusy) return { ok: false, error: "Already changing the unit's times. Try again in a minute." };
+  state.ahuRun = null;
+  if (ahuPlanOf().mode === "live") { const w = await ahuPlanWrite(by); writeJson("state.json", state); return w && !w.ok ? { ok: false, error: w.error } : { ok: true }; }
+  if (!r.base) { writeJson("state.json", state); return { ok: true }; }
+  ahuRunBusy = true;
+  try {
+    let w; try { w = await ahu.setSchedule(r.base); } catch (e) { w = { ok: false, error: e.message }; }
+    if (w.before || w.after) ahuChg.wroteSchedule({ ...w, by, where: `${where} (back to the schedule)` });
+    if (!w.ok) { state.ahuRun = r; log("warn", "air handler back to the schedule: " + w.error); return { ok: false, error: w.error }; }
+    writeJson("state.json", state);
+    return { ok: true };
+  } finally { ahuRunBusy = false; }
+}
+const fmtNY = (t) => new Date(t).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+setInterval(() => {
+  const r = state && state.ahuRun;
+  if (r && Date.now() > r.until + 60e3 && !ahuRunBusy) ahuRunEnd("Turn on (ended)", "Shul Manager").catch((e) => log("warn", "air handler turn on end: " + e.message));
+}, 60e3).unref();
+// the air handler by text: status for super admins and people who may see the mikva temperature;
+// turning it on for super admins and people with "Turn on the mikva air handler"
+async function ahuStatusText() {
+  const a = await ahu.read(), d = (x) => (x == null ? "?" : Math.round(x * 10) / 10 + "°");
+  const on = a.status != null && a.status !== 5;
+  let next = "";
+  try {
+    const u = ahuUnitNow(), ev = [];
+    for (let k = 0; k < 8; k++) for (const b of (a.bands || [])) if (b.days && b.days[(u.day + k) % 7]) { const m = k * 1440 + b.hour * 60 + b.min; if (m > u.min) ev.push({ m, on: b.on, k, t: `${b.hour % 12 || 12}:${String(b.min).padStart(2, "0")} ${b.hour < 12 ? "AM" : "PM"}` }); }
+    ev.sort((x, y) => x.m - y.m);
+    const n = ev.find((x) => x.on !== on);
+    if (n) next = ` Next it turns ${n.on ? "on" : "off"} ${n.k === 0 ? "at" : n.k === 1 ? "tomorrow at" : "in " + n.k + " days at"} ${n.t}.`;
+  } catch { /* no times */ }
+  const r = ahuRunActive() ? ` Turned on by ${state.ahuRun.by} until ${fmtNY(state.ahuRun.until)}.` : "";
+  return `Mikva air handler: ${on ? (a.statusText || "on").toLowerCase() : "off"}. Room ${d(a.returnAir)}, humidity ${a.roomRH == null ? "?" : Math.round(a.roomRH) + "%"}, kept between ${d(a.roomHeatTarget)} and ${d(a.roomTarget)}. Outside ${d(a.outside)}.${r}${next}`;
+}
+const ahuTextApi = {
+  canSee: (u) => ahu.configured() && !!u && !u.textOnly && (u.role === "Super admin" || !!(u.can || {}).mtview || !!(u.can || {}).ahurun),
+  canRun: (u) => ahu.configured() && !!u && !u.textOnly && (u.role === "Super admin" || !!(u.can || {}).ahurun),
+  status: () => ahuStatusText(),
+  run: (u, minutes) => ahuRunStart(minutes, u.name, "Text"),
+  stop: (u) => ahuRunEnd(u.name, "Text").then((r) => (r.ok ? { ok: true, text: "The mikva air handler is back on its schedule." } : r)),
+};
+// every night after 12:20 AM (and on a restart), once a day
+setInterval(() => {
+  const plan = ahuPlanOf(), last = state.ahuPlanLast;
+  if (plan.mode !== "live") return;
+  const nyMin = (() => { const x = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(new Date()); return (+x.find((y) => y.type === "hour").value % 24) * 60 + +x.find((y) => y.type === "minute").value; })();
+  if (nyMin < 20) return;
+  if (last && last.ok && last.from === engine.today()) return;
+  if (last && !last.ok && Date.now() - last.at < 3600e3) return;   // a failure tries again in an hour
+  ahuPlanWrite("Week plan (nightly)").catch((e) => log("warn", "air handler week plan: " + e.message));
+}, 5 * 60e3).unref();
 // The air handler pages both Shul Manager (super admins) and the contractor's own page use:
 // readings, every value, settings, changes, the report. who: { name, where, write }
 async function ahuShared(req, res, p, u, who) {
   if (req.method === "GET" && p === "/api/ahu") {
     if (!ahu.configured()) return send(res, 200, { ok: false, configured: false, error: "The air handler address isn't set yet. Add it under Settings, Controllers." });
-    try { const cf = state.ahuClock || {}; return send(res, 200, { ...(await ahu.read()), clockFix: { auto: !!cf.auto, test: cf.test || null } }); }
+    try { const cf = state.ahuClock || {}; return send(res, 200, { ...(await ahu.read()), clockFix: { auto: !!cf.auto, test: cf.test || null }, run: ahuRunActive() ? { until: state.ahuRun.until, by: state.ahuRun.by, minutes: state.ahuRun.minutes } : null, canRun: !!who.write }); }
     catch (e) { return send(res, 200, { ok: false, configured: true, error: e.message }); }
   }
   if (req.method === "GET" && p === "/api/ahu/values") { if (!ahuLog.lastSnap() && ahu.configured()) await ahuLog.tick(); return send(res, 200, { configured: ahu.configured(), ...ahuLog.regs() }); }
@@ -612,7 +741,7 @@ async function ahuShared(req, res, p, u, who) {
     let vals = {}, error = "";
     try { vals = Object.fromEntries((await ahu.readSettings()).map((x) => [x.key, x.value])); } catch (e) { error = e.message; }
     const checked = (state.ahuChecked || {});
-    return send(res, 200, { ok: !error, error, write: !!who.write, list: AHU_SETTINGS.map((x) => ({ key: x.key, name: x.name, unit: x.unit, help: x.help || "", f: x.f, min: x.min, max: x.max, step: x.step, choices: x.choices, adv: !!x.adv, sure: !!(x.sure || checked[x.key]), value: vals[x.key] ?? null })) });
+    return send(res, 200, { ok: !error, error, write: !!who.write, planMode: ahuPlanOf().mode, list: AHU_SETTINGS.map((x) => ({ key: x.key, name: x.name, unit: x.unit, help: x.help || "", f: x.f, min: x.min, max: x.max, step: x.step, choices: x.choices, adv: !!x.adv, sure: !!(x.sure || checked[x.key]), value: vals[x.key] ?? null })) });
   }
   if (req.method === "POST" && p === "/api/ahu/setting") {
     if (!who.write) return send(res, 403, { error: "You can see the settings but not change them." });
@@ -630,6 +759,30 @@ async function ahuShared(req, res, p, u, who) {
     log(r.ok ? "info" : "warn", `air handler on and off times by ${who.name} (${who.where}): ${schedText(r.before)} to ${schedText(r.after)}: ${r.ok ? "worked" : r.error}`);
     return send(res, r.ok ? 200 : 400, { ok: r.ok, error: r.error, writes: r.writes, text: schedText(r.after) });
   }
+  if (req.method === "GET" && p === "/api/ahu/plan") {
+    const plan = ahuPlanOf(), unit = ahuUnitSched();
+    let week = null, error = ""; try { week = ahuPlanWeek(); } catch (e) { error = e.message; }
+    return send(res, 200, { plan, week, error, edit: !!who.sched, unitSame: week ? ahuPlanLib.sameBands(unit, week.bands) : false, unitText: unit ? schedText(unit) : "", fromUnit: ahuPlanLib.regularFromUnit(unit), starter: ahuPlanLib.STARTER, dayKeys: ahuPlanLib.DAY_KEYS, last: state.ahuPlanLast || null });
+  }
+  if (req.method === "POST" && p === "/api/ahu/plan") {
+    if (!who.sched) return send(res, 403, { error: "Only a super admin can change the week plan." });
+    const b = (await readBody(req)) || {};
+    let plan; try { plan = ahuPlanLib.clean(b.plan); } catch (e) { return send(res, 400, { error: e.message }); }
+    if (plan.mode === "live") { const wk = ahuPlanLib.planWeek(engine, plan, engine.today()); if (wk.error) return send(res, 400, { error: wk.error }); }
+    const was = ahuPlanOf().mode;
+    state.ahuPlan = plan; if (plan.mode !== was) state.ahuPlanLast = null;
+    backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version });
+    log("info", `air handler week plan saved by ${who.name} (${plan.mode})`);
+    const r = plan.mode === "live" ? await ahuPlanWrite(who.name + " (saved the week plan)") : null;
+    return send(res, 200, { ok: !r || r.ok, error: r && !r.ok ? r.error : "", last: state.ahuPlanLast || null });
+  }
+  if (req.method === "POST" && p === "/api/ahu/run") {
+    if (!who.write) return send(res, 403, { error: "You can see the unit but not turn it on." });
+    const b = (await readBody(req)) || {};
+    const r = b.stop ? await ahuRunEnd(who.name, who.where) : await ahuRunStart(b.minutes, who.name, who.where);
+    return send(res, r.ok ? 200 : 400, { ...r, run: ahuRunActive() ? { until: state.ahuRun.until, by: state.ahuRun.by, minutes: state.ahuRun.minutes } : null });
+  }
+  if (req.method === "GET" && p === "/api/ahu/warmup") return send(res, 200, ahuWarm.list(Math.min(400, Math.max(1, +u.searchParams.get("n") || 30))));
   if (req.method === "GET" && p === "/api/ahu/changes") return send(res, 200, { list: ahuChg.list(Math.min(400, Math.max(1, +u.searchParams.get("days") || 30))) });
   if (req.method === "GET" && (p === "/api/ahu/report" || p === "/api/ahu/report.csv")) {
     let r; try { r = buildReport({ dir: ahuLog.dir, from: u.searchParams.get("from"), to: u.searchParams.get("to"), changes: ahuChg.list(400) }); }
@@ -950,7 +1103,7 @@ async function ctrlApi(req, res, p, u) {
       const back = await mtemp.getSchedule(x);
       return send(res, 200, { ok: true, week: back.week });
     }
-    if (req.method === "GET" && p === "/api/ahu") return ahuShared(req, res, p, u, {});
+    if (req.method === "GET" && p === "/api/ahu") return ahuShared(req, res, p, u, { write: meAdmin(req), name: haUser(req) || "an admin", where: "Shul Manager" });
     // the readings log: every value, mark and compare, names, the log as a spreadsheet (super admin only)
     if (p.startsWith("/api/ahu/")) {
       if (!meAdmin(req)) return send(res, 403, { error: "Only a super admin can check the air handler readings." });
