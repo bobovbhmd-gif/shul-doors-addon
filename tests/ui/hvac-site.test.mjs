@@ -507,6 +507,10 @@ test("the 3 tabs; Now shows °F and no dew points; the week plan copies a day an
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
+  // start from an empty regular week (other tests leave times on it); put it back at the end
+  const H = { "x-remote-user-name": "Tester" };
+  const plan0 = (await (await page.request.get(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H })).json()).plan;
+  assert.equal((await page.request.post(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H, data: { plan: { ...plan0, mode: "off", regular: [[], [], [], [], [], [], []] } } })).status(), 200);
   await page.goto(`http://127.0.0.1:${port}/hvac`);
   await page.waitForSelector(".hero2");
   assert.deepEqual(await page.locator("nav.tabs button span").allInnerTexts(), ["Now", "Schedule", "Settings"]);
@@ -531,9 +535,10 @@ test("the 3 tabs; Now shows °F and no dew points; the week plan copies a day an
   const main = await page.locator("#main").innerText();
   assert.match(main, /Sunday\s+On 3:00 AM · Off 12:00 PM\s+Monday\s+On 3:00 AM · Off 12:00 PM[\s\S]*Thursday\s+On 3:00 AM · Off 12:00 PM\s+Friday\s+No times: stays as the day before ended/);
   assert.match(main, /Not saved yet/);
-  await page.waitForFunction(() => /Coming 7 days[\s\S]*On 3:00 AM · Off 12:00 PM[\s\S]*Stays off all day/.test(document.querySelector("#main").innerText), null, { timeout: 5000 });
+  await page.waitForFunction(() => /Coming 7 days[\s\S]*On 3:00 AM · Off 12:00 PM/.test(document.querySelector("#main").innerText), null, { timeout: 5000 });
   assert.match(await page.locator("#main").innerText(), /Special days coming up \(next 60 days\)/);
   await page.click("[data-pundo]");
+  assert.equal((await page.request.post(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H, data: { plan: plan0 } })).status(), 200);
   assert.deepEqual(errors, []);
   await page.close();
 });
