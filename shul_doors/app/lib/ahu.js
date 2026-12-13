@@ -175,7 +175,7 @@ const R = {
   status: 481,         // 3 = Cooling (matched the unit's screen), 5 = Off (matched its off times), others unknown
   fan: 596,            // 90.0 while the unit runs, 0 when off (the 90.0 by the fan on the unit's screen)
   raDamper: 646,       // "RA Damper" output: 20 while running, 100 when off
-  oaDamper: 499,       // likely the fresh air damper output: 100 while running, 0 when off (not yet checked)
+  oaDamper: 642,       // "OA Damper" output (Analog Outputs screen); 643 and 638 read the same. Checked side by side on the unit Dec 13 2026: 99.0 here, 98.2 to 99.7 on the unit. (499 lags behind it.)
   clock: 670,          // 670-675: year, month, day, hour (0-23), minute, second
   bandCount: 215,
   bandsFrom: 216,      // 16 bands, 3 regs each: hour, minute, mode(1=on,0=off)
@@ -288,7 +288,7 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
       outsideRH: pct(at(400, b400, R.outsideRH)), outsideDew: temp(at(400, b400, R.outsideDew)),
       roomTarget: temp(at(400, b400, R.roomTarget)), roomHeatTarget: temp(at(400, b400, R.roomHeatTarget)),
       status: at(400, b400, R.status), statusText: STATUS[at(400, b400, R.status)] || null,
-      fan: pct(at(590, b590, R.fan)), raDamper: pct(at(590, b590, R.raDamper)), oaDamper: pct(at(400, b400, R.oaDamper)),
+      fan: pct(at(590, b590, R.fan)), raDamper: pct(at(590, b590, R.raDamper)), oaDamper: pct(at(590, b590, R.oaDamper)),
       clock, clockOff: clockOff(clock),
       circuits,
       activeBands: typeof count === "number" && count <= 16 ? count : null,
