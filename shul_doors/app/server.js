@@ -808,7 +808,10 @@ async function ahuShared(req, res, p, u, who) {
     if (p.endsWith(".csv")) { r.settings = ahuSettingsNow(); res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="air-handler-report-${r.from}-to-${r.to}.csv"` }); return res.end(reportCsv(r)); }
     return send(res, 200, r);
   }
-  if (req.method === "GET" && p === "/api/ahu/log.csv") return send(res, 200, ahuLog.csv(Math.min(30, Math.max(1, +u.searchParams.get("days") || 7))), "text/csv; charset=utf-8");
+  if (req.method === "GET" && p === "/api/ahu/log.csv") {
+    res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="air-handler-readings.csv"' });
+    return res.end(ahuLog.csv(Math.min(30, Math.max(1, +u.searchParams.get("days") || 7))));
+  }
   return false;
 }
 if (ahu.configured()) { setTimeout(() => ahuTick(), 20000).unref(); setInterval(() => ahuTick(), +process.env.SD_AHU_LOG_MS || 120000).unref(); }
