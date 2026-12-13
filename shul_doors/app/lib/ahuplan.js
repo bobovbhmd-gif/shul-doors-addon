@@ -83,6 +83,10 @@ function planWeek(engine, plan, today) {
     const date = engine.addDays(today, n), info = engine.info(date);
     days.push({ date, w: info.w, candles: info.z && info.z.candles, ...planDay(plan, info) });
   }
+  // a day with no times stays the way the day before ended (the unit keeps its state): say so
+  let on = null;
+  for (let n = 1; n <= 7 && on == null; n++) { const t = planDay(plan, engine.info(engine.addDays(today, -n))).times; if (t.length) on = t[t.length - 1].on; }
+  for (const d of days) { d.startOn = !!on; if (d.times.length) on = d.times[d.times.length - 1].on; }
   const map = new Map();
   for (const d of days) for (const t of d.times) {
     const key = `${t.min}|${t.on}`;
@@ -92,6 +96,21 @@ function planWeek(engine, plan, today) {
   const bands = [...map.values()].sort((a, b) => a.hour * 60 + a.min - (b.hour * 60 + b.min) || (a.on === b.on ? 0 : a.on ? 1 : -1));
   const error = bands.length > 16 ? `The coming week needs ${bands.length} times, and the unit holds 16. Use fewer different times.` : bands.length ? "" : "The coming week has no times. Set the regular week first.";
   return { from: today, days, bands, error, warnings: days.filter((d) => d.warn).map((d) => d.warn).filter((x, i, a) => a.indexOf(x) === i) };
+}
+
+// the special days coming up (next `n` days), each run of dates that a kind fits as one line:
+// { name, from, to, closed, times (of the first date), warn }
+function upcoming(engine, plan, today, n = 60) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const date = engine.addDays(today, i), info = engine.info(date), d = planDay(plan, info);
+    if (d.kind === "regular") continue;
+    const last = out[out.length - 1];
+    if (last && last.kind === d.kind && last.to === engine.addDays(date, -1)) { last.to = date; continue; }
+    out.push({ kind: d.kind, name: d.name, from: date, to: date, closed: !!d.closed, times: d.closed ? [] : d.times, warn: !!d.warn });
+  }
+  // Shabbos every week is not news: keep a kind that fits only Shabbos or Friday out, unless it's a Yom Tov too
+  return out.filter((x) => !(x.from === x.to && /^(shabbos|friday)$/.test(x.kind) && ![...engine.info(x.from).keys].some((k) => /^(yt_any|erev_yt_any|rh|yk|erev_yk)/.test(k))));
 }
 
 // does the unit already have these times? (order doesn't matter)
@@ -159,4 +178,4 @@ function withRun(bands, d, a, b, was) {
   return out.sort((x, y) => x.hour * 60 + x.min - (y.hour * 60 + y.min) || (x.on === y.on ? 0 : x.on ? 1 : -1));
 }
 
-module.exports = { planWeek, withRun, planDay, sameBands, regularFromUnit, clean, atText, ampm, DAY_KEYS, STARTER, WD, _t: { fits, minuteOf, endState } };
+module.exports = { planWeek, upcoming, withRun, planDay, sameBands, regularFromUnit, clean, atText, ampm, DAY_KEYS, STARTER, WD, _t: { fits, minuteOf, endState } };

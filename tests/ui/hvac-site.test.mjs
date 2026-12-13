@@ -136,7 +136,7 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   await page.route(`http://127.0.0.1:${outPort}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "cf-access-jwt-assertion": token("joe@example.com") } }));
   const dialogs = []; page.on("dialog", (d) => { dialogs.push(d.message()); d.accept(); });
   await page.goto(`http://127.0.0.1:${outPort}/`);
-  await page.waitForSelector(".big");
+  await page.waitForSelector(".hero2");
   assert.equal(await page.locator("#back").isVisible(), false, "no way back into Shul Manager from the contractor's page");
   // the air diagram: running, so the air moves; the room, outside, the coil, the fan and the supply air
   assert.equal(await page.locator(".flow.run").count(), 1);
@@ -158,17 +158,17 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   assert.deepEqual(turns.slice(8, 12), [0, 0, 0, 0], "fresh air damper fully open");
   assert.match(await page.locator("#main").innerText(), /Cooling[\s\S]*72\.4°[\s\S]*Fans and dampers[\s\S]*Supply fan/i);
   await page.screenshot({ path: path.join(SHOTS, "contractor-now.png"), fullPage: true });
-  await page.click('[data-tab="comp"]');
+  await page.click('[data-tab="set"]'); await page.click('[data-sub="comp"]');
   await page.waitForSelector("text=Compressor 1");
   assert.match(await page.locator("#main").innerText(), /Discharge pressure\s+310 psi/);
-  await page.click('[data-tab="set"]');
+  await page.click("[data-back]"); await page.click('[data-sub="sp"]');
   await page.waitForSelector('[data-edit="raClg"]');
   assert.doesNotMatch(await page.locator("#main").innerText(), /Not yet checked/, "every setting is proven, so no tag and no note");
   // the temperatures are up front; the rest are closed under Advanced
   assert.equal(await page.locator('[data-edit="raClg"]').isVisible(), true);
-  assert.equal(await page.locator('[data-edit="oaPos"]').isVisible(), false);
+  assert.equal(await page.locator('[data-edit="oaPos"]').count(), 0);
   await page.screenshot({ path: path.join(SHOTS, "contractor-settings.png"), fullPage: true });
-  await page.click(".adv>summary");
+  await page.click("[data-back]"); await page.click('[data-sub="adv"]');
   await page.click('[data-edit="saFan"]');
   await page.click('[data-st="-1"]');
   assert.equal(await page.locator("#edv").inputValue(), "80");
@@ -181,15 +181,15 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   assert.match(await page.locator(".toast").innerText(), /Supply fan speed: 80% on the unit now/);
   assert.match(dialogs.at(-1), /from 85% to 80%/);
   // a temperature: no second confirm
-  await page.click('[data-edit="raClg"]');
+  await page.click("[data-back]"); await page.click('[data-sub="sp"]'); await page.click('[data-edit="raClg"]');
   await page.click('[data-st="-1"]');
   assert.equal(await page.locator("#edv").inputValue(), "72.5");
   assert.equal(await page.locator("[data-ack]").count(), 0);
   await page.click("[data-close]");
-  await page.click('[data-tab="chg"]');
+  await page.click("[data-back]"); await page.click('[data-sub="hist"]');
   await page.waitForSelector(".chg");
   assert.match(await page.locator("#main").innerText(), /Supply fan speed: 85% to 80%[\s\S]*Joe Contractor, Contractor page/);
-  await page.click('[data-tab="rep"]');
+  await page.click('[data-sub="rep"]');
   await page.click('[data-q="6"]');
   await page.click("[data-mkrep]");
   await page.waitForSelector(".dsum h4");
@@ -198,7 +198,7 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   assert.match(rep, /6:00 AM to 9:00 AM/);
   assert.match(rep, /3 h running/);
   await page.screenshot({ path: path.join(SHOTS, "contractor-report.png"), fullPage: true });
-  await page.click('[data-tab="now"]'); await page.click("[data-values]"); await page.waitForSelector(".search");
+  await page.click('[data-tab="set"]'); await page.click('[data-sub="values"]'); await page.waitForSelector(".search");
   await page.fill(".search", "compressor 1: discharge");
   assert.match(await page.locator("#main").innerText(), /Compressor 1: Discharge pressure/);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
@@ -214,11 +214,11 @@ test("inside Shul Manager the air handler card opens the same page, with a way b
   await page.waitForFunction(() => typeof showTab === "function");
   await page.evaluate(() => showTab("mair"));
   await page.click("[data-ahufull]");
-  await page.waitForSelector(".big");
+  await page.waitForSelector(".hero2");
   assert.equal(await page.locator("#back").isVisible(), true);
   // every setting is proven now; pretend one isn't, to see the button a super admin uses after checking
   await page.route("**/api/ahu/settings", async (rt) => { const r = await rt.fetch({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }); const j = await r.json(); (j.list || []).forEach((x) => { if (x.key === "roomClg") x.sure = false; }); await rt.fulfill({ response: r, json: j }); });
-  await page.click('[data-tab="set"]'); await page.click('[data-edit="roomClg"]');
+  await page.click('[data-tab="set"]'); await page.click('[data-sub="sp"]'); await page.click('[data-edit="roomClg"]');
   assert.equal(await page.locator("[data-checked]").count(), 1, "a super admin can mark a setting checked on the unit's screen");
   await page.click("[data-close]");
   assert.match(await page.locator("#main").innerText(), /"Not yet checked" means/, "the note comes back while a setting isn't checked");
@@ -237,7 +237,7 @@ test("the unit's on and off times: a super admin changes them on a phone; the co
   const dialogs = []; page.on("dialog", (d) => { dialogs.push(d.message()); d.accept(); });
   await page.route(`http://127.0.0.1:${outPort}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "cf-access-jwt-assertion": token("joe@example.com") } }));
   await page.goto(`http://127.0.0.1:${outPort}/`);
-  await page.click('[data-tab="set"]');
+  await page.click('[data-tab="sch"]');
   await page.waitForSelector("text=On and off times");
   assert.match(await page.locator("#main").innerText(), /On at 3:00 AM\s+Every day[\s\S]*Off at 12:00 PM\s+Sun to Thu, Sat[\s\S]*Off at 7:00 PM\s+Fri/);
   assert.equal(await page.locator("[data-band]").count(), 0, "the contractor can't open a time");
@@ -245,7 +245,7 @@ test("the unit's on and off times: a super admin changes them on a phone; the co
   // a super admin inside Shul Manager
   await page.unrouteAll(); await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
   await page.goto(`http://127.0.0.1:${port}/hvac`);
-  await page.click('[data-tab="set"]');
+  await page.click('[data-tab="sch"]');
   await page.waitForSelector("[data-band]");
   // the two spare times with no days go first
   for (const i of [4, 3]) { await page.click(`[data-band="${i}"]`); await page.click("[data-brm]"); }
@@ -281,7 +281,7 @@ test("the unit's on and off times: a super admin changes them on a phone; the co
   const c = await (await inside("/api/ahu/changes", "Tester")).json();
   assert.deepEqual([c.list[0].name, c.list[0].by, c.list[0].where], ["On and off times", "Tester", "Shul Manager"]);
   assert.match(c.list[0].toText, /Off 11:15 PM Mon to Sat$/);
-  await page.click('[data-tab="chg"]');
+  await page.click('[data-tab="set"]'); await page.click('[data-sub="hist"]');
   await page.waitForSelector(".chg");
   assert.match(await page.locator("#main").innerText(), /On and off times changed\s+Was: [\s\S]*Now: [\s\S]*Off 11:15 PM Mon to Sat/);
   await page.screenshot({ path: path.join(SHOTS, "schedule-change-log.png"), fullPage: true });
@@ -306,7 +306,7 @@ test("inside Home Assistant's taller frame the pop-ups and tabs stay on the scre
   };
   await page.waitForTimeout(700);
   assert.equal(await onScreen("nav.tabs"), true, "the tabs show at the bottom of the screen");
-  await fr.locator('[data-tab="set"]').click();
+  await fr.locator('[data-tab="set"]').click(); await fr.locator('[data-sub="sp"]').click();
   await fr.locator('[data-edit="raClg"]').click();
   await page.waitForTimeout(400);
   assert.equal(await onScreen(".sheet"), true, "a setting's pop-up fits on the screen");
@@ -316,7 +316,7 @@ test("inside Home Assistant's taller frame the pop-ups and tabs stay on the scre
   // scrolled down in Home Assistant's area, a time's pop-up still fits
   await page.evaluate(() => { document.getElementById("sc").scrollTop = 500; });
   await page.waitForTimeout(500);
-  await fr.locator("[data-addband]").click();
+  await fr.locator('[data-tab="sch"]').click(); await fr.locator("[data-addband]").click();
   await page.waitForTimeout(400);
   assert.equal(await onScreen(".sheet"), true, "the on and off time pop-up fits on the screen");
   await page.screenshot({ path: path.join(SHOTS, "ha-frame-time.png") });
@@ -330,7 +330,7 @@ test("the week plan: special days and the regular week set on a phone, shown, th
   const dialogs = []; page.on("dialog", (d) => { dialogs.push(d.message()); d.accept(); });
   await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
   await page.goto(`http://127.0.0.1:${port}/hvac`);
-  await page.click('[data-tab="set"]');
+  await page.click('[data-tab="sch"]');
   await page.click("[data-plan]");
   await page.waitForSelector("text=Regular week");
   assert.equal(await page.locator('[data-pmode="off"].on').count(), 1, "off until the shul turns it on");
@@ -338,7 +338,7 @@ test("the week plan: special days and the regular week set on a phone, shown, th
   assert.equal(await page.locator("[data-pkind]").count(), 6);
   await page.click("[data-pfromunit]");
   assert.match(dialogs.pop(), /regular week/);
-  assert.match(await page.locator("#main").innerText(), /Fri\s+On 3:00 AM · Off 11:15 PM|Fri\s+On 3:00 AM/);
+  assert.match(await page.locator("#main").innerText(), /Friday\s+On 3:00 AM/);
   // Shabbos and Yom Tov: on 3:30 AM, off 10:15 AM (made up times)
   await page.click('[data-pkind="2"]');
   await page.click("[data-tadd]"); await page.fill('[data-tt="0"]', "10:15"); await page.click('[data-ton="0:0"]');
@@ -370,7 +370,7 @@ test("the week plan: special days and the regular week set on a phone, shown, th
   main = await page.locator("#main").innerText();
   assert.match(main, /Shabbos and Yom Tov\s+On 3:30 AM · Off 10:15 AM/);
   assert.match(main, /Friday and Erev Yom Tov\s+On 3:00 AM · Off \d+:\d\d PM \(45 minutes after candle lighting\)/);
-  assert.match(main, /The unit has different times now\. The unit needs \d+ of its 16 times/);
+  assert.match(main, /The unit has different times now\. This week uses \d+ of the unit's 16 times/);
   await page.screenshot({ path: path.join(SHOTS, "plan-week.png"), fullPage: true });
   // nothing went to the unit
   const before = await (await page.request.get(`http://127.0.0.1:${port}/api/ahu`, { headers: { "x-remote-user-name": "Tester" } })).json();
@@ -393,7 +393,7 @@ test("the week plan: special days and the regular week set on a phone, shown, th
   // the contractor sees the plan but can't change it
   await page.unrouteAll(); await page.route(`http://127.0.0.1:${outPort}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "cf-access-jwt-assertion": token("joe@example.com") } }));
   await page.goto(`http://127.0.0.1:${outPort}/`);
-  await page.click('[data-tab="set"]'); await page.click("[data-plan]");
+  await page.click('[data-tab="sch"]'); await page.click("[data-plan]");
   await page.waitForSelector("text=Regular week");
   assert.equal(await page.locator("[data-pkind]").count(), 0);
   assert.equal(await page.locator('[data-pmode="off"]').isDisabled(), true);
@@ -419,17 +419,17 @@ test("turn on for a while: one drop-down on Now, written to the unit, then back 
   const before = (await get("/api/ahu")).bands.map(key).sort();
   await page.goto(`http://127.0.0.1:${port}/hvac`);
   await page.waitForSelector("[data-run]");
-  assert.match(await page.locator("[data-run] option").first().innerText(), /Turn on for/);
+  assert.match(await page.locator("[data-run] option").first().innerText(), /Turn on now, outside the schedule/);
   await page.screenshot({ path: path.join(SHOTS, "hvac-turn-on.png") });
   await page.selectOption("[data-run]", "30");
-  await page.waitForFunction(() => /On until/.test(document.querySelector("[data-run] option")?.textContent || ""));
+  await page.waitForFunction(() => /Change or stop/.test(document.querySelector("[data-run] option")?.textContent || ""));
   assert.match(dialogs.pop(), /on now for 30 minutes/);
   const a = await get("/api/ahu");
   assert.equal(a.run.minutes, 30);
   assert.notDeepEqual(a.bands.map(key).sort(), before, "the unit has an extra on and off today");
   assert.ok(a.bands.some((b) => b.on && b.days.filter(Boolean).length === 1), "an on time for today only");
   await page.selectOption("[data-run]", "stop");
-  await page.waitForFunction(() => /Turn on for/.test(document.querySelector("[data-run] option")?.textContent || ""));
+  await page.waitForFunction(() => /Turn on now, outside the schedule/.test(document.querySelector("[data-run] option")?.textContent || ""));
   const b = await get("/api/ahu");
   assert.equal(b.run, null);
   const plan = await get("/api/ahu/plan");
@@ -483,13 +483,13 @@ test("live mode: the Now screen updates every 5 seconds while it's open, and onl
   const asks = []; page.on("request", (q) => { if (/api\/ahu\/live/.test(q.url())) asks.push(Date.now()); });
   await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
   await page.goto(`http://127.0.0.1:${port}/hvac`);
-  await page.waitForSelector(".big");
+  await page.waitForSelector(".hero2");
   await page.waitForFunction(() => /Live · read .*Updates every 5 seconds/.test(document.querySelector(".note.live")?.textContent || ""), null, { timeout: 12000 });
   assert.equal(await page.locator(".note.live.on .ldot").isVisible(), true, "the green dot shows it's live");
   const first = await page.locator(".note.live").textContent();
   await page.waitForFunction((t) => document.querySelector(".note.live")?.textContent !== t, first, { timeout: 12000 });
   // a redraw keeps the page where it was: the hero (with its drop-down) isn't replaced when nothing in it changed
-  const hero = await page.locator(".hero").elementHandle();
+  const hero = await page.locator(".hero2").elementHandle();
   await page.waitForTimeout(5500);
   assert.equal(await hero.evaluate((e) => e.isConnected), true, "the parts that didn't change stay as they are");
   await page.locator(".note.live").scrollIntoViewIfNeeded();
@@ -499,6 +499,46 @@ test("live mode: the Now screen updates every 5 seconds while it's open, and onl
   await page.waitForTimeout(500); const n = asks.length;
   await page.waitForTimeout(6000);
   assert.equal(asks.length, n, "no live reads away from Now");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("the 3 tabs; Now shows °F and no dew points; the week plan copies a day and shows the week before saving", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
+  // start from an empty regular week (other tests leave times on it); put it back at the end
+  const H = { "x-remote-user-name": "Tester" };
+  const plan0 = (await (await page.request.get(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H })).json()).plan;
+  assert.equal((await page.request.post(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H, data: { plan: { ...plan0, mode: "off", regular: [[], [], [], [], [], [], []] } } })).status(), 200);
+  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.waitForSelector(".hero2");
+  assert.deepEqual(await page.locator("nav.tabs button span").allInnerTexts(), ["Now", "Schedule", "Settings"]);
+  const now = await page.locator("#main").innerText();
+  assert.match(now, /Room temperature[\s\S]*Heats below[\s\S]*Cools above[\s\S]*Humidity[\s\S]*Compressor 1 · 74%/);
+  assert.match(now, /Room\s+72\.4°F/);
+  assert.doesNotMatch(now, /dew point/i);
+  // the diagram is last on Now
+  assert.ok(await page.evaluate(() => { const h = [...document.querySelectorAll("#main h2")].map((x) => x.textContent); return h[h.length - 1] === "How the air moves"; }));
+  // Settings: one list
+  await page.click('[data-tab="set"]');
+  await page.waitForSelector('[data-sub="hist"]');
+  assert.deepEqual(await page.locator("[data-sub] b").allInnerTexts(), ["Set points", "Advanced settings", "Compressors", "Every value", "Changes and reports"]);
+  // the week plan in 4 steps; copy Sunday to Mon to Thu; the week shows before saving
+  await page.click('[data-tab="sch"]'); await page.click("[data-plan]"); await page.waitForSelector(".stephd");
+  assert.deepEqual(await page.locator(".stephd b").allInnerTexts(), ["Regular week", "Special days", "Check it", "Turn it on"]);
+  await page.click('[data-preg="0"]');
+  await page.click("[data-tadd]"); await page.fill('[data-tt="0"]', "03:00"); await page.click('[data-ton="0:1"]');
+  await page.click("[data-tadd]"); await page.fill('[data-tt="1"]', "12:00");
+  await page.click('[data-pcopyset="0,1,2,3,4"]');
+  await page.click("[data-pdone]");
+  const main = await page.locator("#main").innerText();
+  assert.match(main, /Sunday\s+On 3:00 AM · Off 12:00 PM\s+Monday\s+On 3:00 AM · Off 12:00 PM[\s\S]*Thursday\s+On 3:00 AM · Off 12:00 PM\s+Friday\s+No times: stays as the day before ended/);
+  assert.match(main, /Not saved yet/);
+  await page.waitForFunction(() => /Coming 7 days[\s\S]*On 3:00 AM · Off 12:00 PM/.test(document.querySelector("#main").innerText), null, { timeout: 5000 });
+  assert.match(await page.locator("#main").innerText(), /Special days coming up \(next 60 days\)/);
+  await page.click("[data-pundo]");
+  assert.equal((await page.request.post(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H, data: { plan: plan0 } })).status(), 200);
   assert.deepEqual(errors, []);
   await page.close();
 });
