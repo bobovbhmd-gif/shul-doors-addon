@@ -462,3 +462,38 @@ test("the readings log downloads as a file (super admin only)", async () => {
   assert.match(await r.text(), /^time,kind,register,value/);
   assert.equal((await inside("/api/ahu/log.csv", "Gabbai")).status, 403);
 });
+
+test("live mode: the Now screen updates every 5 seconds while it's open, and only there", async () => {
+  // the live read: super admins inside, contractors on their own address; nobody else
+  let r = await (await inside("/api/ahu/live", "Tester")).json();
+  assert.equal(r.ok, true); assert.equal(r.supplyAir, 58.5); assert.equal(r.oaDamper, 100);
+  assert.equal((await inside("/api/ahu/live", "Gabbai")).status, 403);
+  assert.equal((await (await outside("/api/ahu/live", { email: "joe@example.com" })).json()).ok, true);
+  // viewers share one read: two asks a moment apart get the same reading
+  const [x, y] = await Promise.all([inside("/api/ahu/live", "Tester").then((q) => q.json()), inside("/api/ahu/live", "Tester").then((q) => q.json())]);
+  assert.equal(x.at, y.at);
+
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  const asks = []; page.on("request", (q) => { if (/api\/ahu\/live/.test(q.url())) asks.push(Date.now()); });
+  await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
+  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.waitForSelector(".big");
+  await page.waitForFunction(() => /Live · read .*Updates every 5 seconds/.test(document.querySelector(".note.live")?.textContent || ""), null, { timeout: 12000 });
+  assert.equal(await page.locator(".note.live.on .ldot").isVisible(), true, "the green dot shows it's live");
+  const first = await page.locator(".note.live").textContent();
+  await page.waitForFunction((t) => document.querySelector(".note.live")?.textContent !== t, first, { timeout: 12000 });
+  // a redraw keeps the page where it was: the hero (with its drop-down) isn't replaced when nothing in it changed
+  const hero = await page.locator(".hero").elementHandle();
+  await page.waitForTimeout(5500);
+  assert.equal(await hero.evaluate((e) => e.isConnected), true, "the parts that didn't change stay as they are");
+  await page.locator(".note.live").scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, 200)); await page.screenshot({ path: path.join(SHOTS, "hvac-live.png") });
+  // on another tab it stops asking
+  await page.click('[data-tab="set"]');
+  await page.waitForTimeout(500); const n = asks.length;
+  await page.waitForTimeout(6000);
+  assert.equal(asks.length, n, "no live reads away from Now");
+  assert.deepEqual(errors, []);
+  await page.close();
+});

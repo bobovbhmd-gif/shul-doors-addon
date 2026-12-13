@@ -56,6 +56,7 @@ button.row:active{background:var(--surface2)}
 .tile .n{font-family:var(--mono);font-size:19px;margin-top:2px}
 .tag{display:inline-block;font-size:11px;font-weight:600;border-radius:5px;padding:1px 6px;background:var(--warn-soft);color:var(--warn);vertical-align:middle;margin-left:4px;white-space:nowrap}
 .note{font-size:13px;color:var(--muted);margin:8px 4px 0}
+.note .ldot{display:none;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px;vertical-align:1px}.note.live.on .ldot{display:inline-block;animation:lp 2s ease-in-out infinite}@keyframes lp{50%{opacity:.35}}@media (prefers-reduced-motion:reduce){.note.live.on .ldot{animation:none}}
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:500;min-height:44px}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .btn.wide{width:100%}
@@ -232,7 +233,33 @@ let VIEW="";   // "values": every value, under Now
 
 // ---------- Now ----------
 let NOW=null,NOW_AT=0;
-async function loadNow(){NOW=await api("api/ahu");NOW_AT=Date.now();}
+async function loadNow(){const r=await api("api/ahu");if(r.ok&&NOW&&NOW.liveAt>(r.at||0))Object.assign(r,LIVE_PART(NOW));NOW=r;NOW_AT=Date.now();}
+// live mode: while the Now screen is open and on screen, the few values that move are read every 5 seconds
+// (a small read the server shares between viewers). The full read stays every 30 seconds.
+let LIVE_OK=false,LIVE_BUSY=false,LIVE_MISS=0;
+const LIVE_KEYS=["supplyAir","returnAir","outside","afterCoil","roomRH","roomDew","outsideRH","outsideDew","roomTarget","roomHeatTarget","status","statusText","fan","raDamper","oaDamper"];
+const LIVE_PART=o=>{const x={liveAt:o.liveAt};for(const k of LIVE_KEYS)x[k]=o[k];return x};
+function secT(t){return new Date(t).toLocaleTimeString("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit",second:"2-digit"})}
+async function liveTick(){
+  if(LIVE_BUSY||TAB!=="now"||VIEW||ED||document.visibilityState!=="visible"||!NOW||!NOW.ok)return;
+  LIVE_BUSY=true;
+  try{const r=await api("api/ahu/live");
+    if(r&&r.ok&&NOW&&NOW.ok){for(const k of LIVE_KEYS)NOW[k]=r[k];NOW.liveAt=r.at;LIVE_OK=true;LIVE_MISS=0}
+    else if(++LIVE_MISS>=3)LIVE_OK=false;
+  }catch{if(++LIVE_MISS>=3)LIVE_OK=false}
+  LIVE_BUSY=false;
+  if(TAB==="now"&&!VIEW)patchMain(nowHtml());
+}
+// swap in only the parts that changed, so the page doesn't jump and an open drop-down stays open
+function patchMain(html){
+  const m=$("#main"),t=document.createElement("div");t.innerHTML=html;
+  const a=[...m.children],b=[...t.children];
+  if(a.length!==b.length){m.innerHTML=html;return}
+  b.forEach((n,i)=>{if(a[i].outerHTML!==n.outerHTML&&!(a[i].contains(document.activeElement)&&document.activeElement.matches("select")))a[i].replaceWith(n)});
+  syncSpin();
+}
+// a redrawn fan keeps turning from where the clock says it is, so it never jumps back to the start
+function syncSpin(){document.querySelectorAll(".flow .blades.spin").forEach(g=>{g.style.animationDelay=-(Date.now()%1200)/1000+"s"})}
 const STCLS={1:"fan",2:"heat",3:"cool",4:"dry",5:""};
 function clockLine(a){
   if(a.clockOff==null)return "";
@@ -295,7 +322,7 @@ function nowHtml(){
     <div class="row"><span class="k"><b>The unit's own on and off times</b><span>${bands.length?esc(bands.join("; ")):"None set"}</span></span></div>
     ${clockLine(a)}
   </div>
-  <p class="note">Read ${fmtT(a.at||NOW_AT)}. Updates every 30 seconds.</p>
+  <p class="note live${LIVE_OK?" on":""}"><i class="ldot" aria-hidden="true"></i>${LIVE_OK?`Live · read ${secT(a.liveAt||a.at||NOW_AT)}. Updates every 5 seconds.`:`Read ${fmtT(a.at||NOW_AT)}. Updates every 30 seconds.`}</p>
   <div class="card" style="margin-top:14px"><button class="row" type="button" data-values><span class="k"><b>Every value</b><span>All the readings the controller shares, with names</span></span><span class="chev"></span></button></div>`;
 }
 // ---------- the air diagram: room air back in, fresh air in, the coil, the fan, out to the room ----------
@@ -743,6 +770,7 @@ function render(){
   else if(TAB==="set")m.innerHTML=VIEW==="plan"?planHtml():setHtml();
   else if(TAB==="chg")m.innerHTML=chgHtml();
   else m.innerHTML=repHtml();
+  syncSpin();
 }
 async function refresh(){
   if(TAB==="now"||TAB==="comp"){if(VIEW==="values"){VALS=await api("api/ahu/values")}else await loadNow()}
@@ -792,6 +820,8 @@ document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-ac
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ED){ED=null;sheet()}if(ev.key==="Escape"&&BED){BED=null;bsheet()}});
 frame();render();refresh();
 setInterval(()=>{if(document.visibilityState==="visible"&&(TAB==="now"||TAB==="comp")&&!ED)refresh()},30000);
+setInterval(liveTick,5000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")LIVE_OK=false});
 
 // ---- keep pop-ups inside the part of the screen you can see (the same way as the main Shul Manager page) ----
 (function(){

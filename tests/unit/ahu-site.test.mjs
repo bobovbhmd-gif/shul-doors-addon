@@ -89,6 +89,19 @@ test("a setting the unit refuses, or takes without changing, is said plainly", a
   }, "", "", "ignore");
 });
 
+test("live mode reads only the values that move, the same as the full read, in three small reads", async () => {
+  await withUnit(async (port) => {
+    let reads = 0;
+    const a = createAhu({ host: "127.0.0.1", port }), full = await a.read();
+    const counted = createAhu({ host: "127.0.0.1", port, makeClient: (o) => { const c = a._modbus(o); return { ...c, readHolding: (s, n) => { reads++; return c.readHolding(s, n); } }; } });
+    const live = await counted.readLive();
+    assert.equal(reads, 3);
+    for (const k of ["supplyAir", "returnAir", "outside", "afterCoil", "roomRH", "roomDew", "outsideRH", "outsideDew", "roomTarget", "roomHeatTarget", "status", "statusText", "fan", "raDamper", "oaDamper"]) assert.deepEqual(live[k], full[k], k);
+    assert.deepEqual([live.supplyAir, live.returnAir, live.fan, live.oaDamper, live.raDamper, live.statusText], [58.5, 72.4, 90, 100, 60.3, full.statusText]);
+    assert.equal(live.bands, undefined, "no schedule, clock or compressors in the live read");
+  });
+});
+
 test("reads both compressors: pressures, temperatures, speed", async () => {
   await withUnit(async (port) => {
     const r = await createAhu({ host: "127.0.0.1", port }).read();

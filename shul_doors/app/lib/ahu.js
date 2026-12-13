@@ -296,6 +296,27 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     };
   }
 
+  // the few values that move quickly, for the Now screen's live mode (every 5 seconds while it's open).
+  // Three small reads instead of the full one: supply air, the room and outside block, the fan and dampers.
+  async function readLive() {
+    if (!configured()) throw new Error("The air handler address isn't set yet.");
+    const c = client();
+    const [sup] = await c.readHolding(R.supplyAir, 1);
+    const b417 = await c.readHolding(417, 70);       // 417..486 (return, after the coil, humidity, outside, status, targets)
+    const b596 = await c.readHolding(596, 51);       // 596..646 (fan, fresh air damper 642, return air damper 646)
+    const at = (base, arr, reg) => arr[reg - base];
+    return {
+      ok: true, at: Date.now(),
+      supplyAir: temp(sup),
+      returnAir: temp(at(417, b417, R.returnAir)), outside: temp(at(417, b417, R.outside)), afterCoil: temp(at(417, b417, R.afterCoil)),
+      roomRH: pct(at(417, b417, R.roomRH)), roomDew: temp(at(417, b417, R.roomDew)),
+      outsideRH: pct(at(417, b417, R.outsideRH)), outsideDew: temp(at(417, b417, R.outsideDew)),
+      roomTarget: temp(at(417, b417, R.roomTarget)), roomHeatTarget: temp(at(417, b417, R.roomHeatTarget)),
+      status: at(417, b417, R.status), statusText: STATUS[at(417, b417, R.status)] || null,
+      fan: pct(at(596, b596, R.fan)), raDamper: pct(at(596, b596, R.raDamper)), oaDamper: pct(at(596, b596, R.oaDamper)),
+    };
+  }
+
   // every value the unit shares (for the readings log), all four kinds: holding registers (h),
   // input registers (i), coils (c) and discrete inputs (d). Pieces the unit refuses (addresses it
   // doesn't have) are remembered and skipped on later scans; a kind the unit doesn't offer at all
@@ -484,7 +505,7 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     catch (e) { return { ok: false, error: e.message }; }
   }
 
-  return { configured, read, scanAll, test, readClock, setClock, setSetpoint, readSettings, setSetting, readSchedule, setSchedule, _R: R, _modbus: modbusTcp };
+  return { configured, read, readLive, scanAll, test, readClock, setClock, setSetpoint, readSettings, setSetting, readSchedule, setSchedule, _R: R, _modbus: modbusTcp };
 }
 
 module.exports = { createAhu, modbusTcp, DAYS, schedFrom, schedText, daysText, CIRCUIT, CIRCUIT_BASE, circuitOf, SETTINGS, SET_BY_REG, showVal, setVal, _t: { SET_PAIRS, signed, temp, pct, R, clockOff, STATUS, SETPOINTS, SP_MIN, SP_MAX, SP_GAP } };
