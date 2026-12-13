@@ -297,16 +297,21 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
   }
 
   // the few values that move quickly, for the Now screen's live mode (every 5 seconds while it's open).
-  // Three small reads instead of the full one: supply air, the room and outside block, the fan and dampers.
+  // Small reads instead of the full one: supply air, the room and outside block, the fan and dampers,
+  // and both compressors (14 values each).
   async function readLive() {
     if (!configured()) throw new Error("The air handler address isn't set yet.");
     const c = client();
     const [sup] = await c.readHolding(R.supplyAir, 1);
     const b417 = await c.readHolding(417, 70);       // 417..486 (return, after the coil, humidity, outside, status, targets)
     const b596 = await c.readHolding(596, 51);       // 596..646 (fan, fresh air damper 642, return air damper 646)
+    const circuits = [];
+    for (const [i, base] of CIRCUIT_BASE.entries()) {
+      try { circuits.push({ n: i + 1, ...circuitOf(await c.readHolding(base, 14)) }); } catch (e) { if (!/^Modbus error/.test(e.message)) throw e; }
+    }
     const at = (base, arr, reg) => arr[reg - base];
     return {
-      ok: true, at: Date.now(),
+      ok: true, at: Date.now(), circuits,
       supplyAir: temp(sup),
       returnAir: temp(at(417, b417, R.returnAir)), outside: temp(at(417, b417, R.outside)), afterCoil: temp(at(417, b417, R.afterCoil)),
       roomRH: pct(at(417, b417, R.roomRH)), roomDew: temp(at(417, b417, R.roomDew)),

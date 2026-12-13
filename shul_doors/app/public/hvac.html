@@ -260,21 +260,22 @@ let VIEW="";   // "values": every value, under Now
 // ---------- Now ----------
 let NOW=null,NOW_AT=0;
 async function loadNow(){const r=await api("api/ahu");if(r.ok&&NOW&&NOW.liveAt>(r.at||0))Object.assign(r,LIVE_PART(NOW));NOW=r;NOW_AT=Date.now();}
-// live mode: while the Now screen is open and on screen, the few values that move are read every 5 seconds
+// live mode: while the Now or Compressors screen is open and on screen, the few values that move are read every 5 seconds
 // (a small read the server shares between viewers). The full read stays every 30 seconds.
 let LIVE_OK=false,LIVE_BUSY=false,LIVE_MISS=0;
-const LIVE_KEYS=["supplyAir","returnAir","outside","afterCoil","roomRH","roomDew","outsideRH","outsideDew","roomTarget","roomHeatTarget","status","statusText","fan","raDamper","oaDamper"];
+const LIVE_KEYS=["supplyAir","returnAir","outside","afterCoil","roomRH","roomDew","outsideRH","outsideDew","roomTarget","roomHeatTarget","status","statusText","fan","raDamper","oaDamper","circuits"];
 const LIVE_PART=o=>{const x={liveAt:o.liveAt};for(const k of LIVE_KEYS)x[k]=o[k];return x};
 function secT(t){return new Date(t).toLocaleTimeString("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit",second:"2-digit"})}
+const LIVE_HERE=()=>(TAB==="now"&&!VIEW)||(TAB==="set"&&VIEW==="comp");
 async function liveTick(){
-  if(LIVE_BUSY||TAB!=="now"||VIEW||ED||document.visibilityState!=="visible"||!NOW||!NOW.ok)return;
+  if(LIVE_BUSY||!LIVE_HERE()||ED||document.visibilityState!=="visible"||!NOW||!NOW.ok)return;
   LIVE_BUSY=true;
   try{const r=await api("api/ahu/live");
-    if(r&&r.ok&&NOW&&NOW.ok){for(const k of LIVE_KEYS)NOW[k]=r[k];NOW.liveAt=r.at;LIVE_OK=true;LIVE_MISS=0}
+    if(r&&r.ok&&NOW&&NOW.ok){for(const k of LIVE_KEYS)if(k!=="circuits"||(r.circuits||[]).length)NOW[k]=r[k];NOW.liveAt=r.at;LIVE_OK=true;LIVE_MISS=0}
     else if(++LIVE_MISS>=3)LIVE_OK=false;
   }catch{if(++LIVE_MISS>=3)LIVE_OK=false}
   LIVE_BUSY=false;
-  if(TAB==="now"&&!VIEW)patchMain(nowHtml());
+  if(TAB==="now"&&!VIEW)patchMain(nowHtml());else if(TAB==="set"&&VIEW==="comp")patchMain(setHtml());
 }
 // swap in only the parts that changed, so the page doesn't jump and an open drop-down stays open
 function patchMain(html){
@@ -440,7 +441,7 @@ function compHtml(){
   return a.circuits.map(c=>`<h2>Compressor ${c.n}</h2><div class="card">
     <div class="row"><span class="k"><b>${c.running?"Running":"Stopped"}</b></span><span class="pill ${c.running?"cool":""}">${c.running?pc(c.speed):"Off"}</span></div>
     ${CROWS.map(([k,l,f])=>`<div class="row"><span class="k"><b>${l}</b></span><span class="v">${f(c[k])}</span></div>`).join("")}
-  </div>`).join("")+`<p class="note">Names follow the unit's points list. Not yet checked against the unit's own Circuit screen. Read ${fmtT(a.at||NOW_AT)}.</p>`;
+  </div>`).join("")+`<p class="note">Names follow the unit's points list. Not yet checked against the unit's own Circuit screen.</p><p class="note live${LIVE_OK?" on":""}"><i class="ldot" aria-hidden="true"></i>${LIVE_OK?`Live · read ${secT(a.liveAt||a.at||NOW_AT)}. Updates every 5 seconds.`:`Read ${fmtT(a.at||NOW_AT)}. Updates every 30 seconds.`}</p>`;
 }
 // ---------- Settings ----------
 let SETS=null,ED=null;

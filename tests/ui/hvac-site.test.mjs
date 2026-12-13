@@ -507,8 +507,13 @@ test("live mode: the Now screen updates every 5 seconds while it's open, and onl
   assert.equal(await hero.evaluate((e) => e.isConnected), true, "the parts that didn't change stay as they are");
   await page.locator(".note.live").scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, 200)); await page.screenshot({ path: path.join(SHOTS, "hvac-live.png") });
-  // on another tab it stops asking
-  await page.click('[data-tab="set"]');
+  // the Compressors page is live too
+  await page.click('[data-tab="set"]'); await page.click('[data-sub="comp"]');
+  await page.waitForFunction(() => /Live · read .*Updates every 5 seconds/.test(document.querySelector(".note.live")?.textContent || "") && /Compressor 1/.test(document.querySelector("#main").textContent), null, { timeout: 12000 });
+  const c1 = await page.locator(".note.live").textContent();
+  await page.waitForFunction((t) => document.querySelector(".note.live")?.textContent !== t, c1, { timeout: 12000 });
+  await page.click("[data-back]");
+  // on another page it stops asking
   await page.waitForTimeout(500); const n = asks.length;
   await page.waitForTimeout(6000);
   assert.equal(asks.length, n, "no live reads away from Now");
