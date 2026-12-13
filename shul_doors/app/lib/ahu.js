@@ -103,7 +103,7 @@ const SP_MIN = 60, SP_MAX = 85, SP_GAP = 2;
 // screen's Heating, Cooling and Dehum Mode (477..479) did not move: separate settings. The same test on
 // the Temp Set Points screen proved Room Clg 483, Room Htg 484, Htg Rst Max 487, Htg Rst Min 488,
 // Clg Rst Max 489, Clg Rst Min 490 and Back Up Htg 982. On Start Set Up: Heating Mode 477,
-// Cooling Mode 478, and Heat Cool SW 480 (Auto 2 to Cool 1). The unit won't take Dehum Mode below 50.
+// Cooling Mode 478, and Heat Cool SW 480 (Auto 2 to Cool 1). Dehum Mode is locked on the unit's own screen (won't save), so it's left out.
 // Fan and Damper Settings: SA Fan Spd 578, Min 580, Max 582, OA Dmpr Min 627, Pos 628, Max 629, RA Dmpr
 // Min 633, Pos 634, Max 635, Econ Enbl 626 (each set to its own test value, all seen at once). Left out on purpose: Dewpoint, the BMS command.
 const SETTINGS = [
@@ -118,7 +118,6 @@ const SETTINGS = [
   { key: "evapOut", reg: 482, name: "Air after the coil", unit: "Evap Out StPt", help: "How cold the coil makes the air.", f: "t", min: 40, max: 65, step: 0.5, sure: true },
   { key: "clgMode", reg: 478, name: "Cooling mode setpoint", unit: "Cooling Mode StPt", help: "On the unit's Start Set Up screen. Not the same as Supply air when cooling.", f: "t", min: 45, max: 70, step: 0.5, sure: true },
   { key: "htgMode", reg: 477, name: "Heating mode setpoint", unit: "Heating Mode StPt", help: "On the unit's Start Set Up screen. Not the same as Supply air when heating.", f: "t", min: 45, max: 95, step: 0.5, sure: true },
-  { key: "dehMode", reg: 479, name: "Drying mode setpoint", unit: "Dehum Mode StPt", help: "On the unit's Start Set Up screen.", f: "t", min: 50, max: 65, step: 0.5 },
   { key: "htgRstMax", reg: 487, name: "Heating supply, highest", unit: "Htg Rst Max", f: "t", min: 60, max: 110, step: 0.5, sure: true },
   { key: "htgRstMin", reg: 488, name: "Heating supply, lowest", unit: "Htg Rst Min", f: "t", min: 55, max: 100, step: 0.5, sure: true },
   { key: "clgRstMin", reg: 490, name: "Cooling supply, lowest", unit: "Clg Rst Min", f: "t", min: 45, max: 75, step: 0.5, sure: true },

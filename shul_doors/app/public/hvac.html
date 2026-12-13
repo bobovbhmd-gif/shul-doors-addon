@@ -122,27 +122,23 @@ details.rday>summary .chev{transform:rotate(45deg);margin-left:auto}
 details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .sk{color:var(--muted);text-align:center;padding:24px}
 /* the air diagram */
-.flow{display:block;width:100%;height:auto;padding:6px 4px 2px}
-.flow .duct{fill:var(--surface2);stroke:var(--line);stroke-width:1}
-.flow .t{fill:var(--fg);font:600 12.5px var(--f)}
-.flow .s{fill:var(--muted);font:11px var(--f)}
-.flow .v{fill:var(--fg);font:600 13px var(--mono)}
-.flow .air{fill:none;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:5 7}
-.flow .air.ret{stroke:var(--heat)}.flow .air.out{stroke:var(--muted)}.flow .air.sup{stroke:var(--accent)}
-.flow .air.sup.cool{stroke:var(--cool)}.flow .air.sup.heat{stroke:var(--heat)}.flow .air.sup.dry{stroke:var(--dry)}
-.flow.run .air{animation:hvflow 1.1s linear infinite}
-@keyframes hvflow{to{stroke-dashoffset:-12}}
-.flow .slat{stroke:var(--muted);stroke-width:2;stroke-linecap:round}
-.flow .coil{fill:var(--surface);stroke:var(--muted);stroke-width:1}
-.flow .coil line{stroke:var(--muted);stroke-width:1}
-.flow .coil.cool{fill:var(--cool-soft);stroke:var(--cool)}.flow .coil.heat{fill:var(--heat-soft);stroke:var(--heat)}.flow .coil.dry{fill:var(--dry-soft);stroke:var(--dry)}
-.flow .fanc{fill:var(--surface);stroke:var(--muted);stroke-width:1.5}
-.flow .blades{fill:var(--muted)}
-.flow.run .blades{fill:var(--accent);animation:hvspin 1.2s linear infinite;transform-box:fill-box;transform-origin:center}
+.flow{display:block;width:100%;height:auto;border-radius:12px}
+.flow .duct{stroke:#9aa5b1;stroke-width:2}.flow .dedge{stroke:#9aa5b1;stroke-width:2}
+.flow .v{fill:#f4f9ff;font:500 34px var(--f)}.flow .vb{fill:#f4f9ff;font:700 34px var(--f)}
+.flow .u{fill:#e8f2fc;font:400 28px var(--f)}
+.flow .lb{fill:#e6eef5;font:500 33px var(--f)}
+.flow .dl{fill:#2b3038;font:600 46px var(--f)}.flow .dl2{fill:#2b3038;font:600 42px var(--f)}
+.flow .dfr{fill:#e9edf1;stroke:#4c5560;stroke-width:3}
+.flow .blade{fill:#f6f8fa;stroke:#3c444e;stroke-width:3}
+.flow .bl{fill:#3c444e;stroke:none}
+.flow .pp,.flow .pk{fill:#eef1f4;stroke:#59626d;stroke-width:2}.flow .ps{fill:#dfe4e9;stroke:#59626d;stroke-width:2}.flow .pb{fill:#59626d}
+.flow .wheel{fill:url(#fwh);stroke:#3d444c;stroke-width:2}.flow .wl{stroke:#3d444c;stroke-width:2}
+.flow .sec{fill:#e4e8ec;stroke:#a4adb7;stroke-width:2}
+.flow .fanc{fill:url(#ffan);stroke:#3f4750;stroke-width:3}
+.flow .blades path{fill:none;stroke:#6e7883;stroke-width:2.5}.flow .blades .tri{fill:#3f4750;stroke:none}
+/* the supply fan turns while it runs, like on the unit's screen (this unit has no exhaust fan) */
+.flow.run .blades.spin{animation:hvspin 1.2s linear infinite;transform-box:fill-box;transform-origin:center}
 @keyframes hvspin{to{transform:rotate(360deg)}}
-.flow .chip{fill:var(--surface2);stroke:var(--line)}.flow .chip.on{fill:var(--cool-soft);stroke:var(--cool)}
-.flow .chipt{fill:var(--muted);font:600 11px var(--f)}.flow .chipt.on{fill:var(--cool)}
-@media (prefers-reduced-motion:reduce){.flow.run .air,.flow.run .blades{animation:none}}
 .row .k span.bon,.row .k span.boff{display:inline;font-size:inherit;font-weight:600;color:var(--ok)}.row .k span.boff{color:var(--muted)}
 .dayp{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:8px 0 4px}
 .dayp button{border:1px solid var(--line);background:var(--surface);border-radius:10px;min-height:44px;font-size:14px;font-weight:500;cursor:pointer;padding:0}
@@ -168,6 +164,13 @@ details.rday[open]>summary .chev{transform:rotate(-135deg)}
   .dsum{break-inside:avoid}
   .rsec{break-before:page}
 }
+
+/* inside Home Assistant this page sits in a frame that can be taller than the screen: the pop-ups, the
+   tabs and the notes are kept inside the part of the frame you can see (--vvt, --vvh, measured below) */
+.sheet-bg{inset:auto 0;top:var(--vvt,0px);height:var(--vvh,100dvh)}
+.sheet{max-height:calc(var(--vvh,100dvh) - 12px)}
+nav.tabs{bottom:auto;top:calc(var(--vvt,0px) + var(--vvh,100dvh));transform:translateY(-100%)}
+.toast{bottom:auto;top:calc(var(--vvt,0px) + var(--vvh,100dvh) - 84px - env(safe-area-inset-bottom));transform:translateY(-100%)}
 </style>
 </head>
 <body>
@@ -268,35 +271,58 @@ function nowHtml(){
 }
 // ---------- the air diagram: room air back in, fresh air in, the coil, the fan, out to the room ----------
 function flowSvg(a){
-  const run=(a.fan||0)>0,cl=STCLS[a.status]||"",oa=a.oaDamper||0,ra=a.raDamper||0;
-  const T=(x,y,t,c="t",anc="start")=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${anc}">${esc(t)}</text>`;
-  // a damper: three blades across the duct, along the air when open, across it when shut, slanted between
-  const slats=(x,y,upDown,open)=>{const ang=(upDown?90:0)+(open>=90?0:open<=5?90:45);let o="";for(let i=-1;i<=1;i++){const cx=upDown?x+i*11:x,cy=upDown?y:y+i*11;o+=`<line class="slat" x1="${cx-5}" y1="${cy}" x2="${cx+5}" y2="${cy}" transform="rotate(${ang} ${cx} ${cy})"/>`}return o};
-  const c1=(a.circuits||[])[0],c2=(a.circuits||[])[1];
-  const chip=(x,c,n)=>c?`<rect class="chip${c.running?" on":""}" x="${x}" y="104" width="44" height="20" rx="10"/><text x="${x+22}" y="118" class="chipt${c.running?" on":""}" text-anchor="middle">C${n} ${c.running?pc(c.speed):"off"}</text>`:"";
-  return `<svg class="flow${run?" run":""}" viewBox="0 0 360 250" role="img" aria-label="Air ${run?"moving":"stopped"}: room air ${deg(a.returnAir)}, outside ${deg(a.outside)}, after the coil ${deg(a.afterCoil)}, supply ${deg(a.supplyAir)}, fan ${pc(a.fan)}">
-    <rect class="duct" x="70" y="34" width="282" height="40" rx="8"/>
-    <rect class="duct" x="70" y="60" width="44" height="90"/>
-    <rect class="duct" x="8" y="136" width="344" height="40" rx="8"/>
-    <rect x="71" y="61" width="42" height="88" fill="var(--surface2)"/>
-    ${T(70,22,"From the room","s")}
-    ${T(352,22,`${deg(a.returnAir)} · ${pc(a.roomRH)}`,"v","end")}
-    ${run&&ra>0?`<path class="air ret" d="M346 54 H92 V156 H128"/>`:""}
-    ${slats(92,104,true,ra)}
-    ${T(122,80,"Room air back in","s")}${T(122,95,pc(a.raDamper),"v")}
-    ${run&&oa>0?`<path class="air out" d="M14 156 H128"/>`:""}
-    ${slats(30,156,false,oa)}
-    ${T(8,196,"Fresh air in","s")}${T(8,212,pc(a.oaDamper),"v")}
-    ${T(8,232,`Outside ${deg(a.outside)} · ${pc(a.outsideRH)}`,"s")}
-    ${chip(146,c1,1)}${chip(196,c2,2)}
-    <g class="coil ${cl}"><rect x="146" y="130" width="26" height="52" rx="3"/>${[140,148,156,164,172].map(y=>`<line x1="146" y1="${y}" x2="172" y2="${y}"/>`).join("")}</g>
-    ${run?`<path class="air sup ${cl}" d="M178 156 H230 M268 156 H346"/>`:""}
-    ${T(159,196,"After the coil","s","middle")}${T(159,212,deg(a.afterCoil),"v","middle")}
-    <circle class="fanc" cx="249" cy="156" r="18"/>
-    <g class="blades"><path d="M249 156 l-3 -13 a6 6 0 0 1 6 0z M249 156 l12 6 a6 6 0 0 1 -3 5z M249 156 l-9 9 a6 6 0 0 1 -3 -5z"/></g>
-    ${T(249,196,"Supply fan","s","middle")}${T(249,212,pc(a.fan),"v","middle")}
-    ${T(352,196,"To the room","s","end")}${T(352,212,deg(a.supplyAir),"v","end")}
-    <path d="M338 148 l10 8 -10 8" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  // A copy of the unit's own main screen (Wecon panel, photo Dec 12), same places, same labels.
+  // Parts this unit doesn't have (exhaust fan and damper, energy wheel, a sensor after the wheel,
+  // supply pressure, airflow) read 0.0 or nothing there, as on the unit's screen.
+  const run=(a.fan||0)>0;
+  const f1=v=>v==null||isNaN(v)?"":Number(v).toFixed(1);
+  const T=(x,y,t,c="v",anc="start")=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${anc}">${esc(t)}</text>`;
+  // a damper: a frame with four round blades. Each blade turns with the damper: along the air when
+  // fully open, across the air when shut, in between by the percent open (the air goes across a
+  // standing damper, and up and down through a flat one)
+  const damper=(x,y,w,h,flat,open)=>{const n=4,p=Math.max(0,Math.min(100,+open||0)),turn=90*(1-p/100);
+    let o=`<rect class="dfr" x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>`;
+    for(let i=0;i<n;i++){const cx=flat?x+w*(i+.5)/n:x+w/2,cy=flat?y+h/2:y+h*(i+.5)/n,r=(flat?w/n:h/n)*.42;
+      o+=`<circle class="blade" cx="${cx}" cy="${cy}" r="${r}"/><ellipse class="bl" cx="${cx}" cy="${cy}" rx="${r*.95}" ry="${r*.24}" transform="rotate(${(flat?90:0)+turn} ${cx} ${cy})"/>`}return o};
+  // a sensor: a flat plate on the duct wall, a stem into the duct and a bulb
+  const probe=(x,plate,bulb)=>{const up=bulb<plate;return `<rect class="pp" x="${x-34}" y="${plate-(up?0:6)}" width="68" height="6" rx="2"/><rect class="ps" x="${x-5}" y="${Math.min(plate,bulb)}" width="10" height="${Math.abs(plate-bulb)}" rx="3"/><rect class="pk" x="${x-9}" y="${up?bulb+8:bulb-24}" width="18" height="16" rx="3"/><circle class="pb" cx="${x}" cy="${bulb}" r="5"/>`};
+  const fan=(cx,cy,r,spin)=>`<circle class="fanc" cx="${cx}" cy="${cy}" r="${r}"/><g class="blades${spin?" spin":""}">${[0,45,90,135,180,225,270,315].map(d=>`<path d="M${cx} ${cy} q${r*.55} ${-r*.25} ${r*.9} ${r*.05}" transform="rotate(${d} ${cx} ${cy})"/>`).join("")}<path class="tri" d="M${cx-r*.55} ${cy} l${r*.22} -${r*.13} v${r*.26}z"/></g>`;
+  return `<svg class="flow${run?" run":""}" viewBox="0 0 1290 640" role="img" aria-label="Air ${run?"moving":"stopped"}: return ${deg(a.returnAir)}, outside ${deg(a.outside)}, after the coil ${deg(a.afterCoil)}, supply ${deg(a.supplyAir)}, fan ${pc(a.fan)}">
+    <defs><linearGradient id="fbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cc2f2"/><stop offset=".55" stop-color="#2d9be6"/><stop offset="1" stop-color="#1c7fd2"/></linearGradient>
+      <linearGradient id="fdh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7f8f9"/><stop offset=".5" stop-color="#e2e6ea"/><stop offset="1" stop-color="#cdd3d9"/></linearGradient>
+      <linearGradient id="fdv" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9dee3"/><stop offset=".5" stop-color="#f1f3f5"/><stop offset="1" stop-color="#d9dee3"/></linearGradient>
+      <radialGradient id="ffan" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#c3cad2"/><stop offset="1" stop-color="#7d8792"/></radialGradient>
+      <linearGradient id="fwh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5d656e"/><stop offset=".5" stop-color="#9aa3ac"/><stop offset="1" stop-color="#5d656e"/></linearGradient></defs>
+    <rect x="0" y="0" width="1290" height="640" rx="18" fill="url(#fbg)"/>
+    <rect class="duct" x="140" y="158" width="1075" height="100" fill="url(#fdh)"/>
+    <rect class="duct" x="115" y="385" width="590" height="100" fill="url(#fdh)"/>
+    <rect class="duct" x="685" y="368" width="590" height="104" fill="url(#fdh)"/>
+    <rect x="570" y="252" width="115" height="140" fill="url(#fdv)"/><rect x="686" y="369" width="22" height="102" fill="url(#fdh)"/>
+    <line class="dedge" x1="570" y1="258" x2="570" y2="385"/><line class="dedge" x1="685" y1="258" x2="685" y2="368"/>
+    ${T(45,153,"Exhaust","lb")}
+    ${damper(120,170,32,100,false,0)}${T(40,232,"0.0")}
+    ${fan(225,228,50)}${T(205,305,"0.0")}
+    ${probe(305,140,205)}${T(295,112,"0.0")}${T(360,108,"°F","u")}
+    <rect class="wheel" x="372" y="175" width="80" height="270" rx="4"/>${[195,225,255,285,315,345,375,405,430].map(y=>`<line class="wl" x1="372" y1="${y}" x2="452" y2="${y}"/>`).join("")}
+    <rect class="dfr" x="402" y="176" width="20" height="30" rx="2"/><rect class="dfr" x="402" y="412" width="20" height="32" rx="2"/>
+    ${T(370,152,"Closed","lb")}${T(357,509,"Closed","lb")}
+    ${T(290,337,"0.0")}
+    ${probe(550,135,200)}${T(607,100,"°F","u")}
+    ${probe(795,127,195)}${T(725,106,f1(a.returnAir))}${T(803,100,"°F","u")}${T(855,106,f1(a.roomRH))}${T(930,102,"%rh","u")}
+    ${T(1055,202,"Return","dl")}
+    ${damper(565,303,123,30,true,a.raDamper||0)}${T(720,324,f1(a.raDamper))}
+    ${T(35,368,"Outside Air","lb")}
+    ${damper(113,400,32,90,false,a.oaDamper||0)}${T(33,438,f1(a.oaDamper))}
+    ${probe(225,515,440)}${T(132,552,f1(a.outside))}${T(212,546,"°F","u")}${T(263,552,f1(a.outsideRH))}${T(343,548,"%rh","u")}${T(162,594,"Ambient","lb")}
+    ${probe(555,505,440)}${T(535,547,"0.0")}${T(602,543,"°F","u")}
+    <rect class="sec" x="725" y="372" width="36" height="96"/><rect class="sec" x="761" y="372" width="100" height="96"/><rect class="sec" x="861" y="372" width="40" height="96"/>
+    ${probe(810,492,430)}${T(782,534,f1(a.afterCoil))}${T(870,530,"°F","u")}
+    ${T(962,352,f1(a.fan))}${T(1088,350,"0.0")}
+    ${fan(985,420,52,true)}
+    <rect class="sec" x="1090" y="372" width="42" height="96"/>
+    ${T(988,502,"0","vb")}${T(1057,500,"CFM","u")}
+    ${T(1140,397,"Supply","dl2")}
+    ${probe(1195,492,430)}${T(1160,527,f1(a.supplyAir))}${T(1235,523,"°F","u")}
   </svg>`;
 }
 // ---------- Every value ----------
@@ -373,7 +399,7 @@ function schHtml(){
   <p class="note">${HV.sched?"The unit turns itself on and off at these times by its own clock. Saving writes them to the unit, reads them back, and keeps the change in Changes with your name.":"The unit turns itself on and off at these times by its own clock. Only the shul's super admin can change them."}</p>`;
 }
 function bsheet(){
-  const old=$(".sheet-bg");if(old)old.remove();
+  const old=$(".sheet-bg");if(old)old.remove();if(window.vvMeasure)vvMeasure();
   if(!BED)return;
   const b=BED.b,bg=document.createElement("div");bg.className="sheet-bg";
   bg.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="On or off time"><div class="grab"></div>
@@ -409,7 +435,7 @@ async function schSave(){
   else{render();toast(r.error||"It didn't save.")}
 }
 function sheet(){
-  const old=$(".sheet-bg");if(old)old.remove();
+  const old=$(".sheet-bg");if(old)old.remove();if(window.vvMeasure)vvMeasure();
   if(!ED)return;
   const x=ED.x,bg=document.createElement("div");bg.className="sheet-bg";
   const changed=ED.v!==x.value&&ED.v!=null;
@@ -559,6 +585,30 @@ document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-ac
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ED){ED=null;sheet()}if(ev.key==="Escape"&&BED){BED=null;bsheet()}});
 frame();render();refresh();
 setInterval(()=>{if(document.visibilityState==="visible"&&(TAB==="now"||TAB==="comp")&&!ED)refresh()},30000);
+
+// ---- keep pop-ups inside the part of the screen you can see (the same way as the main Shul Manager page) ----
+(function(){
+  const vv=window.visualViewport,root=document.documentElement;let seen=null;
+  // Home Assistant can put this page in a frame (or two) taller than the screen: walk every frame up to the top
+  const anc=[];try{let w=window;while(w.parent!==w&&w.frameElement){anc.push({fe:w.frameElement,p:w.parent});w=w.parent}}catch(e){}
+  const place=()=>{let t=vv?vv.offsetTop:0,h=vv?vv.height:innerHeight;
+    if(anc.length)try{let A=t,B=t+h,off=0;for(const {fe:f,p} of anc){const r=f.getBoundingClientRect(),pv=p.visualViewport,pt=pv?pv.offsetTop:0,ph=pv?pv.height:p.innerHeight;A+=r.top;B+=r.top;off+=r.top;A=Math.max(A,pt);B=Math.min(B,pt+ph)}
+      if(B-A>120){t=A-off;h=B-A}}catch(e){}
+    if(seen){const A=Math.max(t,seen.t),B=Math.min(t+h,seen.b);if(B-A>120){t=A;h=B-A}}
+    root.style.setProperty("--vvh",h+"px");root.style.setProperty("--vvt",t+"px")};
+  if(vv){vv.addEventListener("resize",place);vv.addEventListener("scroll",place)}
+  addEventListener("resize",place);
+  anc.forEach(({p})=>{try{const pv=p.visualViewport;if(pv){pv.addEventListener("resize",place);pv.addEventListener("scroll",place)}p.addEventListener("resize",place);p.addEventListener("scroll",place,true)}catch(e){}});
+  // the browser also says how much of this page shows, through frames from another address and Home Assistant's own scrolling areas
+  let sent=null;const seenFrom=e=>{const r=e.intersectionRect;seen=e.isIntersecting&&r.height>120?{t:r.top,b:r.bottom}:null;place()};
+  const measure=()=>{try{if(!sent)return;const io=new IntersectionObserver(es=>{io.disconnect();seenFrom(es[es.length-1])});io.observe(sent)}catch(e){}};
+  try{if(window.IntersectionObserver){sent=document.createElement("div");sent.setAttribute("aria-hidden","true");
+    sent.style.cssText="position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;visibility:hidden;z-index:-1";
+    document.body.appendChild(sent);const th=[];for(let i=0;i<=200;i++)th.push(i/200);
+    new IntersectionObserver(es=>seenFrom(es[es.length-1]),{threshold:th}).observe(sent);
+    setInterval(()=>{if(document.querySelector(".sheet-bg"))measure()},300)}}catch(e){}
+  place();setTimeout(place,600);window.vvMeasure=()=>{place();measure()};
+})();
 </script>
 </body>
 </html>

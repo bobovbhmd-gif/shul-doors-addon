@@ -138,8 +138,17 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   assert.equal(await page.locator("#back").isVisible(), false, "no way back into Shul Manager from the contractor's page");
   // the air diagram: running, so the air moves; the room, outside, the coil, the fan and the supply air
   assert.equal(await page.locator(".flow.run").count(), 1);
-  assert.match(await page.locator(".flow").innerHTML(), /From the room[\s\S]*72\.4°[\s\S]*Fresh air in[\s\S]*After the coil[\s\S]*64\.6°[\s\S]*Supply fan[\s\S]*90%[\s\S]*To the room[\s\S]*58\.5°/);
-  assert.equal(await page.locator(".flow .air").count(), 3, "room air back in, fresh air in, and out to the room");
+  // the same places and labels as the unit's own main screen
+  assert.match(await page.locator(".flow").innerHTML(), /Exhaust[\s\S]*Closed[\s\S]*72\.4[\s\S]*Return[\s\S]*60\.3[\s\S]*Outside Air[\s\S]*100\.0[\s\S]*53\.8[\s\S]*Ambient[\s\S]*64\.6[\s\S]*90\.0[\s\S]*CFM[\s\S]*Supply[\s\S]*58\.5/);
+  assert.equal(await page.locator(".flow .fanc").count(), 2, "exhaust fan and supply fan, as on the unit");
+  // the supply fan turns while it runs; the exhaust fan (this unit has none) stays still
+  assert.equal(await page.locator(".flow .blades").nth(1).evaluate((g) => getComputedStyle(g).animationName), "hvspin");
+  assert.equal(await page.locator(".flow .blades").nth(0).evaluate((g) => getComputedStyle(g).animationName), "none");
+  // the dampers' blades turn with them: fresh air 100% open (along the air), exhaust shut (across), room air 60% in between
+  const turns = await page.locator(".flow ellipse.bl").evaluateAll((els) => els.map((e) => +e.getAttribute("transform").match(/rotate\(([\d.]+)/)[1]));
+  assert.deepEqual(turns.slice(0, 4), [90, 90, 90, 90], "exhaust damper shut");
+  assert.ok(turns.slice(4, 8).every((t) => Math.abs(t - 125.7) < 0.2), "room air damper 60% open: " + turns.slice(4, 8));
+  assert.deepEqual(turns.slice(8, 12), [0, 0, 0, 0], "fresh air damper fully open");
   assert.match(await page.locator("#main").innerText(), /Cooling[\s\S]*72\.4°[\s\S]*Fans and dampers[\s\S]*Supply fan/i);
   await page.screenshot({ path: path.join(SHOTS, "contractor-now.png"), fullPage: true });
   await page.click('[data-tab="comp"]');
@@ -199,7 +208,9 @@ test("inside Shul Manager the air handler card opens the same page, with a way b
   await page.click("[data-ahufull]");
   await page.waitForSelector(".big");
   assert.equal(await page.locator("#back").isVisible(), true);
-  await page.click('[data-tab="set"]'); await page.click('[data-edit="dehMode"]');
+  // every setting is proven now; pretend one isn't, to see the button a super admin uses after checking
+  await page.route("**/api/ahu/settings", async (rt) => { const r = await rt.fetch({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }); const j = await r.json(); (j.list || []).forEach((x) => { if (x.key === "roomClg") x.sure = false; }); await rt.fulfill({ response: r, json: j }); });
+  await page.click('[data-tab="set"]'); await page.click('[data-edit="roomClg"]');
   assert.equal(await page.locator("[data-checked]").count(), 1, "a super admin can mark a setting checked on the unit's screen");
   await page.click("[data-close]");
   await page.click("#back");
@@ -266,6 +277,40 @@ test("the unit's on and off times: a super admin changes them on a phone; the co
   assert.match(await page.locator("#main").innerText(), /On and off times changed\s+Was: [\s\S]*Now: [\s\S]*Off 11:15 PM Mon to Sat/);
   await page.screenshot({ path: path.join(SHOTS, "schedule-change-log.png"), fullPage: true });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("inside Home Assistant's taller frame the pop-ups and tabs stay on the screen (Dec 12, cut off at the bottom)", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  // like Home Assistant on a phone: a top bar, then the page in a frame much taller than the screen, in a scrolling area
+  await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.request().url().endsWith("/hastyle")
+    ? rt.fulfill({ contentType: "text/html", body: `<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0"><div style="height:120px;background:#ddd">Home Assistant</div><div id="sc" style="height:724px;overflow:auto"><iframe id="f" src="/hvac" style="width:100%;height:1900px;border:0;display:block"></iframe></div></body>` })
+    : rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
+  await page.goto(`http://127.0.0.1:${port}/hastyle`);
+  const fr = page.frameLocator("#f");
+  await fr.locator(".flow").waitFor();
+  const onScreen = async (sel) => {
+    const box = await fr.locator(sel).first().boundingBox();     // in the screen's own measures
+    return box && box.y >= 120 - 1 && box.y + box.height <= 844 + 1 ? true : `${sel}: ${box && Math.round(box.y)} to ${box && Math.round(box.y + box.height)}`;
+  };
+  await page.waitForTimeout(700);
+  assert.equal(await onScreen("nav.tabs"), true, "the tabs show at the bottom of the screen");
+  await fr.locator('[data-tab="set"]').click();
+  await fr.locator('[data-edit="raClg"]').click();
+  await page.waitForTimeout(400);
+  assert.equal(await onScreen(".sheet"), true, "a setting's pop-up fits on the screen");
+  assert.equal(await fr.locator("[data-close]").isVisible(), true);
+  await page.screenshot({ path: path.join(SHOTS, "ha-frame-setting.png") });
+  await fr.locator("[data-close]").click();
+  // scrolled down in Home Assistant's area, a time's pop-up still fits
+  await page.evaluate(() => { document.getElementById("sc").scrollTop = 500; });
+  await page.waitForTimeout(500);
+  await fr.locator("[data-addband]").click();
+  await page.waitForTimeout(400);
+  assert.equal(await onScreen(".sheet"), true, "the on and off time pop-up fits on the screen");
+  await page.screenshot({ path: path.join(SHOTS, "ha-frame-time.png") });
   assert.deepEqual(errors, []);
   await page.close();
 });
