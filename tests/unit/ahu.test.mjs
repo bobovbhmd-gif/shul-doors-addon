@@ -150,5 +150,5 @@ test("setpoints: a unit that refuses or ignores the write says so", async () => 
 });
 
 test("status names: 1 fan only, 2 heating, 3 cooling, 4 drying, 5 off", () => {
-  assert.deepEqual(_t.STATUS, { 1: "Fan only", 2: "Heating", 3: "Cooling", 4: "Drying the air", 5: "Off" });
+  assert.deepEqual(_t.STATUS, { 1: "Fan only", 2: "Heating", 3: "Cooling", 4: "Drying the air", 5: "Off", 7: "Off by BMS" });
 });

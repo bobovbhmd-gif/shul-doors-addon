@@ -83,7 +83,8 @@ const signed = (w) => (w > 32767 ? w - 65536 : w);
 const temp = (w) => { const s = signed(w); return s <= -40 ? null : Math.round(s) / 10; };   // null = sensor fault
 // 3 and 5 matched the unit's screen; 1, 2 and 4 follow the order in the unit's points list
 // (Off, Vent, Heat, Cool, Dehum), which 3 = Cool agrees with
-const STATUS = { 1: "Fan only", 2: "Heating", 3: "Cooling", 4: "Drying the air", 5: "Off" };
+// 7 matched "Off By BMS" on the unit's screen (Dec 12, with BMS Cmd Enbl turned on by mistake)
+const STATUS = { 1: "Fan only", 2: "Heating", 3: "Cooling", 4: "Drying the air", 5: "Off", 7: "Off by BMS" };
 // the setpoints Shul Manager may change, and the limits it keeps them in
 const SETPOINTS = { cool: { reg: 485, name: "cooling" }, heat: { reg: 486, name: "heating" } };
 const SP_MIN = 60, SP_MAX = 85, SP_GAP = 2;

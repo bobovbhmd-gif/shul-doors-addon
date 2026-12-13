@@ -118,7 +118,7 @@ const BUGS = [
   ["lib/cfaccess.js", "if (!ok) throw new Error(\"Not signed in.\");", "", "a sign-in with a forged signature lets someone in"],
   ["lib/cfaccess.js", "if (!body.exp || body.exp < t - 30) throw", "if (false) throw", "a run out sign-in still works"],
   ["lib/ahu.js", "cool: { reg: 485, name: \"cooling\" }, heat: { reg: 486,", "cool: { reg: 486, name: \"cooling\" }, heat: { reg: 485,", "cooling and heating setpoints written to each other's place"],
-  ["lib/ahu.js", "const STATUS = { 3: \"Cooling\", 5: \"Off\" };", "const STATUS = { 3: \"Off\", 5: \"Cooling\" };", "Cooling and Off swapped"],
+  ["lib/ahu.js", "3: \"Cooling\", 4: \"Drying the air\", 5: \"Off\",", "3: \"Off\", 4: \"Drying the air\", 5: \"Cooling\",", "Cooling and Off swapped"],
 ];
 const UI_BUGS = [
   ["public/index.html", "if(S.yieldWhile||!isAdmin()||", "if(!isAdmin()||", "the override switch card stays after switching", "ui"],
