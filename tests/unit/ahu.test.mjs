@@ -35,8 +35,8 @@ test("reads supply, return, after the coil, outside and the on/off times from th
     assert.equal(r.ambientRH, undefined);                  // 1005 isn't humidity (checked on the unit)
     assert.equal(r.activeBands, 5);
     assert.equal(r.bands.length, 5);                       // capped to the active count
-    assert.deepEqual(r.bands[0], { n: 1, hour: 3, min: 0, on: true });
-    assert.deepEqual(r.bands[3], { n: 4, hour: 16, min: 0, on: true });
+    assert.deepEqual(r.bands[0], { n: 1, hour: 3, min: 0, on: true, days: [true, true, true, true, true, true, true] });
+    assert.deepEqual(r.bands[3], { n: 4, hour: 16, min: 0, on: true, days: [false, false, false, false, false, false, false] });
   });
 });
 
@@ -76,6 +76,7 @@ test("reads the humidity, dew points, status, fan and how far off the unit's clo
     assert.equal(r.status, 3); assert.equal(r.statusText, "Cooling");
     assert.equal(r.fan, 90);
     assert.equal(r.roomTarget, 73);                        // RA Clg StPt on the unit's setup screen
+    assert.equal(r.roomHeatTarget, 65);                    // RA Htg StPt
     assert.ok(Math.abs(r.clockOff) <= 1, "clock on time: " + r.clockOff);
   });
 });
@@ -117,4 +118,37 @@ test("Set unit clock now: a unit that takes the write but keeps its clock says i
     assert.match(r.error, /didn't change/);
     assert.equal(r.after.off, 360);
   }, "still", "ahead", "ignore");
+});
+
+test("setpoints: cooling and heating are written, read back, and kept in range with a 2° gap", async () => {
+  await withUnit(async (port) => {
+    const a = createAhu({ host: "127.0.0.1", port });
+    let r = await a.setSetpoint("cool", 74.5);
+    assert.equal(r.ok, true, r.error); assert.equal(r.before, 73); assert.equal(r.after, 74.5);
+    r = await a.setSetpoint("heat", 66);
+    assert.equal(r.ok, true, r.error); assert.equal(r.after, 66);
+    const now = await a.read();
+    assert.equal(now.roomTarget, 74.5); assert.equal(now.roomHeatTarget, 66);
+    await assert.rejects(a.setSetpoint("cool", 67), /at least 2° above heating/);
+    await assert.rejects(a.setSetpoint("heat", 73), /at least 2° below cooling/);
+    await assert.rejects(a.setSetpoint("cool", 90), /from 60° to 85°/);
+    await assert.rejects(a.setSetpoint("cool", "x"), /from 60° to 85°/);
+    await assert.rejects(a.setSetpoint("fan", 70), /Unknown setpoint/);
+    assert.equal((await a.read()).roomTarget, 74.5, "refused changes leave the unit as it was");
+    assert.equal((await a.read()).supplyAir, 58.5, "nothing else changed");
+  });
+});
+
+test("setpoints: a unit that refuses or ignores the write says so", async () => {
+  await withUnit(async (port) => {
+    await assert.rejects(createAhu({ host: "127.0.0.1", port }).setSetpoint("cool", 74), /refused the new cooling setpoint/);
+  }, "still", "", "nowrite");
+  await withUnit(async (port) => {
+    const r = await createAhu({ host: "127.0.0.1", port }).setSetpoint("cool", 74);
+    assert.equal(r.ok, false); assert.match(r.error, /still shows 73\.0°/);
+  }, "still", "", "ignore");
+});
+
+test("status names: 1 fan only, 2 heating, 3 cooling, 4 drying, 5 off", () => {
+  assert.deepEqual(_t.STATUS, { 1: "Fan only", 2: "Heating", 3: "Cooling", 4: "Drying the air", 5: "Off", 7: "Off by BMS" });
 });
