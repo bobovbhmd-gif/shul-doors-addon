@@ -208,10 +208,11 @@ test("Rules: overrides only while the winning rule runs: see what changes, then 
   await page.goto(`http://127.0.0.1:${port}/`);
   await page.waitForFunction(() => typeof showTab === "function");
   await page.evaluate(() => {
-    const CH = ["chanuka1", "chanuka2", "chanuka3", "chanuka4", "chanuka5", "chanuka6", "chanuka7", "zos_chanuka"];
+    // a few days from today, so the test doesn't depend on when it runs (it used Chanuka 2026 before)
+    const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
     const base = S.rules[0], door = expandDoors(base.doors)[0];
     S.rules.push({ ...structuredClone(base), id: 801, no: 801, name: "Evening lock", doors: [door], inc: { wd: [0, 1, 2, 3, 4, 5, 6], fest: [], dates: [], hr: [] }, exc: { wd: [], fest: [], dates: [], hr: [] }, start: { a: "clock", t: "17:00", o: 0 }, end: { a: "clock", t: "00:00", o: 0 }, mode: "Card", yields: [{ id: 802, doors: [] }] });
-    S.rules.push({ ...structuredClone(base), id: 802, no: 802, name: "Chanuka open", doors: [door], inc: { wd: [], fest: CH, dates: [], hr: [] }, exc: { wd: [], fest: [], dates: [], hr: [] }, start: { a: "clock", t: "16:00", o: 0 }, end: { a: "clock", t: "19:59", o: 0 }, mode: "Unlock", yields: [] });
+    S.rules.push({ ...structuredClone(base), id: 802, no: 802, name: "Chanuka open", doors: [door], inc: { wd: [], fest: [], dates: [{ from: day(3), to: day(8), yearly: false }], hr: [] }, exc: { wd: [], fest: [], dates: [], hr: [] }, start: { a: "clock", t: "16:00", o: 0 }, end: { a: "clock", t: "19:59", o: 0 }, mode: "Unlock", yields: [] });
     S.yieldWhile = false; showTab("rules"); renderRules();
   });
   await page.click("[data-ywsee]");

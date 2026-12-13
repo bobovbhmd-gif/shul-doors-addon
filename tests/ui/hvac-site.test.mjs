@@ -156,6 +156,7 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   assert.match(await page.locator("#main").innerText(), /Discharge pressure\s+310 psi/);
   await page.click('[data-tab="set"]');
   await page.waitForSelector('[data-edit="raClg"]');
+  assert.doesNotMatch(await page.locator("#main").innerText(), /Not yet checked/, "every setting is proven, so no tag and no note");
   // the temperatures are up front; the rest are closed under Advanced
   assert.equal(await page.locator('[data-edit="raClg"]').isVisible(), true);
   assert.equal(await page.locator('[data-edit="oaPos"]').isVisible(), false);
@@ -213,6 +214,7 @@ test("inside Shul Manager the air handler card opens the same page, with a way b
   await page.click('[data-tab="set"]'); await page.click('[data-edit="roomClg"]');
   assert.equal(await page.locator("[data-checked]").count(), 1, "a super admin can mark a setting checked on the unit's screen");
   await page.click("[data-close]");
+  assert.match(await page.locator("#main").innerText(), /"Not yet checked" means/, "the note comes back while a setting isn't checked");
   await page.click("#back");
   await page.waitForFunction(() => typeof showTab === "function");
   assert.deepEqual(errors, []);
