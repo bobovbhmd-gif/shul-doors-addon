@@ -141,7 +141,12 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   // the air diagram: running, so the air moves; the room, outside, the coil, the fan and the supply air
   assert.equal(await page.locator(".flow.run").count(), 1);
   // the same places and labels as the unit's own main screen
-  assert.match(await page.locator(".flow").innerHTML(), /Exhaust[\s\S]*Closed[\s\S]*72\.4[\s\S]*Return[\s\S]*60\.3[\s\S]*Outside Air[\s\S]*100\.0[\s\S]*53\.8[\s\S]*Ambient[\s\S]*64\.6[\s\S]*90\.0[\s\S]*CFM[\s\S]*Supply[\s\S]*58\.5/);
+  assert.match(await page.locator(".flow").innerHTML(), /Exhaust damper[\s\S]*0%[\s\S]*Closed[\s\S]*72\.4[\s\S]*24\.9%[\s\S]*humidity[\s\S]*Return[\s\S]*Return air damper[\s\S]*60%[\s\S]*Outside air damper[\s\S]*100%[\s\S]*53\.8[\s\S]*51\.3%[\s\S]*humidity[\s\S]*Ambient[\s\S]*64\.6[\s\S]*90\.0[\s\S]*CFM[\s\S]*Supply[\s\S]*58\.5[\s\S]*Compressor 1 <tspan class="vb">On[\s\S]*Compressor 2 <tspan class="vb">Off/);
+  // this unit has no exhaust: that part is grayed out; and no stray "%rh" or loose damper numbers
+  assert.equal(await page.locator(".flow .nax").count(), 1);
+  assert.doesNotMatch(await page.locator(".flow").innerHTML(), /%rh|60\.3|100\.0/);
+  // the outside air duct lines up with the supply section (same top and height)
+  assert.deepEqual(await page.locator(".flow rect.duct").evaluateAll((r) => r.slice(1).map((x) => [x.getAttribute("y"), x.getAttribute("height")])), [["368", "104"], ["368", "104"]]);
   assert.equal(await page.locator(".flow .fanc").count(), 2, "exhaust fan and supply fan, as on the unit");
   // the supply fan turns while it runs; the exhaust fan (this unit has none) stays still
   assert.equal(await page.locator(".flow .blades").nth(1).evaluate((g) => getComputedStyle(g).animationName), "hvspin");
