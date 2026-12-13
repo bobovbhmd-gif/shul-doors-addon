@@ -122,36 +122,23 @@ details.rday>summary .chev{transform:rotate(45deg);margin-left:auto}
 details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .sk{color:var(--muted);text-align:center;padding:24px}
 /* the air diagram */
-.flow{display:block;width:100%;height:auto;padding:6px 2px 2px;--duct1:#c9d1dd;--duct2:#f4f6f9}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .flow{--duct1:#2a3344;--duct2:#3d4860}}
-:root[data-theme="dark"] .flow{--duct1:#2a3344;--duct2:#3d4860}
-.flow .duct{stroke:var(--muted);stroke-width:1.2;stroke-opacity:.55}
-.flow .dedge{stroke:var(--muted);stroke-width:1.2;stroke-opacity:.55}
-.flow .lbl{fill:var(--fg);font:700 13px var(--f);opacity:.8}
-.flow .t{fill:var(--fg);font:600 12.5px var(--f)}
-.flow .s{fill:var(--muted);font:11px var(--f)}
-.flow .v{fill:var(--fg);font:600 13px var(--mono)}
-.flow .air{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-dasharray:5 7}
-.flow .air.ret{stroke:var(--heat)}.flow .air.out{stroke:var(--cool)}.flow .air.sup{stroke:var(--accent)}
-.flow .air.sup.cool{stroke:var(--cool)}.flow .air.sup.heat{stroke:var(--heat)}.flow .air.sup.dry{stroke:var(--dry)}
-.flow.run .air{animation:hvflow 1.1s linear infinite}
-.flow .dfr{fill:var(--surface);stroke:var(--muted);stroke-width:1.2}
-.flow .blade{fill:var(--surface2);stroke:var(--muted);stroke-width:1}
-.flow .bl{stroke:var(--fg);stroke-width:1.8;stroke-linecap:round}
-.flow .pr{stroke:var(--muted);stroke-width:1.6;stroke-linecap:round}.flow .pb{fill:var(--fg)}
-.flow .filt rect{fill:var(--surface);stroke:var(--muted);stroke-width:1}.flow .filt path{fill:none;stroke:var(--muted);stroke-width:1}
-.flow .coil rect{fill:var(--surface);stroke:var(--muted);stroke-width:1.2}
-.flow .coil line{stroke:var(--muted);stroke-width:1}
-.flow .coil.cool rect{fill:var(--cool-soft);stroke:var(--cool)}.flow .coil.heat rect{fill:var(--heat-soft);stroke:var(--heat)}.flow .coil.dry rect{fill:var(--dry-soft);stroke:var(--dry)}
-.flow .coil.cool line{stroke:var(--cool)}.flow .coil.heat line{stroke:var(--heat)}.flow .coil.dry line{stroke:var(--dry)}
-.flow .fanc{fill:var(--surface);stroke:var(--muted);stroke-width:1.5}
-.flow .blades{fill:var(--muted)}
-.flow.run .blades{fill:var(--accent);animation:hvspin 1.2s linear infinite;transform-box:fill-box;transform-origin:center}
-@keyframes hvflow{to{stroke-dashoffset:-12}}
+.flow{display:block;width:100%;height:auto;border-radius:12px}
+.flow .duct{stroke:#9aa5b1;stroke-width:2}.flow .dedge{stroke:#9aa5b1;stroke-width:2}
+.flow .v{fill:#f4f9ff;font:500 34px var(--f)}.flow .vb{fill:#f4f9ff;font:700 34px var(--f)}
+.flow .u{fill:#e8f2fc;font:400 28px var(--f)}
+.flow .lb{fill:#e6eef5;font:500 33px var(--f)}
+.flow .dl{fill:#2b3038;font:600 46px var(--f)}.flow .dl2{fill:#2b3038;font:600 42px var(--f)}
+.flow .dfr{fill:#e9edf1;stroke:#4c5560;stroke-width:3}
+.flow .blade{fill:#f6f8fa;stroke:#3c444e;stroke-width:3}
+.flow .bl{stroke:#3c444e;stroke-width:3;stroke-linecap:round}
+.flow .pp,.flow .pk{fill:#eef1f4;stroke:#59626d;stroke-width:2}.flow .ps{fill:#dfe4e9;stroke:#59626d;stroke-width:2}.flow .pb{fill:#59626d}
+.flow .wheel{fill:url(#fwh);stroke:#3d444c;stroke-width:2}.flow .wl{stroke:#3d444c;stroke-width:2}
+.flow .sec{fill:#e4e8ec;stroke:#a4adb7;stroke-width:2}
+.flow .fanc{fill:url(#ffan);stroke:#3f4750;stroke-width:3}
+.flow .blades path{fill:none;stroke:#6e7883;stroke-width:2.5}.flow .blades .tri{fill:#3f4750;stroke:none}
+.flow.run .blades{animation:hvspin 1.2s linear infinite;transform-box:fill-box;transform-origin:center}
 @keyframes hvspin{to{transform:rotate(360deg)}}
-.flow .chip{fill:var(--surface2);stroke:var(--line)}.flow .chip.on{fill:var(--cool-soft);stroke:var(--cool)}
-.flow .chipt{fill:var(--muted);font:600 11px var(--f)}.flow .chipt.on{fill:var(--cool)}
-@media (prefers-reduced-motion:reduce){.flow.run .air,.flow.run .blades{animation:none}}
+@media (prefers-reduced-motion:reduce){.flow.run .blades{animation:none}}
 .row .k span.bon,.row .k span.boff{display:inline;font-size:inherit;font-weight:600;color:var(--ok)}.row .k span.boff{color:var(--muted)}
 .dayp{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:8px 0 4px}
 .dayp button{border:1px solid var(--line);background:var(--surface);border-radius:10px;min-height:44px;font-size:14px;font-weight:500;cursor:pointer;padding:0}
@@ -277,43 +264,55 @@ function nowHtml(){
 }
 // ---------- the air diagram: room air back in, fresh air in, the coil, the fan, out to the room ----------
 function flowSvg(a){
-  // drawn like the unit's own main screen: return duct on top, outside air and supply below, the
-  // room air (mixing) damper between them, a sensor where each reading is taken
-  const run=(a.fan||0)>0,cl=STCLS[a.status]||"",oa=a.oaDamper||0,ra=a.raDamper||0;
-  const T=(x,y,t,c="t",anc="start")=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${anc}">${esc(t)}</text>`;
-  // a damper: a frame with three round blades; the bar shows the blade, along the air when open, across when shut
-  const damper=(x,y,across,open)=>{const ang=(open>=90?0:open<=5?90:45)+(across?90:0);let o=`<rect class="dfr" x="${across?x-21:x-8}" y="${across?y-8:y-21}" width="${across?42:16}" height="${across?16:42}" rx="3"/>`;
-    for(let i=-1;i<=1;i++){const cx=across?x+i*13:x,cy=across?y:y+i*13;o+=`<circle class="blade" cx="${cx}" cy="${cy}" r="5.5"/><line class="bl" x1="${cx-5}" y1="${cy}" x2="${cx+5}" y2="${cy}" transform="rotate(${ang} ${cx} ${cy})"/>`}return o};
-  // a sensor: a stem from the duct wall with a bulb inside the duct
-  const probe=(x,y,up)=>`<line class="pr" x1="${x}" y1="${y}" x2="${x}" y2="${up?y-5:y+5}"/><line class="pr" x1="${x-6}" y1="${y}" x2="${x+6}" y2="${y}"/><circle class="pb" cx="${x}" cy="${up?y-6:y+6}" r="2.6"/>`;
-  const c1=(a.circuits||[])[0],c2=(a.circuits||[])[1];
-  const chip=(x,c,n)=>c?`<rect class="chip${c.running?" on":""}" x="${x}" y="102" width="48" height="22" rx="11"/><text x="${x+24}" y="117" class="chipt${c.running?" on":""}" text-anchor="middle">C${n} ${c.running?pc(c.speed):"off"}</text>`:"";
-  return `<svg class="flow${run?" run":""}" viewBox="0 0 360 236" role="img" aria-label="Air ${run?"moving":"stopped"}: room air ${deg(a.returnAir)}, outside ${deg(a.outside)}, after the coil ${deg(a.afterCoil)}, supply ${deg(a.supplyAir)}, fan ${pc(a.fan)}">
-    <defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--duct1)"/><stop offset=".5" stop-color="var(--duct2)"/><stop offset="1" stop-color="var(--duct1)"/></linearGradient>
-      <linearGradient id="dgv" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--duct1)"/><stop offset=".5" stop-color="var(--duct2)"/><stop offset="1" stop-color="var(--duct1)"/></linearGradient></defs>
-    <rect class="duct" x="6" y="140" width="348" height="42" rx="7" fill="url(#dg)"/>
-    <rect class="duct" x="120" y="45" width="234" height="42" rx="7" fill="url(#dg)"/>
-    <rect x="121" y="86" width="42" height="56" fill="url(#dgv)"/><line class="dedge" x1="120" y1="86" x2="120" y2="141"/><line class="dedge" x1="164" y1="87" x2="164" y2="141"/>
-    ${T(346,62,"Return","lbl","end")}
-    ${T(36,157,"Outside air","lbl")}
-    ${T(348,157,"Supply","lbl","end")}
-    ${probe(250,45,false)}${T(250,22,"Room","s","middle")}${T(250,37,`${deg(a.returnAir)} · ${pc(a.roomRH)}`,"v","middle")}
-    ${run&&ra>0?`<path class="air ret" d="M300 75 H142 V169 H166"/>`:""}
-    ${damper(142,113,true,ra)}
-    ${T(172,107,"Room air back in","s")}${T(172,123,pc(a.raDamper),"v")}
-    ${T(14,92,"Compressors","s")}${chip(10,c1,1)}${chip(62,c2,2)}
-    ${run&&oa>0?`<path class="air out" d="M32 169 H166"/>`:""}
-    ${damper(19,161,false,oa)}
-    <g class="filt"><rect x="168" y="143" width="8" height="36" rx="1.5"/><path d="M168 147 l8 4 -8 4 8 4 -8 4 8 4 -8 4 8 4 -8 3"/></g>
-    <g class="coil ${cl}"><rect x="182" y="134" width="24" height="54" rx="3"/>${[142,150,158,166,174,182].map(y=>`<line x1="182" y1="${y}" x2="206" y2="${y}"/>`).join("")}</g>
-    ${run?`<path class="air sup ${cl}" d="M210 169 H346"/>`:""}
-    <circle class="fanc" cx="263" cy="161" r="17"/>
-    <g class="blades"><path d="M263 161 l-3 -14 a7 7 0 0 1 7 0z M263 161 l13 7 a7 7 0 0 1 -4 6z M263 161 l-10 10 a7 7 0 0 1 -3 -6z"/></g>
-    ${probe(100,182,true)}${probe(224,182,true)}${probe(318,182,true)}
-    ${T(8,204,"Outside","s")}${T(8,220,`${deg(a.outside)} · ${pc(a.outsideRH)}`,"v")}
-    ${T(206,204,"After the coil","s","middle")}${T(206,220,deg(a.afterCoil),"v","middle")}
-    ${T(268,204,"Fan","s","middle")}${T(268,220,pc(a.fan),"v","middle")}
-    ${T(352,204,"To the room","s","end")}${T(352,220,deg(a.supplyAir),"v","end")}
+  // A copy of the unit's own main screen (Wecon panel, photo Dec 12), same places, same labels.
+  // Parts this unit doesn't have (exhaust fan and damper, energy wheel, a sensor after the wheel,
+  // supply pressure, airflow) read 0.0 or nothing there, as on the unit's screen.
+  const run=(a.fan||0)>0;
+  const f1=v=>v==null||isNaN(v)?"":Number(v).toFixed(1);
+  const T=(x,y,t,c="v",anc="start")=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${anc}">${esc(t)}</text>`;
+  // a damper: a frame with four round blades, each with its blade line (along the air when open, across when shut)
+  const damper=(x,y,w,h,flat,open)=>{const n=4,ang=open>=90?0:open<=5?90:45;let o=`<rect class="dfr" x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>`;
+    for(let i=0;i<n;i++){const cx=flat?x+w*(i+.5)/n:x+w/2,cy=flat?y+h/2:y+h*(i+.5)/n,r=(flat?w/n:h/n)*.38;
+      o+=`<circle class="blade" cx="${cx}" cy="${cy}" r="${r}"/><line class="bl" x1="${cx-r}" y1="${cy}" x2="${cx+r}" y2="${cy}" transform="rotate(${(flat?90:0)+ang+45} ${cx} ${cy})"/>`}return o};
+  // a sensor: a flat plate on the duct wall, a stem into the duct and a bulb
+  const probe=(x,plate,bulb)=>{const up=bulb<plate;return `<rect class="pp" x="${x-34}" y="${plate-(up?0:6)}" width="68" height="6" rx="2"/><rect class="ps" x="${x-5}" y="${Math.min(plate,bulb)}" width="10" height="${Math.abs(plate-bulb)}" rx="3"/><rect class="pk" x="${x-9}" y="${up?bulb+8:bulb-24}" width="18" height="16" rx="3"/><circle class="pb" cx="${x}" cy="${bulb}" r="5"/>`};
+  const fan=(cx,cy,r)=>`<circle class="fanc" cx="${cx}" cy="${cy}" r="${r}"/><g class="blades">${[0,45,90,135,180,225,270,315].map(d=>`<path d="M${cx} ${cy} q${r*.55} ${-r*.25} ${r*.9} ${r*.05}" transform="rotate(${d} ${cx} ${cy})"/>`).join("")}<path class="tri" d="M${cx-r*.55} ${cy} l${r*.22} -${r*.13} v${r*.26}z"/></g>`;
+  return `<svg class="flow${run?" run":""}" viewBox="0 0 1290 640" role="img" aria-label="Air ${run?"moving":"stopped"}: return ${deg(a.returnAir)}, outside ${deg(a.outside)}, after the coil ${deg(a.afterCoil)}, supply ${deg(a.supplyAir)}, fan ${pc(a.fan)}">
+    <defs><linearGradient id="fbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cc2f2"/><stop offset=".55" stop-color="#2d9be6"/><stop offset="1" stop-color="#1c7fd2"/></linearGradient>
+      <linearGradient id="fdh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7f8f9"/><stop offset=".5" stop-color="#e2e6ea"/><stop offset="1" stop-color="#cdd3d9"/></linearGradient>
+      <linearGradient id="fdv" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9dee3"/><stop offset=".5" stop-color="#f1f3f5"/><stop offset="1" stop-color="#d9dee3"/></linearGradient>
+      <radialGradient id="ffan" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#c3cad2"/><stop offset="1" stop-color="#7d8792"/></radialGradient>
+      <linearGradient id="fwh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5d656e"/><stop offset=".5" stop-color="#9aa3ac"/><stop offset="1" stop-color="#5d656e"/></linearGradient></defs>
+    <rect x="0" y="0" width="1290" height="640" rx="18" fill="url(#fbg)"/>
+    <rect class="duct" x="140" y="158" width="1075" height="100" fill="url(#fdh)"/>
+    <rect class="duct" x="115" y="385" width="590" height="100" fill="url(#fdh)"/>
+    <rect class="duct" x="685" y="368" width="590" height="104" fill="url(#fdh)"/>
+    <rect x="570" y="252" width="115" height="140" fill="url(#fdv)"/><rect x="686" y="369" width="22" height="102" fill="url(#fdh)"/>
+    <line class="dedge" x1="570" y1="258" x2="570" y2="385"/><line class="dedge" x1="685" y1="258" x2="685" y2="368"/>
+    ${T(45,153,"Exhaust","lb")}
+    ${damper(120,170,32,100,false,0)}${T(40,232,"0.0")}
+    ${fan(225,228,50)}${T(205,305,"0.0")}
+    ${probe(305,140,205)}${T(295,112,"0.0")}${T(360,108,"°F","u")}
+    <rect class="wheel" x="372" y="175" width="80" height="270" rx="4"/>${[195,225,255,285,315,345,375,405,430].map(y=>`<line class="wl" x1="372" y1="${y}" x2="452" y2="${y}"/>`).join("")}
+    <rect class="dfr" x="402" y="176" width="20" height="30" rx="2"/><rect class="dfr" x="402" y="412" width="20" height="32" rx="2"/>
+    ${T(370,152,"Closed","lb")}${T(357,509,"Closed","lb")}
+    ${T(290,337,"0.0")}
+    ${probe(550,135,200)}${T(607,100,"°F","u")}
+    ${probe(795,127,195)}${T(725,106,f1(a.returnAir))}${T(803,100,"°F","u")}${T(855,106,f1(a.roomRH))}${T(930,102,"%rh","u")}
+    ${T(1055,202,"Return","dl")}
+    ${damper(565,303,123,30,true,a.raDamper||0)}${T(720,324,f1(a.raDamper))}
+    ${T(35,368,"Outside Air","lb")}
+    ${damper(113,400,32,90,false,a.oaDamper||0)}${T(33,438,f1(a.oaDamper))}
+    ${probe(225,515,440)}${T(132,552,f1(a.outside))}${T(212,546,"°F","u")}${T(263,552,f1(a.outsideRH))}${T(343,548,"%rh","u")}${T(162,594,"Ambient","lb")}
+    ${probe(555,505,440)}${T(535,547,"0.0")}${T(602,543,"°F","u")}
+    <rect class="sec" x="725" y="372" width="36" height="96"/><rect class="sec" x="761" y="372" width="100" height="96"/><rect class="sec" x="861" y="372" width="40" height="96"/>
+    ${probe(810,492,430)}${T(782,534,f1(a.afterCoil))}${T(870,530,"°F","u")}
+    ${T(962,352,f1(a.fan))}${T(1088,350,"0.0")}
+    ${fan(985,420,52)}
+    <rect class="sec" x="1090" y="372" width="42" height="96"/>
+    ${T(988,502,"0","vb")}${T(1057,500,"CFM","u")}
+    ${T(1140,397,"Supply","dl2")}
+    ${probe(1195,492,430)}${T(1160,527,f1(a.supplyAir))}${T(1235,523,"°F","u")}
   </svg>`;
 }
 // ---------- Every value ----------

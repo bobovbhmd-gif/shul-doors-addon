@@ -138,8 +138,9 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   assert.equal(await page.locator("#back").isVisible(), false, "no way back into Shul Manager from the contractor's page");
   // the air diagram: running, so the air moves; the room, outside, the coil, the fan and the supply air
   assert.equal(await page.locator(".flow.run").count(), 1);
-  assert.match(await page.locator(".flow").innerHTML(), /Return[\s\S]*Outside air[\s\S]*Supply[\s\S]*Room[\s\S]*72\.4°[\s\S]*Room air back in[\s\S]*After the coil[\s\S]*64\.6°[\s\S]*Fan[\s\S]*90%[\s\S]*To the room[\s\S]*58\.5°/);
-  assert.equal(await page.locator(".flow .air").count(), 3, "room air back in, fresh air in, and out to the room");
+  // the same places and labels as the unit's own main screen
+  assert.match(await page.locator(".flow").innerHTML(), /Exhaust[\s\S]*Closed[\s\S]*72\.4[\s\S]*Return[\s\S]*60\.3[\s\S]*Outside Air[\s\S]*100\.0[\s\S]*53\.8[\s\S]*Ambient[\s\S]*64\.6[\s\S]*90\.0[\s\S]*CFM[\s\S]*Supply[\s\S]*58\.5/);
+  assert.equal(await page.locator(".flow .fanc").count(), 2, "exhaust fan and supply fan, as on the unit");
   assert.match(await page.locator("#main").innerText(), /Cooling[\s\S]*72\.4°[\s\S]*Fans and dampers[\s\S]*Supply fan/i);
   await page.screenshot({ path: path.join(SHOTS, "contractor-now.png"), fullPage: true });
   await page.click('[data-tab="comp"]');

@@ -180,8 +180,8 @@ const UI_BUGS = [
   ["server.js", "if (!who.sched) return send(res, 403", "if (false) return send(res, 403", "the contractor can change the unit's on and off times", "ui"],
   ["public/hvac.html", "can=!!HV.sched&&live.every(b=>b.days)", "can=live.every(b=>b.days)", "the contractor's page offers to change the times", "ui"],
   ["public/hvac.html", "if(!b.days.some(Boolean)){BED.err=", "if(false){BED.err=", "a time with no days can be added on the page", "ui"],
-  ["public/hvac.html", "const run=(a.fan||0)>0,", "const run=false,", "the air diagram never shows the air moving", "ui"],
-  ["public/hvac.html", "${run&&oa>0?`<path class=\"air out\"", "${0?`<path class=\"air out\"", "the air diagram leaves out the fresh air coming in", "ui"],
+  ["public/hvac.html", "const run=(a.fan||0)>0;", "const run=false;", "the air diagram never shows the fans turning", "ui"],
+  ["public/hvac.html", "${T(33,438,f1(a.oaDamper))}", "${T(33,438,\"0.0\")}", "the air diagram shows the fresh air damper shut whatever it is", "ui"],
 ];
 
 const list = [...BUGS.map((b) => [...b, "unit"]), ...(withUi ? UI_BUGS : [])];
