@@ -1,9 +1,9 @@
 "use strict";
 // The mikva air handler (Polar AHU, Siemens Climatix POL69), over Modbus TCP on the shul LAN.
 // It reads the holding registers and reports temperatures, humidity and the unit's own time bands.
-// It writes only two things, and only when a super admin asks: the unit's clock ("Set unit clock
-// now", or by itself once that worked and the automatic fix is on) and the room's cooling and
-// heating setpoints. Every write is read back.
+// It writes only when someone allowed asks: the unit's clock ("Set unit clock now", or by itself
+// once that worked and the automatic fix is on) and the settings listed in SETTINGS, each kept in
+// its limits. Every write is read back.
 //
 // What was proven out on the unit (see the handoff notes):
 //  - Modbus TCP, port 502, no login. All data is in holding registers (function 3).
@@ -87,6 +87,53 @@ const STATUS = { 1: "Fan only", 2: "Heating", 3: "Cooling", 4: "Drying the air",
 // the setpoints Shul Manager may change, and the limits it keeps them in
 const SETPOINTS = { cool: { reg: 485, name: "cooling" }, heat: { reg: 486, name: "heating" } };
 const SP_MIN = 60, SP_MAX = 85, SP_GAP = 2;
+// Every setting the unit lets Shul Manager change, matched to the unit's own setup screens by value
+// (Dec 12) and to the BACnet points list in the submittal. f: how the number is kept ("t" degrees
+// x10, "d" a difference in degrees x10, "p" percent x10, "s" seconds as is, "c" a choice).
+// adv: tucked under Advanced (not a temperature). sure: checked on the unit's screen after a change;
+// the others say "not yet checked on the unit's screen" until they are. Settings that couldn't be
+// matched for sure (Humidity StPt, Reheat, Dewpoint, the BMS command) are left out on purpose.
+const SETTINGS = [
+  { key: "raClg", reg: 485, name: "Room cooling", unit: "RA Clg StPt", help: "Cools when the room is above this.", f: "t", min: 60, max: 85, step: 0.5, sure: true },
+  { key: "raHtg", reg: 486, name: "Room heating", unit: "RA Htg StPt", help: "Heats when the room is below this.", f: "t", min: 55, max: 80, step: 0.5, sure: true },
+  { key: "roomClg", reg: 483, name: "Room cooling (room sensor)", unit: "Room Clg StPt", help: "Used when the unit runs on a room sensor.", f: "t", min: 60, max: 85, step: 0.5 },
+  { key: "roomHtg", reg: 484, name: "Room heating (room sensor)", unit: "Room Htg StPt", help: "Used when the unit runs on a room sensor.", f: "t", min: 55, max: 80, step: 0.5 },
+  { key: "clgMode", reg: 478, name: "Supply air when cooling", unit: "Cooling Mode StPt", help: "The air the unit blows out while cooling.", f: "t", min: 45, max: 70, step: 0.5 },
+  { key: "htgMode", reg: 477, name: "Supply air when heating", unit: "Heating Mode StPt", help: "The air the unit blows out while heating.", f: "t", min: 45, max: 95, step: 0.5 },
+  { key: "dehMode", reg: 479, name: "Supply air when drying", unit: "Dehum Mode StPt", help: "The air the unit blows out while taking out humidity.", f: "t", min: 40, max: 65, step: 0.5 },
+  { key: "evapOut", reg: 482, name: "Air after the coil", unit: "Evap Out StPt", help: "How cold the coil makes the air.", f: "t", min: 40, max: 65, step: 0.5 },
+  { key: "htgRstMax", reg: 487, name: "Heating supply, highest", unit: "Htg Rst Max", f: "t", min: 60, max: 110, step: 0.5 },
+  { key: "htgRstMin", reg: 488, name: "Heating supply, lowest", unit: "Htg Rst Min", f: "t", min: 55, max: 100, step: 0.5 },
+  { key: "clgRstMax", reg: 489, name: "Cooling supply, highest", unit: "Clg Rst Max", f: "t", min: 50, max: 80, step: 0.5 },
+  { key: "backup", reg: 982, name: "Backup heat below (outside)", unit: "Back Up Htg StPt", help: "The electric heat helps when it's colder than this outside.", f: "t", min: -20, max: 60, step: 1 },
+  { key: "mode", reg: 480, name: "Heat or cool", unit: "HeatCoolSwitch", f: "c", choices: { 0: "Heat only", 1: "Cool only", 2: "Auto" }, adv: true },
+  { key: "saFan", reg: 578, name: "Supply fan speed", unit: "SA Fan Spd", f: "p", min: 30, max: 100, step: 5, adv: true },
+  { key: "saFanMin", reg: 580, name: "Supply fan, lowest", unit: "SA Fan Min", f: "p", min: 20, max: 100, step: 5, adv: true },
+  { key: "saFanMax", reg: 582, name: "Supply fan, highest", unit: "SA Fan Max", f: "p", min: 40, max: 100, step: 5, adv: true },
+  { key: "oaMin", reg: 627, name: "Fresh air damper, lowest", unit: "OA Dmpr Min", f: "p", min: 0, max: 100, step: 5, adv: true },
+  { key: "oaPos", reg: 628, name: "Fresh air damper", unit: "OA Dmpr Pos", f: "p", min: 0, max: 100, step: 5, adv: true },
+  { key: "oaMax", reg: 629, name: "Fresh air damper, highest", unit: "OA Dmpr Max", f: "p", min: 0, max: 100, step: 5, adv: true },
+  { key: "raMin", reg: 633, name: "Return air damper, lowest", unit: "RA Dmpr Min", f: "p", min: 0, max: 100, step: 5, adv: true },
+  { key: "raPos", reg: 634, name: "Return air damper", unit: "RA Dmpr Pos", f: "p", min: 0, max: 100, step: 5, adv: true },
+  { key: "raMax", reg: 635, name: "Return air damper, highest", unit: "RA Dmpr Max", f: "p", min: 0, max: 100, step: 5, adv: true },
+  { key: "econ", reg: 626, name: "Free cooling: outside colder by", unit: "Econ Enbl Stpt", help: "Uses outside air to cool when it's at least this much colder than the room.", f: "d", min: 0, max: 20, step: 0.5, adv: true },
+  { key: "alarmDelay", reg: 950, name: "Alarm delay", unit: "Alarm Inhibit Delay", f: "s", min: 0, max: 600, step: 5, adv: true },
+  { key: "fanDelay", reg: 963, name: "Fan start delay", unit: "Fan Start Delay", f: "s", min: 0, max: 600, step: 5, adv: true },
+];
+const SET_BY_KEY = Object.fromEntries(SETTINGS.map((x) => [x.key, x]));
+const SET_BY_REG = Object.fromEntries(SETTINGS.map((x) => [x.reg, x]));
+// pairs that must stay in order: lo below hi, at least gap apart
+const SET_PAIRS = [["raHtg", "raClg", SP_GAP], ["roomHtg", "roomClg", SP_GAP], ["htgRstMin", "htgRstMax", 0], ["saFanMin", "saFan", 0], ["saFan", "saFanMax", 0],
+  ["saFanMin", "saFanMax", 0], ["oaMin", "oaPos", 0], ["oaPos", "oaMax", 0], ["oaMin", "oaMax", 0], ["raMin", "raPos", 0], ["raPos", "raMax", 0], ["raMin", "raMax", 0]];
+// a register word to the setting's value, and back
+const setVal = (x, w) => (w == null ? null : x.f === "s" || x.f === "c" ? signed(w) : Math.round(signed(w)) / 10);
+const setWord = (x, v) => (x.f === "s" || x.f === "c" ? Math.round(v) : Math.round(v * 10));
+const unitOf = (x) => (x.f === "t" ? "°" : x.f === "d" ? "°" : x.f === "p" ? "%" : x.f === "s" ? " sec" : "");
+function showVal(x, v) {
+  if (v == null) return "nothing";
+  if (x.f === "c") return x.choices[v] || String(v);
+  return (x.f === "t" || x.f === "d" ? Number(v).toFixed(1) : String(v)) + unitOf(x);
+}
 // minutes the unit's clock is ahead (+) or behind (-) the real New York time
 function clockOff(clock, now = Date.now()) {
   if (!clock || !clock.y || !clock.mo || !clock.d) return null;
@@ -110,10 +157,33 @@ const R = {
   roomHeatTarget: 486, // "RA Htg StPt": heats when the room is below this
   status: 481,         // 3 = Cooling (matched the unit's screen), 5 = Off (matched its off times), others unknown
   fan: 596,            // 90.0 while the unit runs, 0 when off (the 90.0 by the fan on the unit's screen)
+  raDamper: 646,       // "RA Damper" output: 20 while running, 100 when off
+  oaDamper: 499,       // likely the fresh air damper output: 100 while running, 0 when off (not yet checked)
   clock: 670,          // 670-675: year, month, day, hour (0-23), minute, second
   bandCount: 215,
   bandsFrom: 216,      // 16 bands, 3 regs each: hour, minute, mode(1=on,0=off)
 };
+
+// The two refrigerant circuits (compressors), 1000.. and 2000..: in the same order as the unit's
+// BACnet points list (C1_SuctionTemp 11001 ...), and they agree with each other on the Dec 11-12 log
+// (pressures equal when stopped, superheat and condensing temperature right for the pressures).
+// Not yet checked on the unit's own Circuit screen.
+const CIRCUIT = [
+  { key: "suctionPsi", at: 3, name: "Suction pressure", f: "psi" }, { key: "dischargePsi", at: 2, name: "Discharge pressure", f: "psi" },
+  { key: "suctionTemp", at: 0, name: "Suction temperature", f: "t" }, { key: "dischargeTemp", at: 1, name: "Discharge temperature", f: "t" },
+  { key: "superheat", at: 6, name: "Superheat", f: "d" }, { key: "condensingTemp", at: 4, name: "Condensing temperature", f: "t" },
+  { key: "condenserTemp", at: 5, name: "Condenser temperature", f: "t" }, { key: "speed", at: 7, name: "Compressor speed", f: "p" },
+  { key: "demand", at: 11, name: "Compressor demand", f: "p" }, { key: "freq", at: 8, name: "Compressor frequency", f: "n" },
+  { key: "condFan", at: 10, name: "Condenser fan", f: "p" }, { key: "eev", at: 13, name: "Expansion valve (EEV)", f: "p" },
+  { key: "reheat", at: 9, name: "Reheat valve", f: "p" },
+];
+const CIRCUIT_BASE = [1000, 2000];
+function circuitOf(words) {
+  const c = {};
+  for (const x of CIRCUIT) { const w = words[x.at]; c[x.key] = w == null ? null : x.f === "t" ? temp(w) : Math.round(signed(w)) / 10; }
+  c.running = !!(c.speed > 0);
+  return c;
+}
 
 function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = modbusTcp } = {}) {
   const configured = () => !!String(host || "").trim();
@@ -128,6 +198,10 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     const bBands = await c.readHolding(216, 48);     // 216..263  (16 bands x 3)
     const b400 = await c.readHolding(400, 125);      // 400..524  (return 417, after the coil 422, outside 442)
     const b590 = await c.readHolding(590, 90);       // 590..679  (fan 596, clock 670..675)
+    const circuits = [];
+    for (const [i, base] of CIRCUIT_BASE.entries()) {
+      try { circuits.push({ n: i + 1, ...circuitOf(await c.readHolding(base, 14)) }); } catch (e) { if (!/^Modbus error/.test(e.message)) throw e; }
+    }
     const at = (base, arr, reg) => arr[reg - base];
 
     const bands = [];
@@ -151,8 +225,9 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
       outsideRH: pct(at(400, b400, R.outsideRH)), outsideDew: temp(at(400, b400, R.outsideDew)),
       roomTarget: temp(at(400, b400, R.roomTarget)), roomHeatTarget: temp(at(400, b400, R.roomHeatTarget)),
       status: at(400, b400, R.status), statusText: STATUS[at(400, b400, R.status)] || null,
-      fan: pct(at(590, b590, R.fan)),
+      fan: pct(at(590, b590, R.fan)), raDamper: pct(at(590, b590, R.raDamper)), oaDamper: pct(at(400, b400, R.oaDamper)),
       clock, clockOff: clockOff(clock),
+      circuits,
       activeBands: typeof count === "number" && count <= 16 ? count : null,
       bands,
     };
@@ -244,6 +319,41 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     return { ok, which, before, after, error: ok ? "" : `The unit took the new ${sp.name} setpoint but still shows ${after == null ? "nothing" : after.toFixed(1) + "°"}.` };
   }
 
+  // every setting's value now, read straight from the unit
+  async function readSettings() {
+    if (!configured()) throw new Error("The air handler address isn't set yet.");
+    const c = client(), words = {};
+    for (const [from, n] of [[477, 14], [578, 5], [626, 10], [950, 14], [982, 1]]) (await c.readHolding(from, n)).forEach((w, i) => { words[from + i] = w; });
+    return SETTINGS.map((x) => ({ key: x.key, value: setVal(x, words[x.reg]) }));
+  }
+  // change one setting: checked against its limits and the settings it must stay in order with,
+  // written (function 6), then read back
+  async function setSetting(key, value) {
+    if (!configured()) throw new Error("The air handler address isn't set yet.");
+    const x = SET_BY_KEY[key]; if (!x) throw new Error("Unknown setting.");
+    let v = Number(value);
+    if (x.f === "c") { if (!Number.isInteger(v) || !(v in x.choices)) throw new Error(`Pick one of: ${Object.values(x.choices).join(", ")}.`); }
+    else {
+      v = x.f === "s" ? Math.round(v) : Math.round(v * 10) / 10;
+      if (!Number.isFinite(v) || v < x.min || v > x.max) throw new Error(`Pick ${x.name.toLowerCase()} from ${showVal(x, x.min)} to ${showVal(x, x.max)}.`);
+    }
+    const now = Object.fromEntries((await readSettings()).map((s) => [s.key, s.value]));
+    for (const [lo, hi, gap] of SET_PAIRS) {
+      if (key !== lo && key !== hi) continue;
+      const a = key === lo ? v : now[lo], b = key === hi ? v : now[hi];
+      if (a == null || b == null || b - a >= gap) continue;
+      const other = SET_BY_KEY[key === lo ? hi : lo];
+      throw new Error(gap ? `${x.name} must stay at least ${gap}° ${key === lo ? "below" : "above"} ${other.name.toLowerCase()} (${showVal(other, now[other.key])}).`
+        : `${x.name} can't be ${key === lo ? "above" : "below"} ${other.name.toLowerCase()} (${showVal(other, now[other.key])}).`);
+    }
+    const before = now[key], c = client();
+    try { await c.writeHolding(x.reg, setWord(x, v)); }
+    catch (e) { throw new Error(/^Modbus error/.test(e.message) ? `The unit refused the new ${x.name.toLowerCase()} (${e.message}).` : e.message); }
+    const after = setVal(x, (await c.readHolding(x.reg, 1))[0]);
+    const ok = after === v;
+    return { ok, key, name: x.name, before, after, error: ok ? "" : `The unit took the new ${x.name.toLowerCase()} but still shows ${showVal(x, after)}.` };
+  }
+
   // light touch for the Settings "Test" button: just see if it answers
   async function test() {
     if (!configured()) return { ok: false, error: "Set the air handler address first." };
@@ -251,7 +361,7 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     catch (e) { return { ok: false, error: e.message }; }
   }
 
-  return { configured, read, scanAll, test, readClock, setClock, setSetpoint, _R: R, _modbus: modbusTcp };
+  return { configured, read, scanAll, test, readClock, setClock, setSetpoint, readSettings, setSetting, _R: R, _modbus: modbusTcp };
 }
 
-module.exports = { createAhu, modbusTcp, _t: { signed, temp, pct, R, clockOff, STATUS, SETPOINTS, SP_MIN, SP_MAX, SP_GAP } };
+module.exports = { createAhu, modbusTcp, CIRCUIT, CIRCUIT_BASE, circuitOf, SETTINGS, SET_BY_REG, showVal, setVal, _t: { SET_PAIRS, signed, temp, pct, R, clockOff, STATUS, SETPOINTS, SP_MIN, SP_MAX, SP_GAP } };

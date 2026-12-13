@@ -1,0 +1,104 @@
+"use strict";
+// The air handler report: built from the readings log (one file per day, a whole copy first, then
+// what changed every 2 minutes). For each day: the room, humidity and outside, how long the unit
+// ran, cooled, heated and dried, when it turned on and off, the compressors, and the unit clock.
+// Plus the readings every 15 minutes with plain names, and the changes made to the settings.
+const fs = require("fs");
+const path = require("path");
+const time = require("./time");
+const { _t: { temp, pct, signed, clockOff, STATUS }, CIRCUIT, CIRCUIT_BASE } = require("./ahu");
+
+const STEP = 5 * 60e3;        // a reading counts for at most 5 minutes (the log reads every 2)
+const SLOT = 15 * 60e3;       // the readings table: every 15 minutes
+const FRESH = 10 * 60e3;      // a 15 minute row needs a reading from the 10 minutes before it
+const MAX_DAYS = 31;
+
+const addDays = (d, n) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const circ = (h, n, key) => { const x = CIRCUIT.find((c) => c.key === key), w = h[CIRCUIT_BASE[n] + x.at]; return w == null ? null : x.f === "t" ? temp(w) : Math.round(signed(w)) / 10; };
+
+// what a reading says, in plain names
+function readingOf(h, t) {
+  const v = (a, f) => (h[a] == null ? null : f(h[a]));
+  return {
+    t, room: v(417, temp), roomRH: v(434, pct), supply: v(100, temp), afterCoil: v(422, temp), outside: v(442, temp), outsideRH: v(446, pct),
+    status: h[481] == null ? null : h[481], statusText: STATUS[h[481]] || "", fan: v(596, pct), cool: v(485, temp), heat: v(486, temp),
+    c1: { speed: circ(h, 0, "speed"), suction: circ(h, 0, "suctionPsi"), discharge: circ(h, 0, "dischargePsi"), superheat: circ(h, 0, "superheat") },
+    c2: { speed: circ(h, 1, "speed"), suction: circ(h, 1, "suctionPsi"), discharge: circ(h, 1, "dischargePsi"), superheat: circ(h, 1, "superheat") },
+    clockOff: clockOff({ y: h[670], mo: h[671], d: h[672], h: h[673], mi: h[674], s: h[675] }, t),
+  };
+}
+
+// one day's readings, in order, from its log file
+function dayReadings(dir, date) {
+  let text = ""; try { text = fs.readFileSync(path.join(dir, `${date}.jsonl`), "utf8"); } catch { return []; }
+  const h = {}, out = [];
+  for (const line of text.split("\n")) {
+    if (!line) continue; let e; try { e = JSON.parse(line); } catch { continue; }
+    if (e.full) for (const k of Object.keys(h)) delete h[k];
+    Object.assign(h, e.h || {});
+    out.push(readingOf(h, e.t));
+  }
+  return out;
+}
+
+const round1 = (x) => (x == null ? null : Math.round(x * 10) / 10);
+function stats(list, key) {
+  let min = null, max = null, sum = 0, w = 0;
+  for (const { r, dt } of list) { const x = r[key]; if (x == null) continue; if (min === null || x < min) min = x; if (max === null || x > max) max = x; sum += x * dt; w += dt; }
+  return { min, max, avg: w ? round1(sum / w) : null };
+}
+
+function buildReport({ dir, from, to, changes = [], now = Date.now() }) {
+  const today = time.localDate(now);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(from)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(to))) throw new Error("Pick the dates for the report.");
+  if (to > today) to = today;
+  if (from > to) throw new Error("The first day is after the last day.");
+  let n = 0; for (let d = from; d <= to; d = addDays(d, 1)) if (++n > MAX_DAYS) throw new Error(`Pick at most ${MAX_DAYS} days.`);
+  const days = [], rows = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const start = time.localToUtc(d, 0), end = Math.min(time.localToUtc(addDays(d, 1), 0), now);
+    const rs = dayReadings(dir, d).filter((r) => r.t >= start && r.t < end);
+    const timed = rs.map((r, i) => ({ r, dt: Math.max(0, Math.min((i + 1 < rs.length ? rs[i + 1].t : end) - r.t, STEP)) }));
+    const hrs = (f) => round1(timed.reduce((s, x) => s + (f(x.r) ? x.dt : 0), 0) / 3600e3);
+    // on and off times: when the fan started and stopped
+    const onOff = []; let was = null;
+    for (const r of rs) { const on = r.fan == null ? null : r.fan > 0; if (on === null) continue; if (was !== null && on !== was) onOff.push({ t: r.t, on }); was = on; }
+    // the unit clock: when it went more than 5 minutes off, and when it was right again
+    const clock = []; let off = false;
+    for (const r of rs) { const bad = r.clockOff != null && Math.abs(r.clockOff) > 5; if (bad !== off) clock.push({ t: r.t, off: bad ? r.clockOff : 0 }); off = bad; }
+    days.push({
+      date: d, readings: rs.length, covered: hrs(() => true),
+      room: stats(timed, "room"), roomRH: stats(timed, "roomRH"), outside: stats(timed, "outside"), outsideRH: stats(timed, "outsideRH"), supply: stats(timed, "supply"),
+      hours: { on: hrs((r) => r.fan > 0), cooling: hrs((r) => r.status === 3), heating: hrs((r) => r.status === 2), drying: hrs((r) => r.status === 4), fanOnly: hrs((r) => r.status === 1),
+        c1: hrs((r) => r.c1.speed > 0), c2: hrs((r) => r.c2.speed > 0) },
+      startedOn: rs.length ? rs[0].fan > 0 : null, onOff, clock,
+      setpoints: rs.length ? { cool: rs[rs.length - 1].cool, heat: rs[rs.length - 1].heat } : null,
+    });
+    let i = 0;
+    for (let s = start; s < end; s += SLOT) {
+      while (i + 1 < rs.length && rs[i + 1].t <= s) i++;
+      const r = rs[i];
+      if (r && r.t <= s && s - r.t <= FRESH) rows.push({ ...r, t: s });
+    }
+  }
+  const lo = time.localToUtc(from, 0), hi = time.localToUtc(addDays(to, 1), 0);
+  return { from, to, made: now, days, rows, changes: changes.filter((c) => c.at >= lo && c.at < hi).sort((a, b) => a.at - b.at) };
+}
+
+// the report as a spreadsheet, with plain names
+const ny = (t) => new Date(t).toLocaleString("en-US", { timeZone: "America/New_York", hour12: false }).replace(",", "");
+const cell = (x) => (x == null ? "" : /[",\n]/.test(String(x)) ? `"${String(x).replace(/"/g, '""')}"` : String(x));
+function reportCsv(r) {
+  const head = ["Time", "Room °F", "Room humidity %", "Supply air °F", "Air after the coil °F", "Outside °F", "Outside humidity %", "Status", "Supply fan %", "Cooling setpoint °F", "Heating setpoint °F",
+    "Compressor 1 speed %", "Compressor 1 suction psi", "Compressor 1 discharge psi", "Compressor 1 superheat °F", "Compressor 2 speed %", "Compressor 2 suction psi", "Compressor 2 discharge psi", "Compressor 2 superheat °F", "Unit clock off (minutes)"];
+  const out = [head.join(",")];
+  for (const x of r.rows) out.push([ny(x.t), x.room, x.roomRH, x.supply, x.afterCoil, x.outside, x.outsideRH, x.statusText, x.fan, x.cool, x.heat,
+    x.c1.speed, x.c1.suction, x.c1.discharge, x.c1.superheat, x.c2.speed, x.c2.suction, x.c2.discharge, x.c2.superheat, x.clockOff].map(cell).join(","));
+  if (r.changes.length) {
+    out.push("", "Changes", "Time,Setting,From,To,By,Where");
+    for (const c of r.changes) out.push([ny(c.at), c.name, c.fromText, c.toText, c.by, c.where].map(cell).join(","));
+  }
+  return out.join("\n") + "\n";
+}
+
+module.exports = { buildReport, reportCsv, dayReadings, readingOf, _t: { addDays, STEP, SLOT, FRESH, MAX_DAYS } };

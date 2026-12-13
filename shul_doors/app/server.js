@@ -26,6 +26,10 @@ const { createWeather } = require("./lib/weather");
 const { createLights } = require("./lib/lights");
 const { createAhu, _t: ahuT } = require("./lib/ahu");
 const { createAhuLog } = require("./lib/ahulog");
+const { createAhuChanges } = require("./lib/ahuchg");
+const { buildReport, reportCsv } = require("./lib/ahureport");
+const { createCfAccess } = require("./lib/cfaccess");
+const { SETTINGS: AHU_SETTINGS } = require("./lib/ahu");
 const { createMtemp, createTempLog, usualRate, nyParts, nextChange } = require("./lib/mtemp");
 const sched = require("./lib/sched");
 const bacnet = require("./lib/bacnet");
@@ -128,8 +132,18 @@ function accessSoon(ms = 4000) {
   clearTimeout(accessTimer);
   accessTimer = setTimeout(async () => {
     try {
-      const r = await syncAccess({ token: opts.cloudflare_api_token, accountId: opts.cloudflare_account_id || "", group: opts.cloudflare_access_group || "Shul Doors users", users: state.users, always: opts.cloudflare_always_allow || "" });
-      accessState = { on: true, emails: r.emails || [], at: Date.now(), why: r.why || "" };
+      // HVAC contractors are kept out of the building's sign-in list: they get their own group, for their own page
+      const hv = (u) => u.textOnly === "hvac";
+      const r = await syncAccess({ token: opts.cloudflare_api_token, accountId: opts.cloudflare_account_id || "", group: opts.cloudflare_access_group || "Shul Doors users", users: state.users.filter((u) => !hv(u)), always: opts.cloudflare_always_allow || "" });
+      let why = r.why || "";
+      if (opts.cloudflare_contractor_group || state.users.some(hv)) {
+        try {
+          const c = await syncAccess({ token: opts.cloudflare_api_token, accountId: opts.cloudflare_account_id || "", group: opts.cloudflare_contractor_group || "Shul Manager contractors", users: state.users.filter((u) => hv(u) || u.role === "Super admin"), always: opts.cloudflare_always_allow || "" });
+          if (c.added && c.added.length) log("info", "contractor sign-in list: added " + c.added.join(", "));
+          if (c.removed && c.removed.length) log("info", "contractor sign-in list: removed " + c.removed.join(", "));
+        } catch (e) { why = (why ? why + " " : "") + "Couldn't update the contractors' sign-in list: " + e.message; log("warn", "contractor sign-in list: " + e.message); }
+      }
+      accessState = { on: true, emails: r.emails || [], at: Date.now(), why };
       if (r.added && r.added.length) log("info", "sign-in list: added " + r.added.join(", "));
       if (r.removed && r.removed.length) log("info", "sign-in list: removed " + r.removed.join(", "));
     } catch (e) { accessState = { ...accessState, on: true, at: Date.now(), why: "Couldn't update the Cloudflare sign-in list: " + e.message }; log("warn", "sign-in list: " + e.message); }
@@ -567,7 +581,56 @@ async function ahuClockCheck(snap) {
   }
   if (sms && a.push) await sms.alertOnce(state, "ahuclock", `The mikva air handler's clock is ${ahuOffText(off)}, so it turns on and off at the wrong times. To fix it: Shul Manager, Mikva, Air handler, Set unit clock now.`, "problem");
 }
-async function ahuTick() { const snap = await ahuLog.tick(); if (snap) await ahuClockCheck(snap).catch((e) => log("warn", "air handler clock check: " + e.message)); }
+// who changed what: Shul Manager's and the contractor's changes, and changes made at the unit itself
+const ahuChg = createAhuChanges({ file: file("ahu-changes.jsonl"), log });
+async function ahuUnitChanges(prev, snap) {
+  const found = ahuChg.detect(prev && prev.h, snap.h, snap.t);
+  if (!found.length) return;
+  const what = found.map((c) => `${c.name} ${c.fromText} to ${c.toText}`).join(", ");
+  log("info", "air handler changed at the unit: " + what);
+  const a = (state && state.alerts) || {};
+  if (sms && a.push) await sms.alertOnce(state, "ahuunit:" + snap.t, `Someone changed the mikva air handler at the unit (not from Shul Manager): ${what}.`, "problem", 0);
+}
+async function ahuTick() {
+  const prev = ahuLog.lastSnap(), snap = await ahuLog.tick();
+  if (!snap) return;
+  await ahuUnitChanges(prev, snap).catch((e) => log("warn", "air handler changes: " + e.message));
+  await ahuClockCheck(snap).catch((e) => log("warn", "air handler clock check: " + e.message));
+}
+setInterval(() => ahuChg.trim(), 864e5).unref();
+// The air handler pages both Shul Manager (super admins) and the contractor's own page use:
+// readings, every value, settings, changes, the report. who: { name, where, write }
+async function ahuShared(req, res, p, u, who) {
+  if (req.method === "GET" && p === "/api/ahu") {
+    if (!ahu.configured()) return send(res, 200, { ok: false, configured: false, error: "The air handler address isn't set yet. Add it under Settings, Controllers." });
+    try { const cf = state.ahuClock || {}; return send(res, 200, { ...(await ahu.read()), clockFix: { auto: !!cf.auto, test: cf.test || null } }); }
+    catch (e) { return send(res, 200, { ok: false, configured: true, error: e.message }); }
+  }
+  if (req.method === "GET" && p === "/api/ahu/values") { if (!ahuLog.lastSnap() && ahu.configured()) await ahuLog.tick(); return send(res, 200, { configured: ahu.configured(), ...ahuLog.regs() }); }
+  if (req.method === "GET" && p === "/api/ahu/settings") {
+    let vals = {}, error = "";
+    try { vals = Object.fromEntries((await ahu.readSettings()).map((x) => [x.key, x.value])); } catch (e) { error = e.message; }
+    const checked = (state.ahuChecked || {});
+    return send(res, 200, { ok: !error, error, write: !!who.write, list: AHU_SETTINGS.map((x) => ({ key: x.key, name: x.name, unit: x.unit, help: x.help || "", f: x.f, min: x.min, max: x.max, step: x.step, choices: x.choices, adv: !!x.adv, sure: !!(x.sure || checked[x.key]), value: vals[x.key] ?? null })) });
+  }
+  if (req.method === "POST" && p === "/api/ahu/setting") {
+    if (!who.write) return send(res, 403, { error: "You can see the settings but not change them." });
+    const b = (await readBody(req)) || {};
+    let r; try { r = await ahu.setSetting(String(b.key || ""), b.value); } catch (e) { r = { ok: false, error: e.message }; }
+    if (r.key) ahuChg.wrote({ ...r, by: who.name, where: who.where });
+    log(r.ok ? "info" : "warn", `air handler ${r.name || b.key} ${r.before != null ? r.before + " to " : ""}${b.value} by ${who.name} (${who.where}): ${r.ok ? "worked" : r.error}`);
+    return send(res, r.ok ? 200 : 400, r);
+  }
+  if (req.method === "GET" && p === "/api/ahu/changes") return send(res, 200, { list: ahuChg.list(Math.min(400, Math.max(1, +u.searchParams.get("days") || 30))) });
+  if (req.method === "GET" && (p === "/api/ahu/report" || p === "/api/ahu/report.csv")) {
+    let r; try { r = buildReport({ dir: ahuLog.dir, from: u.searchParams.get("from"), to: u.searchParams.get("to"), changes: ahuChg.list(400) }); }
+    catch (e) { return send(res, 400, { error: e.message }); }
+    if (p.endsWith(".csv")) { res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="air-handler-report-${r.from}-to-${r.to}.csv"` }); return res.end(reportCsv(r)); }
+    return send(res, 200, r);
+  }
+  if (req.method === "GET" && p === "/api/ahu/log.csv") return send(res, 200, ahuLog.csv(Math.min(30, Math.max(1, +u.searchParams.get("days") || 7))), "text/csv; charset=utf-8");
+  return false;
+}
 if (ahu.configured()) { setTimeout(() => ahuTick(), 20000).unref(); setInterval(() => ahuTick(), +process.env.SD_AHU_LOG_MS || 120000).unref(); }
 
 const lights = createLights({ pelican, saveState: () => { try { backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version }); } catch (e) { log("warn", "lights: " + e.message); } }, engine: { info: (d) => engine.info(d), addDays: (d, n) => engine.addDays(d, n), cond: (n, x, d, sec) => engine.cond(n, x, d, sec) }, getState: () => state, getStore: () => store, save: () => writeJson("store.json", store),
@@ -878,14 +941,19 @@ async function ctrlApi(req, res, p, u) {
       const back = await mtemp.getSchedule(x);
       return send(res, 200, { ok: true, week: back.week });
     }
-    if (req.method === "GET" && p === "/api/ahu") {
-      if (!ahu.configured()) return send(res, 200, { ok: false, configured: false, error: "The air handler address isn't set yet. Add it under Settings, Controllers." });
-      try { const cf = state.ahuClock || {}; return send(res, 200, { ...(await ahu.read()), clockFix: { auto: !!cf.auto, test: cf.test || null } }); }
-      catch (e) { return send(res, 200, { ok: false, configured: true, error: e.message }); }
-    }
+    if (req.method === "GET" && p === "/api/ahu") return ahuShared(req, res, p, u, {});
     // the readings log: every value, mark and compare, names, the log as a spreadsheet (super admin only)
     if (p.startsWith("/api/ahu/")) {
       if (!meAdmin(req)) return send(res, 403, { error: "Only a super admin can check the air handler readings." });
+      if ((await ahuShared(req, res, p, u, { name: haUser(req) || "an admin", where: "Shul Manager", write: true })) !== false) return;
+      if (req.method === "POST" && p === "/api/ahu/checked") {
+        // a setting was checked on the unit's own screen after a change: it stops saying "not yet checked"
+        const b = (await readBody(req)) || {}; if (!AHU_SETTINGS.some((x) => x.key === b.key)) return send(res, 400, { error: "Unknown setting." });
+        state.ahuChecked = { ...(state.ahuChecked || {}), [b.key]: b.on ? Date.now() : undefined };
+        if (!b.on) delete state.ahuChecked[b.key];
+        backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version });
+        return send(res, 200, { ok: true });
+      }
       if (req.method === "GET" && p === "/api/ahu/regs") return send(res, 200, { configured: ahu.configured(), ...ahuLog.regs() });
       if (req.method === "POST" && p === "/api/ahu/mark") { const b = (await readBody(req)) || {}; if (b.clear) { ahuLog.clearMark(); return send(res, 200, { ok: true }); } let t = ahuLog.setMark(); if (!t) { await ahuLog.tick(); t = ahuLog.setMark(); } return send(res, 200, t ? { ok: true, t } : { ok: false, error: "No readings yet." }); }
       if (req.method === "POST" && p === "/api/ahu/read") { await ahuLog.tick(); return send(res, 200, { configured: ahu.configured(), ...ahuLog.regs() }); }
@@ -910,6 +978,7 @@ async function ctrlApi(req, res, p, u) {
         // the room's cooling or heating setpoint: written, then read back
         const b = (await readBody(req)) || {};
         let r; try { r = await ahu.setSetpoint(String(b.which || ""), b.value); } catch (e) { r = { ok: false, error: e.message }; }
+        if (r.which) ahuChg.wrote({ key: r.which === "heat" ? "raHtg" : "raClg", before: r.before, after: r.after, ok: r.ok, error: r.error, by: haUser(req) || "an admin", where: "Shul Manager" });
         log(r.ok ? "info" : "warn", `air handler ${b.which === "heat" ? "heating" : "cooling"} setpoint ${r.before != null ? r.before + " to " : ""}${b.value} by ${haUser(req) || "an admin"}: ${r.ok ? "worked" : r.error}`);
         return send(res, r.ok ? 200 : 400, r);
       }
@@ -920,7 +989,6 @@ async function ctrlApi(req, res, p, u) {
         backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version });
         return send(res, 200, { ok: true, auto: !!b.on });
       }
-      if (req.method === "GET" && p === "/api/ahu/log.csv") return send(res, 200, ahuLog.csv(Math.min(30, Math.max(1, +u.searchParams.get("days") || 7))), "text/csv; charset=utf-8");
     }
     if (req.method === "POST" && p === "/api/bacnet/scan") {
       // read only: finds BACnet devices and reads their name, vendor and model
@@ -1304,7 +1372,7 @@ function nyTime(t) {
 }
 const textOn = () => !!(state && state.alerts && state.alerts.textDoors && sms && sms.mode === "live" && sms.configured);
 // people who get an answer by text: everyone who may sign in, and the text only people (they have no sign-in)
-function textUsers() { return ((state && state.users) || []).filter((u) => u.login !== false || u.textOnly).map((u) => ({ ...u, phone: e164(u.phone) })).filter((u) => u.phone); }
+function textUsers() { return ((state && state.users) || []).filter((u) => (u.login !== false || u.textOnly) && u.textOnly !== "hvac").map((u) => ({ ...u, phone: e164(u.phone) })).filter((u) => u.phone); }
 // the mikva temperature by text: super admins, "See the mikva temperature", the mikva alert people, and text only mikva people
 const mtTextOk = (u) => !!u && (u.textOnly === "mikva" || (!u.textOnly && (u.role === "Super admin" || (u.can || {}).mtview || u.mtAlert)));
 function textDoorsFor(u) {
@@ -1552,9 +1620,42 @@ async function textIn(q) {
   if (answer) { await sms.sendOne(from, answer, "textbot"); aiLog({ at: Date.now(), who, via: "text", thread: "text:" + from, title: "Texts", c: "ai", t: answer }); }
 }
 const TEXT_PORT = +process.env.SD_TEXT_PORT || 8100;
+// The contractor's own page (the mikva HVAC units only), on this same outside port under its own
+// web address. Cloudflare Access signs the person in by email code; the box checks that sign-in
+// itself and lets in only HVAC contractors added in Shul Manager (and super admins). Nothing else
+// in Shul Manager can be reached from here.
+const cfAccess = createCfAccess({ team: opts.contractor_access_team, aud: opts.contractor_access_aud, certsUrl: process.env.SD_CF_CERTS_URL || "" });   // the address is changed only by the tests
+function contractorOf(email) {
+  const e = String(email || "").toLowerCase(); if (!e) return null;
+  const x = ((state && state.users) || []).find((y) => String(y.email || "").trim().toLowerCase() === e && (y.textOnly === "hvac" || y.role === "Super admin"));
+  if (!x || x.off) return null;
+  return { name: x.name, where: x.textOnly === "hvac" ? "Contractor page" : "Contractor page (admin)", write: x.role === "Super admin" || (x.can || {}).ahuWrite !== false };
+}
+const HVAC_NO = (title, text) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mikva HVAC</title><body style="font:17px -apple-system,Segoe UI,Roboto,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f5f7;color:#1d1d1f"><div style="max-width:420px;padding:32px;text-align:center"><div style="font-size:44px">🔒</div><h1 style="font-size:24px;margin:12px 0 8px">${title}</h1><p style="color:#6e6e73;line-height:1.5">${text}</p></div></body>`;
+function hvacPage(who, outside) {
+  const html = fs.readFileSync(path.join(__dirname, "public", "hvac.html"), "utf8");
+  const boot = `<script>window.__HV=${JSON.stringify({ name: who.name, write: !!who.write, outside: !!outside, unit: { name: "Mikva air handler", tag: "AHU-2B", model: opts.ahu_model || "", serial: opts.ahu_serial || "" }, version: ADDON_VER }).replace(/</g, "\\u003c")};</script>`;
+  return html.replace("<script>", boot + "<script>");
+}
+async function contractorSite(req, res, p, u) {
+  let email = "", why = "";
+  if (process.env.SD_ANY_IP && process.env.SD_HVAC_DEV_EMAIL) email = process.env.SD_HVAC_DEV_EMAIL;   // tests on a laptop only
+  else try { email = await cfAccess.verify(req.headers["cf-access-jwt-assertion"]); } catch (e) { why = e.message; }
+  const who = email && contractorOf(email);
+  if (!who) {
+    if (req.method === "GET" && p === "/") return send(res, 403, why ? HVAC_NO("Not signed in", why.replace(/[<&]/g, "")) : HVAC_NO("You're not added", "Ask the shul to add your email to Shul Manager as an HVAC contractor. Then reload this page."), "text/html; charset=utf-8");
+    return send(res, 403, { error: why || "You're not added." });
+  }
+  if (req.method === "GET" && p === "/") { visit(who.name, { load: true, ip: String(req.headers["cf-connecting-ip"] || ""), dev: deviceOf(req) }); return send(res, 200, hvacPage(who, true), "text/html; charset=utf-8"); }
+  if (p === "/api/ahu" || p.startsWith("/api/ahu/")) {
+    try { if ((await ahuShared(req, res, p, u, who)) !== false) return; } catch (e) { return send(res, 500, { error: e.message }); }
+  }
+  return send(res, 404, { error: "Not here." });
+}
 const textServer = http.createServer((req, res) => {
-  const p = new URL(req.url, "http://box").pathname;
-  if (req.method !== "POST" || !store || p !== "/twilio/sms/" + store.textHook) { res.writeHead(404); return res.end(); }
+  const u = new URL(req.url, "http://box"), p = u.pathname.replace(/\/+$/, "") || "/";
+  if (store && store.textHook && p === "/twilio/sms/" + store.textHook && req.method !== "POST") { res.writeHead(404); return res.end(); }
+  if (!store || p !== "/twilio/sms/" + store.textHook) { contractorSite(req, res, p, u).catch((e) => { try { send(res, 500, { error: e.message }); } catch { /* gone */ } }); return; }
   const ch = []; let n = 0;
   req.on("data", (c) => { n += c.length; if (n < 64e3) ch.push(c); });
   req.on("end", () => {
@@ -1605,6 +1706,10 @@ const server = http.createServer((req, res) => {
     return send(res, 403, { error: "You're not added in Shul Manager yet." });
   }
   if (req.method === "GET" && (p === "/" || p === "/index.html")) { if (haUser(req)) visit(personOf(req), { load: true, ip: clientIp(req), dev: deviceOf(req) }); return send(res, 200, portal(req), "text/html; charset=utf-8"); }
+  if (req.method === "GET" && p === "/hvac") {
+    if (!meAdmin(req)) return send(res, 403, HVAC_NO("Super admins only", "This page is for super admins. HVAC contractors use their own web address."), "text/html; charset=utf-8");
+    return send(res, 200, hvacPage({ name: haUser(req) || "Admin", write: true }, false), "text/html; charset=utf-8");
+  }
   if (req.method === "GET" && p === "/api/visits") {
     if (!superAdmin(haUser(req))) return send(res, 403, { error: "Only a super admin can see sign-ins." });
     const who = u.searchParams.get("u");

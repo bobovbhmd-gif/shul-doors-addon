@@ -24,6 +24,8 @@ const KNOWN = {
   h670: "Unit clock: year", h671: "Unit clock: month", h672: "Unit clock: day",
   h673: "Unit clock: hour", h674: "Unit clock: minute", h675: "Unit clock: second", h215: "Active on/off times",
 };
+// the two compressor circuits, in the points list's order (see CIRCUIT in ahu.js)
+for (const [n, base] of [[1, 1000], [2, 2000]]) for (const x of require("./ahu").CIRCUIT) KNOWN["h" + (base + x.at)] = `Compressor ${n}: ${x.name}`;
 for (let i = 0; i < 16; i++) { KNOWN["h" + (216 + i * 3)] = `On/off time ${i + 1}: hour`; KNOWN["h" + (217 + i * 3)] = `On/off time ${i + 1}: minute`; KNOWN["h" + (218 + i * 3)] = `On/off time ${i + 1}: on or off`; }
 
 const nyDay = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
@@ -110,7 +112,7 @@ function createAhuLog({ ahu, dir, keepDays = 30, log = () => {}, labels = () => 
     }
     return rows.join("\n") + "\n";
   }
-  return { tick, regs, setMark, clearMark, csv };
+  return { tick, regs, setMark, clearMark, csv, lastSnap: () => last, dir };
 }
 
 module.exports = { createAhuLog, KNOWN, _t: { nyDay } };

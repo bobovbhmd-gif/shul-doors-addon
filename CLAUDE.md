@@ -36,17 +36,20 @@ Speed (Hershy wants releases fast): run `npm test` and `npm run test:ui` at the 
 bugs for the area that changed (a temp copy of `planted.mjs` with a filtered `list`), the full set only for big
 changes; open the pull request right after the commit so GitHub tests while you report; when he says push, merge
 the moment the check passes. GitHub keeps the browser cached between runs.
-Current version: 0.7.1.
+Current version: 0.7.2.
 
 ## Where the code is
 - `shul_doors/app/server.js`: Node server (ingress port 8099, text port), portal API.
-- `shul_doors/app/public/index.html`: the whole portal UI (single file).
+- `shul_doors/app/public/index.html`: the whole portal UI (single file). `public/hvac.html`: the mikva HVAC page
+  (phone first), served at `/hvac` to super admins and, on the text port under its own address, to HVAC contractors
+  (Cloudflare Access sign-in checked by `lib/cfaccess.js`).
 - `shul_doors/app/engine/`: rule engine (`core.js`), `load.js`.
 - `shul_doors/app/lib/`: `protector.js` (Hartmann API), `sync.js` / `planner.js` / `sched.js` (nightly
   plan and writes), `outputs.js` (magnets), `mikva.js` / `mtemp.js` (ControlByWeb, Meross/Shelly temps),
   `atrium.js` (parking), `pelican.js` / `hvac.js` / `hvplan.js` (HVAC), `lights.js`, `sms.js` / `textbot.js`
   (Twilio texting and AI text assistant), `access.js` / `hauth.js` / `people.js` (users, Cloudflare Access),
-  `activity.js` (card swipe reports), `weather.js`, `codes.js`, `time.js`.
+  `activity.js` (card swipe reports), `ahu.js` / `ahulog.js` / `ahuchg.js` / `ahureport.js` (mikva air handler:
+  readings, settings, compressors, change log, report), `weather.js`, `codes.js`, `time.js`.
 - `shul_doors/app/calendar/calgen.py`: Jewish calendar generation.
 - Local run for testing: `SD_DATA=/tmp/x SD_PORT=8199 SD_TEXT_PORT=8198 SD_ANY_IP=1 SD_HA_URL=http://127.0.0.1:8197/api SD_HA_TOKEN=x node server.js`
   with header `X-Remote-User-Name: Hershy` (Playwright for screenshots).

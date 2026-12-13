@@ -2059,6 +2059,7 @@ details.skip>summary.gh,details.more>summary.gh{cursor:pointer}
 .ahu-foot{margin:14px 14px 0;font-size:12px;color:var(--muted);line-height:1.5}
 @media (max-width:600px){.ahu-stats{grid-template-columns:repeat(3,1fr)}.ahu-big{font-size:68px}.ahu-v{font-size:20px}}
 .ahr-open{display:block;margin:12px auto 0}
+.ahu-full{text-align:center;text-decoration:none;max-width:420px}
 .ahr .ahu-head{grid-template-columns:auto 1fr auto}.ahr .ahu-name{grid-column:2}
 .ahr-back{background:none;border:0;color:#fff;font:inherit;font-size:14px;cursor:pointer;padding:4px 0}
 .ahr-body{padding:12px 14px 0}
@@ -4410,7 +4411,18 @@ function renderSetup(){
       </div></details>`}).join("")+`</div>`;
 }
 // a text only person: they ask the mikva temperature by text, and have no sign-in
+function uHvacCard(u,i){
+  const sec=(t,body)=>`<div class="usec"><h4>${t}</h4><div class="glist">${body}</div></div>`,w=(u.can||{}).ahuWrite!==false;
+  return `<details class="ublock"${U_OPEN===u.name?" open":""} data-uname="${esc(u.name)}"><summary class="row"><span class="avatar">${esc(initials(u.name))}</span><div class="rt"><b>${esc(u.name)}</b><span>Mikva HVAC contractor</span></div><span class="utag txt">HVAC only</span><span class="chev"></span></summary>
+    <div class="ubody">
+    ${sec("Sign-in",`<div class="row"><span class="rt"><b>Email</b><span>They sign in with a code sent to this email</span></span></div><div class="row"><input class="uphone uemail" data-uemail="${i}" value="${esc(u.email||"")}" placeholder="Their email" inputmode="email" autocomplete="off" aria-label="Email for ${esc(u.name)}" style="width:100%;max-width:none"></div>`)}
+    ${sec("What they can do",`<div class="row"><span class="rt"><b>See the mikva HVAC units</b><span>Readings, compressors, every value, the changes and the report, on their own web address.</span></span></div>
+      <label class="row swrow"><span class="rt"><b>Change the air handler's settings</b><span>Each change is read back and kept with their name.</span></span><input type="checkbox" class="switch" data-uahw="${i}"${w?" checked":""}></label>
+      <div class="row"><span class="rt"><b>Nothing else</b><span>No Shul Manager, no Home Assistant, no doors, no texts.</span></span></div>`)}
+    <div class="uacts"><button class="lnk" type="button" data-uact="${esc(u.name)}">Activity</button><button class="lnk danger" type="button" data-udel="${i}">Remove</button></div>
+    </div></details>`}
 function uTextCard(u,i){
+  if(u.textOnly==="hvac")return uHvacCard(u,i);
   const sec=(t,body)=>`<div class="usec"><h4>${t}</h4><div class="glist">${body}</div></div>`;
   return `<details class="ublock"${U_OPEN===u.name?" open":""} data-uname="${esc(u.name)}"><summary class="row"><span class="avatar">${esc(initials(u.name))}</span><div class="rt"><b>${esc(u.name)}</b><span>Mikva temperature by text</span></div><span class="utag txt">Text only</span><span class="chev"></span></summary>
     <div class="ubody">
@@ -5090,16 +5102,17 @@ const NU_NOTE=`<div class="nu-note">${ico("check")}<span>The password goes strai
 function openNewUser(){
   $("#nuBody").innerHTML=`<div class="nu-f">
     <label>Name<input id="nuName" placeholder="First and last name" autocomplete="off"></label>
-    <label>What they can do<select id="nuRole"><option value="Restricted">Only what I choose</option><option value="Super admin">Everything (super admin)</option><option value="mikva">Mikva temperature by text only</option></select></label>
+    <label>What they can do<select id="nuRole"><option value="Restricted">Only what I choose</option><option value="Super admin">Everything (super admin)</option><option value="mikva">Mikva temperature by text only</option><option value="hvac">Mikva HVAC contractor (own web address)</option></select></label>
     <div class="nu-login"><label>Username<input id="nuUser" autocomplete="off" spellcheck="false" placeholder="Filled in from the name"></label>
     <label>Starting password${pwField("nuPw")}</label></div>
-    <div class="two"><label class="nu-login">Email<input id="nuEmail" inputmode="email" autocomplete="off" placeholder="For the sign-in code"></label>
+    <div class="two"><label class="nu-login nu-mail">Email<input id="nuEmail" inputmode="email" autocomplete="off" placeholder="For the sign-in code"></label>
     <label>Mobile<input id="nuPhone" inputmode="tel" autocomplete="off" placeholder="Optional, for texts"></label></div>
     <div class="nu-note nu-login">${ico("check")}<span>When you save, Shul Manager creates the login, emails a welcome with the sign-in link, then texts the password to their mobile. The password is never saved or emailed.</span></div>
+    <div class="nu-note" id="nuHvNote" hidden>${ico("check")}<span>They sign in on their own web address with a code sent to their email, and see only the mikva HVAC units: readings, compressors, settings, changes and the report. No Home Assistant login is made, and they can't open Shul Manager or anything else.</span></div>
     <div class="nu-note" id="nuTextNote" hidden>${ico("check")}<span>When you save, they get a welcome text with short instructions. Any text they send to the shul's number gets each pool's temperature and whether it's ready. No sign-in is made, and they can't open Shul Manager or change anything.</span></div></div>`;
   openModal("mNewU");$("#nuName").focus()}
-document.addEventListener("change",ev=>{if(ev.target.id!=="nuRole")return;const t=ev.target.value==="mikva";
-  document.querySelectorAll("#nuBody .nu-login").forEach(el=>el.hidden=t);$("#nuTextNote").hidden=!t;$("#nuPhone").placeholder=t?"Their mobile, needed":"Optional, for texts"});
+document.addEventListener("change",ev=>{if(ev.target.id!=="nuRole")return;const t=ev.target.value==="mikva",hv=ev.target.value==="hvac";
+  document.querySelectorAll("#nuBody .nu-login").forEach(el=>el.hidden=t||(hv&&!el.classList.contains("nu-mail")));$("#nuTextNote").hidden=!t;$("#nuHvNote").hidden=!hv;$("#nuPhone").placeholder=t?"Their mobile, needed":"Optional, for texts";$("#nuEmail").placeholder=hv?"Needed, for the sign-in code":"For the sign-in code"});
 document.addEventListener("input",ev=>{if(ev.target.id==="nuName"){const u=$("#nuUser");if(!u.dataset.touched)u.value=loginName(ev.target.value)}if(ev.target.id==="nuUser")ev.target.dataset.touched="1"});
 document.addEventListener("click",ev=>{const t=ev.target;
   const mp=t.closest("[data-mkpw]");if(mp){$("#"+mp.dataset.mkpw).value=makePw();return}
@@ -5109,6 +5122,9 @@ document.addEventListener("click",ev=>{const t=ev.target;
     if($("#nuRole").value==="mikva"){const ph=$("#nuPhone").value.trim();if(ph.replace(/\D/g,"").length<10){toast("Add their mobile number. That's how they ask.");$("#nuPhone").focus();return}
       const u={name:n,role:"Restricted",textOnly:"mikva",login:false,phone:ph,perm:{},sched:"none",can:{},added:Date.now()};ud().push(u);U_OPEN=n;closeModal("mNewU");
       uchg(`Added ${n}, mikva temperature by text only`,true);toast(`${n} is added. Tap Save changes. They can text the shul's number for the mikva temperature.`);return}
+    if($("#nuRole").value==="hvac"){const em=$("#nuEmail").value.trim();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){toast("Add their email. That's how they sign in.");$("#nuEmail").focus();return}
+      const u={name:n,role:"Restricted",textOnly:"hvac",login:false,email:em,phone:$("#nuPhone").value.trim(),perm:{},sched:"none",can:{ahuWrite:true},added:Date.now()};ud().push(u);U_OPEN=n;closeModal("mNewU");
+      uchg(`Added ${n}, mikva HVAC contractor`,true);toast(`${n} is added. Tap Save changes, then send them the contractor web address.`);return}
     if(pw.length<8){toast("Pick a starting password of at least 8 characters.");$("#nuPw").focus();return}
     const r=$("#nuRole").value,u=r==="Restricted"?{name:n,role:"Restricted",perm:{},sched:"none",can:{rules:false,override:false,events:false,rabbi:false},added:Date.now()}:{name:n,role:"Super admin",added:Date.now()};
     u.login=un||loginName(n);u.email=$("#nuEmail").value.trim();u.phone=$("#nuPhone").value.trim();ud().push(u);NEWPW.set(n,pw);U_OPEN=n;closeModal("mNewU");uchg(`Added user ${n} with the username ${u.login}`,true);toast(`${n} is added. Tap Save changes to create the login and send the welcome.`);return}
@@ -5129,6 +5145,7 @@ document.addEventListener("input",ev=>{if(ev.target.id==="wmPw")renderWelMsg()})
 function wmPreview(){const u=S.users.find(x=>x.role==="Restricted")||S.users[0]||{name:"Moshe Klein"};const login=u.login||loginName(u.name);const m=welcomeEmail({...u,name:"Moshe Klein",email:"moshe@example.com"},"moshe.klein",S.me);
   $("#wmFrame").srcdoc=`<!doctype html><meta charset="utf-8"><body style="margin:0">${m.html}</body>`;$("#wmSms").textContent=fillMsg(MSGS().pwText,{name:"Moshe Klein"},"moshe.klein").replace(/\{password\}/g,"Cedar-Maple-4821");$("#wmPrevBox").hidden=false}
 document.addEventListener("click",ev=>{if(ev.target.closest("#wmPrev"))wmPreview();if(ev.target.closest("#wmReset")){S.msgs={};commit("Put the welcome messages back to the original wording");renderWelMsg();if(!$("#wmPrevBox").hidden)wmPreview()}});
+document.addEventListener("change",ev=>{const t=ev.target;if(!t.dataset||t.dataset.uahw===undefined)return;const u=ud()[+t.dataset.uahw];u.can={...(u.can||{}),ahuWrite:t.checked};uchg(`${u.name} ${t.checked?"can":"can't"} change the air handler's settings`)});
 document.addEventListener("change",ev=>{const t=ev.target;if(!t.dataset||t.dataset.umt===undefined)return;const u=ud()[+t.dataset.umt];u.mtAlert=t.checked;uchg(`${t.checked?"Turned on":"Turned off"} mikva temperature alerts for ${u.name}`)});
 let PW_U=null,U_OPEN=null;const NEWPW=new Map();
 document.addEventListener("toggle",ev=>{const d=ev.target;if(d.classList&&d.classList.contains("ublock")){if(d.open){U_OPEN=d.dataset.uname;document.querySelectorAll("details.ublock[open]").forEach(x=>{if(x!==d)x.open=false})}else if(U_OPEN===d.dataset.uname)U_OPEN=null}},true);
@@ -5519,7 +5536,7 @@ function ahuHtml(){ahuLoad();const a=AHU;
 // ---- the air handler's readings log (super admin): every value, mark and compare, names ----
 let AHUV="card",AHR=null,AHR_F="moving",AHR_ED=null,AHR_BUSY=false;
 const AHR_K={h:"Register",i:"Input",c:"Coil",d:"Status"};
-function ahuMore(){return isAdmin()?`<button type="button" class="btn ahr-open" data-ahropen>Check all readings</button>`:""}
+function ahuMore(){return isAdmin()?`<a class="btn pri ahr-open ahu-full" href="hvac" data-ahufull>Settings, compressors, changes and report</a><button type="button" class="btn ahr-open" data-ahropen>Check all readings</button>`:""}
 function ahrDemo(){const t=Date.now();return {configured:true,since:t-3*864e5,at:t,mark:null,regs:[
   {k:"h",a:100,v:585,min:412,max:731,n:880,name:"Supply air",known:true,ok:false,also:[200,206,300]},
   {k:"h",a:417,v:724,min:640,max:781,n:510,name:"Return air",known:true,ok:true,also:[491,497]},

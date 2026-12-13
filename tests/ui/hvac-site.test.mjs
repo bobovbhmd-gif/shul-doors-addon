@@ -1,0 +1,205 @@
+// 0.7.2: the HVAC contractor's own page. The real server, a pretend air handler, and a pretend
+// Cloudflare sign-in. The contractor reaches the mikva HVAC page and nothing else; super admins
+// open the same page inside Shul Manager. On a phone: Now, compressors, settings (Advanced tucked
+// away and confirmed twice), changes, the report. Screenshots land in tests/screens/.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn, execSync } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import { APP, baseState, freePorts } from "../helpers.mjs";
+import { fakeHa } from "../fakes/ha.mjs";
+
+const require = createRequire(import.meta.url);
+function playwright() {
+  try { return require("playwright"); } catch { /* not installed here */ }
+  return createRequire(path.join(execSync("npm root -g").toString().trim(), "noop.js"))("playwright");
+}
+const { chromium } = playwright();
+const here = path.dirname(fileURLToPath(import.meta.url));
+const SHOTS = path.join(here, "..", "screens");
+const fake = path.join(here, "..", "fakes", "ahu-device.cjs");
+
+// a pretend Cloudflare team: its public key, and sign-ins made with its private key
+const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+const JWK = { ...publicKey.export({ format: "jwk" }), kid: "k1", alg: "RS256" };
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+function token(email, over = {}) {
+  const h = b64({ alg: "RS256", kid: "k1" }), p = b64({ aud: ["AUD1"], email, iss: "https://shul.cloudflareaccess.com", exp: Math.floor(Date.now() / 1000) + 3600, ...over });
+  return `${h}.${p}.${crypto.sign("RSA-SHA256", Buffer.from(h + "." + p), privateKey).toString("base64url")}`;
+}
+
+let ha, srv, unit, certs, browser, port, outPort, data, out = "";
+before(async () => {
+  ha = await fakeHa();
+  let unitPort, certPort; [port, outPort, unitPort, certPort] = await freePorts(4);
+  unit = spawn(process.execPath, [fake, String(unitPort)]);
+  await new Promise((r) => unit.stdout.once("data", r));
+  certs = http.createServer((q, s) => { s.writeHead(200, { "content-type": "application/json" }); s.end(JSON.stringify({ keys: [JWK] })); }).listen(certPort, "127.0.0.1");
+  data = fs.mkdtempSync(path.join(os.tmpdir(), "sd-hvac-"));
+  const st = baseState();
+  st.users = [{ name: "Tester", role: "Super admin", email: "tester@example.com" },
+    { name: "Gabbai", role: "Restricted", email: "gabbai@example.com", perm: {}, sched: "none", can: {} },
+    { name: "Joe Contractor", role: "Restricted", textOnly: "hvac", login: false, email: "joe@example.com", perm: {}, sched: "none", can: { ahuWrite: true } },
+    { name: "Sam Viewer", role: "Restricted", textOnly: "hvac", login: false, email: "sam@example.com", perm: {}, sched: "none", can: { ahuWrite: false } }];
+  fs.writeFileSync(path.join(data, "state.json"), JSON.stringify(st));
+  fs.writeFileSync(path.join(data, "options.json"), JSON.stringify({ mode: "practice", ahu_host: "127.0.0.1", ahu_port: unitPort, contractor_access_team: "shul", contractor_access_aud: "AUD1" }));
+  // a made up readings log for the report (yesterday and today, the unit on 6:00 to 9:00)
+  fs.mkdirSync(path.join(data, "ahulog"), { recursive: true });
+  const time = createRequire(path.join(APP, "server.js"))("./lib/time.js");
+  for (const date of [time.localDate(Date.now() - 864e5)]) {
+    const lines = [];
+    for (let m = 5 * 60; m <= 10 * 60; m += 2) { const t = time.localToUtc(date, m), on = m >= 360 && m < 540; const h = { 417: on ? 720 : 760, 434: 300, 100: on ? 560 : 700, 442: 400, 481: on ? 3 : 5, 596: on ? 900 : 0, 485: 730, 486: 650, 1007: on ? 744 : 0, 1003: 1010, 1002: on ? 3100 : 1200 };
+      lines.push(JSON.stringify(lines.length ? { t, h } : { t, full: true, h, i: {}, c: {}, d: {} })); }
+    fs.writeFileSync(path.join(data, "ahulog", `${date}.jsonl`), lines.join("\n") + "\n");
+  }
+  srv = spawn(process.execPath, ["server.js"], { cwd: APP, env: { ...process.env, SD_DATA: data, SD_PORT: String(port), SD_TEXT_PORT: String(outPort), SD_ANY_IP: "1", SD_HVAC_DEV_EMAIL: "",
+    SD_CF_CERTS_URL: `http://127.0.0.1:${certPort}/certs`, SD_AHU_LOG_MS: "3600000", SD_HA_URL: `http://127.0.0.1:${ha.port}/api`, SD_HA_TOKEN: "x", SD_HA_WS: "" } });
+  srv.stdout.on("data", (d) => { out += d; }); srv.stderr.on("data", (d) => { out += d; });
+  for (let i = 0; i < 100 && !/texts from Twilio on port/.test(out); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.match(out, /texts from Twilio on port/, "server did not start:\n" + out);
+  browser = await chromium.launch();
+  fs.mkdirSync(SHOTS, { recursive: true });
+});
+after(async () => { await browser?.close(); srv?.kill(); unit?.kill(); certs?.close(); ha?.close(); if (data) fs.rmSync(data, { recursive: true, force: true }); });
+
+const outside = (p, { email, tok, method = "GET", body } = {}) => fetch(`http://127.0.0.1:${outPort}${p}`, { method, headers: { ...(email || tok ? { "cf-access-jwt-assertion": tok || token(email) } : {}), ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+const inside = (p, who, opts = {}) => fetch(`http://127.0.0.1:${port}${p}`, { ...opts, headers: { "x-remote-user-name": who, ...(opts.headers || {}) } });
+
+test("the contractor's address lets in only HVAC contractors and super admins, and reaches nothing else", async () => {
+  let r = await outside("/");
+  assert.equal(r.status, 403); assert.match(await r.text(), /Not signed in/);
+  r = await outside("/", { tok: token("joe@example.com", { aud: ["SOMEONE ELSE"] }) });
+  assert.equal(r.status, 403); assert.match(await r.text(), /another page/);
+  r = await outside("/", { email: "stranger@example.com" });
+  assert.equal(r.status, 403); assert.match(await r.text(), /You're not added/);
+  r = await outside("/", { email: "joe@example.com" });
+  assert.equal(r.status, 200); const html = await r.text();
+  assert.match(html, /<title>Mikva HVAC<\/title>/); assert.match(html, /"name":"Joe Contractor","write":true,"outside":true/);
+  assert.equal((await outside("/", { email: "TESTER@example.com" })).status, 200);   // a super admin may look too
+  assert.equal((await outside("/", { email: "gabbai@example.com" })).status, 403);   // other Shul Manager users may not
+  // nothing else in Shul Manager, signed in or not
+  for (const [p, m] of [["/api/state", "GET"], ["/api/doors", "GET"], ["/api/ahu/regs", "GET"], ["/api/ahu/clock", "POST"], ["/api/ahu/clockauto", "POST"], ["/api/ahu/checked", "POST"], ["/api/ahu/setpoint", "POST"], ["/api/chats", "GET"], ["/hvac", "GET"]]) {
+    const x = await outside(p, { email: "joe@example.com", method: m, body: m === "POST" ? {} : undefined });
+    assert.equal(x.status, 404, p);
+  }
+  assert.equal((await outside("/api/ahu/settings")).status, 403);
+  // the Twilio address still only takes Twilio's posts
+  assert.equal((await outside("/twilio/sms/x")).status, 403);
+});
+
+test("the contractor reads everything and changes a setting; a view only contractor can't", async () => {
+  const a = await (await outside("/api/ahu", { email: "joe@example.com" })).json();
+  assert.equal(a.ok, true); assert.equal(a.circuits[0].dischargePsi, 310);
+  const v = await (await outside("/api/ahu/values", { email: "joe@example.com" })).json();
+  assert.ok(v.regs.length > 10);
+  const s = await (await outside("/api/ahu/settings", { email: "joe@example.com" })).json();
+  assert.equal(s.write, true); assert.equal(s.list.find((x) => x.key === "saFan").value, 90);
+  let r = await outside("/api/ahu/setting", { email: "joe@example.com", method: "POST", body: { key: "saFan", value: 85 } });
+  assert.equal(r.status, 200); assert.equal((await r.json()).after, 85);
+  r = await outside("/api/ahu/setting", { email: "joe@example.com", method: "POST", body: { key: "raHtg", value: 72 } });
+  assert.equal(r.status, 400); assert.match((await r.json()).error, /at least 2° below/);
+  r = await outside("/api/ahu/setting", { email: "sam@example.com", method: "POST", body: { key: "saFan", value: 80 } });
+  assert.equal(r.status, 403);
+  assert.equal((await (await outside("/api/ahu/settings", { email: "sam@example.com" })).json()).write, false);
+  const c = await (await outside("/api/ahu/changes", { email: "joe@example.com" })).json();
+  assert.deepEqual(c.list.map((x) => [x.name, x.fromText, x.toText, x.by, x.where]), [["Supply fan speed", "90%", "85%", "Joe Contractor", "Contractor page"]]);
+  const csv = await (await outside(`/api/ahu/report.csv?from=2026-12-01&to=2026-12-01`, { email: "joe@example.com" })).text();
+  assert.match(csv, /^Time,Room °F/);
+});
+
+test("inside Shul Manager: a contractor has no sign-in, and the same page is for super admins only", async () => {
+  let r = await inside("/", "Joe Contractor");
+  assert.match(await r.text(), /You're not added yet/);
+  assert.equal((await inside("/api/state", "Joe Contractor")).status, 403);
+  r = await inside("/hvac", "Tester");
+  assert.equal(r.status, 200); assert.match(await r.text(), /"outside":false/);
+  assert.equal((await inside("/hvac", "Gabbai")).status, 403);
+  assert.equal((await inside("/api/ahu/settings", "Gabbai")).status, 403);
+  // a super admin's change from Shul Manager is logged with their name
+  r = await inside("/api/ahu/setting", "Tester", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: "fanDelay", value: 95 }) });
+  assert.equal(r.status, 200);
+  const c = await (await inside("/api/ahu/changes", "Tester")).json();
+  assert.deepEqual([c.list[0].name, c.list[0].by, c.list[0].where], ["Fan start delay", "Tester", "Shul Manager"]);
+});
+
+test("the contractor's page on a phone: Now, compressors, settings with Advanced tucked away, changes, report", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.route(`http://127.0.0.1:${outPort}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "cf-access-jwt-assertion": token("joe@example.com") } }));
+  const dialogs = []; page.on("dialog", (d) => { dialogs.push(d.message()); d.accept(); });
+  await page.goto(`http://127.0.0.1:${outPort}/`);
+  await page.waitForSelector(".big");
+  assert.equal(await page.locator("#back").isVisible(), false, "no way back into Shul Manager from the contractor's page");
+  assert.match(await page.locator("#main").innerText(), /Cooling[\s\S]*72\.4°[\s\S]*Fans and dampers[\s\S]*Supply fan/i);
+  await page.screenshot({ path: path.join(SHOTS, "contractor-now.png"), fullPage: true });
+  await page.click('[data-tab="comp"]');
+  await page.waitForSelector("text=Compressor 1");
+  assert.match(await page.locator("#main").innerText(), /Discharge pressure\s+310 psi/);
+  await page.click('[data-tab="set"]');
+  await page.waitForSelector('[data-edit="raClg"]');
+  // the temperatures are up front; the rest are closed under Advanced
+  assert.equal(await page.locator('[data-edit="raClg"]').isVisible(), true);
+  assert.equal(await page.locator('[data-edit="oaPos"]').isVisible(), false);
+  await page.screenshot({ path: path.join(SHOTS, "contractor-settings.png"), fullPage: true });
+  await page.click(".adv>summary");
+  await page.click('[data-edit="saFan"]');
+  await page.click('[data-st="-1"]');
+  assert.equal(await page.locator("#edv").inputValue(), "80");
+  assert.equal(await page.locator("[data-save]").isDisabled(), true, "an advanced change needs the second confirm");
+  await page.check("[data-ack]");
+  assert.equal(await page.locator("[data-save]").isDisabled(), false);
+  await page.locator(".sheet").screenshot({ path: path.join(SHOTS, "contractor-advanced-change.png") });
+  await page.click("[data-save]");
+  await page.waitForSelector(".toast");
+  assert.match(await page.locator(".toast").innerText(), /Supply fan speed: 80% on the unit now/);
+  assert.match(dialogs.at(-1), /from 85% to 80%/);
+  // a temperature: no second confirm
+  await page.click('[data-edit="raClg"]');
+  await page.click('[data-st="-1"]');
+  assert.equal(await page.locator("#edv").inputValue(), "72.5");
+  assert.equal(await page.locator("[data-ack]").count(), 0);
+  await page.click("[data-close]");
+  await page.click('[data-tab="chg"]');
+  await page.waitForSelector(".chg");
+  assert.match(await page.locator("#main").innerText(), /Supply fan speed: 85% to 80%[\s\S]*Joe Contractor, Contractor page/);
+  await page.click('[data-tab="rep"]');
+  await page.click('[data-q="6"]');
+  await page.click("[data-mkrep]");
+  await page.waitForSelector(".dsum h4");
+  const rep = await page.locator("#rep").innerText();
+  assert.match(rep, /Air handler report/);
+  assert.match(rep, /6:00 AM to 9:00 AM/);
+  assert.match(rep, /3 h running/);
+  await page.screenshot({ path: path.join(SHOTS, "contractor-report.png"), fullPage: true });
+  await page.click('[data-tab="now"]'); await page.click("[data-values]"); await page.waitForSelector(".search");
+  await page.fill(".search", "compressor 1: discharge");
+  assert.match(await page.locator("#main").innerText(), /Compressor 1: Discharge pressure/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("inside Shul Manager the air handler card opens the same page, with a way back", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.waitForFunction(() => typeof showTab === "function");
+  await page.evaluate(() => showTab("mair"));
+  await page.click("[data-ahufull]");
+  await page.waitForSelector(".big");
+  assert.equal(await page.locator("#back").isVisible(), true);
+  await page.click('[data-tab="set"]'); await page.click('[data-edit="roomClg"]');
+  assert.equal(await page.locator("[data-checked]").count(), 1, "a super admin can mark a setting checked on the unit's screen");
+  await page.click("[data-close]");
+  await page.click("#back");
+  await page.waitForFunction(() => typeof showTab === "function");
+  assert.deepEqual(errors, []);
+  await page.close();
+});

@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f3f4f7">
+<title>Mikva HVAC</title>
+<style>
+:root{--bg:#f3f4f7;--surface:#fff;--surface2:#e9ecf2;--line:#d9dee7;--fg:#1b2333;--muted:#5d6779;--accent:#2a4a8a;--accent-fg:#fff;
+  --ok:#1f7a4d;--ok-soft:#dff1e7;--warn:#9a5b00;--warn-soft:#fbecd2;--bad:#8a2b2b;--bad-soft:#f7e1e1;--cool:#1d5fa8;--cool-soft:#e1ecf9;--heat:#b4561a;--heat-soft:#fbe8dc;--dry:#16796f;--dry-soft:#dcf1ee;
+  --f:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#11151d;--surface:#181e29;--surface2:#222a38;--line:#2e3848;--fg:#e6e9ef;--muted:#9aa4b5;--accent:#7f9fe0;--accent-fg:#0f1420;
+  --ok:#6fd0a0;--ok-soft:#1c3328;--warn:#e8b35c;--warn-soft:#3a2d17;--bad:#ec8f8f;--bad-soft:#3a2020;--cool:#8cb8f0;--cool-soft:#1b2a40;--heat:#f0a070;--heat-soft:#3a2618;--dry:#6fd0c4;--dry-soft:#16302d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11151d;--surface:#181e29;--surface2:#222a38;--line:#2e3848;--fg:#e6e9ef;--muted:#9aa4b5;--accent:#7f9fe0;--accent-fg:#0f1420;
+  --ok:#6fd0a0;--ok-soft:#1c3328;--warn:#e8b35c;--warn-soft:#3a2d17;--bad:#ec8f8f;--bad-soft:#3a2020;--cool:#8cb8f0;--cool-soft:#1b2a40;--heat:#f0a070;--heat-soft:#3a2618;--dry:#6fd0c4;--dry-soft:#16302d;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:16px/1.4 var(--f);-webkit-text-size-adjust:100%;padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}
+header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:calc(10px + env(safe-area-inset-top)) 16px 8px;border-bottom:1px solid var(--line)}
+.trow{display:flex;align-items:center;gap:10px}
+.back{color:var(--accent);text-decoration:none;font-weight:500;white-space:nowrap;padding:2px 0 6px;display:inline-flex;align-items:center}
+.back[hidden]{display:none}
+.trow h1{font-size:22px;margin:0;flex:1;letter-spacing:-.01em;white-space:nowrap}
+.who{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.units{display:flex;gap:8px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
+.units::-webkit-scrollbar{display:none}
+.unit{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:14px;white-space:nowrap}
+.unit.on{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:600}
+.unit[disabled]{opacity:.55}
+main{max-width:640px;margin:0 auto;padding:14px 16px}
+h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:22px 4px 8px;font-weight:600}
+h2:first-child{margin-top:4px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:50px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .k{flex:1;min-width:0}
+.row .k b{display:block;font-weight:500}
+.row .k span{display:block;font-size:13px;color:var(--muted)}
+.row .k span.tag{display:inline-block;font-size:11px;color:var(--warn)}
+.row .v{font-family:var(--mono);font-size:16px;white-space:nowrap;text-align:right}
+button.row{width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer}
+button.row:first-child{border-top:0}
+button.row:active{background:var(--surface2)}
+.chev{width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);flex:none;margin-left:2px}
+.hero{padding:16px 14px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font-size:14px;font-weight:600;background:var(--surface2);color:var(--muted)}
+.pill.cool{background:var(--cool-soft);color:var(--cool)}.pill.heat{background:var(--heat-soft);color:var(--heat)}.pill.dry{background:var(--dry-soft);color:var(--dry)}.pill.fan{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}.pill.bad{background:var(--bad-soft);color:var(--bad)}.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.big{font-size:52px;font-weight:300;letter-spacing:-.03em;line-height:1;margin:10px 0 4px;font-variant-numeric:tabular-nums}
+.big small{font-size:18px;color:var(--muted);font-weight:400;letter-spacing:0;margin-left:6px}
+.sub{color:var(--muted);font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}
+.tile{background:var(--surface);padding:10px 14px;min-width:0}
+.tile .l{font-size:12px;color:var(--muted)}
+.tile .n{font-family:var(--mono);font-size:19px;margin-top:2px}
+.tag{display:inline-block;font-size:11px;font-weight:600;border-radius:5px;padding:1px 6px;background:var(--warn-soft);color:var(--warn);vertical-align:middle;margin-left:4px;white-space:nowrap}
+.note{font-size:13px;color:var(--muted);margin:8px 4px 0}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:500;min-height:44px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.wide{width:100%}
+.btn[disabled]{opacity:.45;cursor:default}
+.lnk{background:none;border:0;color:var(--accent);padding:10px 4px;cursor:pointer;font-weight:500;min-height:44px}
+.err{background:var(--bad-soft);color:var(--bad);border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
+.warnbox{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:12px 14px;font-size:14px;margin:0 0 10px}
+.adv{margin-top:12px}
+.adv>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:14px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);font-weight:500;min-height:50px}
+.adv>summary::-webkit-details-marker{display:none}
+.adv[open]>summary{margin-bottom:10px}
+.adv>summary .chev{transform:rotate(45deg);margin-left:auto}
+.adv[open]>summary .chev{transform:rotate(-135deg)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{border:0;background:none;padding:8px 2px 9px;font-size:11px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;min-height:56px}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button.on{color:var(--accent);font-weight:600}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.sheet h3{margin:0;font-size:19px}
+.sheet .u{font-size:13px;color:var(--muted);margin-top:2px}
+.step{display:flex;align-items:center;justify-content:center;gap:12px;margin:18px 0 6px}
+.step button{width:56px;height:56px;border-radius:50%;border:1px solid var(--line);background:var(--surface2);font-size:26px;cursor:pointer;flex:none}
+.step input{width:130px;text-align:center;font-size:34px;font-family:var(--mono);border:1px solid var(--line);border-radius:12px;padding:8px 4px;background:var(--bg)}
+.lim{text-align:center;font-size:13px;color:var(--muted)}
+.was{text-align:center;font-size:14px;color:var(--muted);margin-top:4px}
+.choices{display:grid;gap:8px;margin:16px 0}
+.choices button{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px;font-weight:500;min-height:48px;cursor:pointer}
+.choices button.on{border-color:var(--accent);background:var(--accent);color:var(--accent-fg)}
+.ack{display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;font-size:14px}
+.ack input{width:22px;height:22px;flex:none;margin:0}
+.sbtns{display:flex;gap:10px;margin-top:14px}
+.sbtns .btn{flex:1}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:30;background:var(--fg);color:var(--bg);border-radius:12px;padding:12px 14px;font-size:14px;max-width:520px;margin:0 auto;box-shadow:0 6px 24px rgba(0,0,0,.2)}
+.day{font-size:13px;font-weight:600;color:var(--muted);margin:16px 4px 6px}
+.chg .k b{font-weight:500}
+.search{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);margin-bottom:10px;min-height:44px}
+.dates{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px}
+.dates label{font-size:13px;color:var(--muted);display:grid;gap:4px}
+.dates input{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:var(--bg);min-height:44px;width:100%}
+.quick{display:flex;gap:8px;flex-wrap:wrap;padding:0 14px 12px}
+.quick button{border:1px solid var(--line);background:var(--surface2);border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer;min-height:36px}
+.rbtns{display:grid;gap:10px;padding:0 14px 14px}
+/* the report */
+#rep{margin-top:18px}
+.rhead{padding:14px}
+.rhead h3{margin:0;font-size:20px}
+.rhead .m{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5}
+.dsum{padding:12px 14px;border-top:1px solid var(--line)}
+.dsum h4{margin:0 0 6px;font-size:15px}
+.dsum dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font-size:14px}
+.dsum dt{color:var(--muted)}
+.dsum dd{margin:0;font-variant-numeric:tabular-nums}
+.tbl{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;width:100%}
+th,td{padding:6px 8px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--muted);background:var(--surface2);position:sticky;top:0}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface)}
+th:first-child{background:var(--surface2)}
+details.rday>summary{cursor:pointer;padding:12px 14px;border-top:1px solid var(--line);font-weight:500;list-style:none;display:flex;align-items:center;gap:8px}
+details.rday>summary::-webkit-details-marker{display:none}
+details.rday>summary .chev{transform:rotate(45deg);margin-left:auto}
+details.rday[open]>summary .chev{transform:rotate(-135deg)}
+.sk{color:var(--muted);text-align:center;padding:24px}
+@media print{
+  body{background:#fff;color:#000;padding:0;font-size:11px}
+  header.top,nav.tabs,.noprint,.toast{display:none!important}
+  main{max-width:none;padding:0}
+  .card{border:0;border-radius:0}
+  #rep{margin:0}
+  details.rday>summary .chev{display:none}
+  .tbl{overflow:visible}
+  table{font-size:9.5px}
+  th,td{padding:2px 4px}
+  th{position:static}
+  th:first-child,td:first-child{position:static}
+  .dsum{break-inside:avoid}
+  .rsec{break-before:page}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="back" id="back" href="./" hidden>‹ Shul Manager</a>
+  <div class="trow"><h1>Mikva HVAC</h1><span class="who" id="who"></span></div>
+  <div class="units" id="units"></div>
+</header>
+<main id="main"><div class="sk">Loading…</div></main>
+<nav class="tabs" id="tabs"></nav>
+<script>
+"use strict";
+const HV=window.__HV||{name:"",write:false,outside:false,unit:{name:"Mikva air handler",tag:"AHU-2B"}};
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const TZ="America/New_York";
+const fmtT=t=>new Date(t).toLocaleTimeString("en-US",{timeZone:TZ,hour:"numeric",minute:"2-digit"});
+const fmtD=t=>new Date(t).toLocaleDateString("en-US",{timeZone:TZ,weekday:"short",month:"short",day:"numeric"});
+const fmtDT=t=>fmtD(t)+", "+fmtT(t);
+const nyDate=(t=Date.now())=>new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"}).format(t);
+const addDays=(d,n)=>{const t=new Date(d+"T12:00:00Z");t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)};
+const dLong=d=>new Date(d+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"UTC",weekday:"long",month:"long",day:"numeric",year:"numeric"});
+const deg=x=>x==null?"·":Number(x).toFixed(1)+"°";
+const pc=x=>x==null?"·":Math.round(x)+"%";
+const psi=x=>x==null?"·":Math.round(x)+" psi";
+const num=x=>x==null?"·":String(Math.round(x*10)/10);
+async function api(path,body){
+  const r=await fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{cache:"no-store"});
+  let j={};try{j=await r.json()}catch{}
+  if(!r.ok&&!j.error)j.error="The box answered "+r.status+".";
+  return j;
+}
+let toastT=null;
+function toast(t){let el=$(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.appendChild(el)}el.textContent=t;clearTimeout(toastT);toastT=setTimeout(()=>el.remove(),4200)}
+
+// ---------- the frame ----------
+const ICONS={
+  now:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 1 0-4 0v10.8a4 4 0 1 0 4 0Z"/></svg>',
+  comp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 12 8 8M12 4v2M20 12h-2M12 20v-2M4 12h2"/></svg>',
+  set:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+  chg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  rep:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg>'};
+const TABS=[["now","Now"],["comp","Compressors"],["set","Settings"],["chg","Changes"],["rep","Report"]];
+let TAB="now";try{const t=sessionStorage.getItem("hvtab");if(TABS.some(x=>x[0]===t))TAB=t}catch{}
+function frame(){
+  $("#back").hidden=!!HV.outside;
+  $("#who").textContent=HV.name||"";
+  $("#units").innerHTML=`<button class="unit on" type="button" aria-pressed="true">${esc(HV.unit.name)}${HV.unit.tag?" · "+esc(HV.unit.tag):""}</button><button class="unit" type="button" disabled title="Not on the network yet">Gas unit · RTU-C1 (not connected yet)</button>`;
+  $("#tabs").innerHTML=TABS.map(([k,l])=>`<button type="button" data-tab="${k}" class="${k===TAB?"on":""}" aria-current="${k===TAB?"page":"false"}">${ICONS[k]}<span>${l}</span></button>`).join("");
+}
+function go(t){TAB=t;VIEW="";try{sessionStorage.setItem("hvtab",t)}catch{}frame();render();window.scrollTo(0,0)}
+let VIEW="";   // "values": every value, under Now
+
+// ---------- Now ----------
+let NOW=null,NOW_AT=0;
+async function loadNow(){NOW=await api("api/ahu");NOW_AT=Date.now();}
+const STCLS={1:"fan",2:"heat",3:"cool",4:"dry",5:""};
+function clockLine(a){
+  if(a.clockOff==null)return "";
+  const m=Math.abs(a.clockOff);
+  if(m<=5)return `<div class="row"><span class="k"><b>Unit clock</b><span>Runs the unit's own on and off times</span></span><span class="pill ok">Right</span></div>`;
+  const h=Math.floor(m/60),mi=m%60,txt=[h?h+" h":"",mi?mi+" min":""].filter(Boolean).join(" ")+(a.clockOff>0?" ahead":" behind");
+  return `<div class="row"><span class="k"><b>Unit clock</b><span>Wrong, so it turns on and off at the wrong times</span></span><span class="pill bad">${txt}</span></div>`;
+}
+function nowHtml(){
+  const a=NOW;
+  if(!a)return `<div class="sk">Loading…</div>`;
+  if(!a.ok)return `<div class="err">${esc(a.error||"The unit didn't answer.")}</div><button class="btn wide" type="button" data-refresh>Try again</button>`;
+  const st=a.statusText||"Unknown",cl=STCLS[a.status]||"";
+  const bands=(a.bands||[]).map(b=>`${b.on?"On":"Off"} at ${((b.hour%12)||12)}:${String(b.min).padStart(2,"0")} ${b.hour<12?"AM":"PM"}`);
+  const circ=(a.circuits||[]).map(c=>`Compressor ${c.n}: ${c.running?"running "+pc(c.speed):"stopped"}`).join(" · ");
+  return `<h2>${esc(HV.unit.name)}</h2>
+  <div class="card"><div class="hero">
+    <span class="pill ${cl}">${esc(st)}</span>
+    <div class="big">${deg(a.returnAir)}<small>room</small></div>
+    <div class="sub">${a.roomHeatTarget!=null&&a.roomTarget!=null?`Keeps the room between ${deg(a.roomHeatTarget)} and ${deg(a.roomTarget)}`:""}${a.roomRH!=null?` · Humidity ${pc(a.roomRH)}`:""}</div>
+    ${circ?`<div class="sub" style="margin-top:4px">${esc(circ)}</div>`:""}
+  </div></div>
+  <h2>Air</h2>
+  <div class="card grid">
+    ${[["Room",deg(a.returnAir)],["Room humidity",pc(a.roomRH)],["Room dew point",deg(a.roomDew)],["Supply air",deg(a.supplyAir)],["Air after the coil",deg(a.afterCoil)],["Outside",deg(a.outside)],["Outside humidity",pc(a.outsideRH)],["Outside dew point",deg(a.outsideDew)]].map(([l,n])=>`<div class="tile"><div class="l">${l}</div><div class="n">${n}</div></div>`).join("")}
+  </div>
+  <h2>Fans and dampers</h2>
+  <div class="card">
+    <div class="row"><span class="k"><b>Supply fan</b></span><span class="v">${pc(a.fan)}</span></div>
+    <div class="row"><span class="k"><b>Return air damper</b></span><span class="v">${pc(a.raDamper)}</span></div>
+    <div class="row"><span class="k"><b>Fresh air damper</b><span>Likely; not yet checked on the unit's screen</span></span><span class="v">${pc(a.oaDamper)}</span></div>
+  </div>
+  <h2>Schedule and clock</h2>
+  <div class="card">
+    <div class="row"><span class="k"><b>The unit's own on and off times</b><span>${bands.length?esc(bands.join(", ")):"None set"}</span></span></div>
+    ${clockLine(a)}
+  </div>
+  <p class="note">Read ${fmtT(a.at||NOW_AT)}. Updates every 30 seconds.</p>
+  <div class="card" style="margin-top:14px"><button class="row" type="button" data-values><span class="k"><b>Every value</b><span>All the readings the controller shares, with names</span></span><span class="chev"></span></button></div>`;
+}
+// ---------- Every value ----------
+let VALS=null,VQ="";
+const SCALE=r=>r.k==="h"||r.k==="i";
+function valuesHtml(){
+  const head=`<button class="lnk" type="button" data-back>‹ Now</button><h2 style="margin-top:4px">Every value</h2>`;
+  if(!VALS)return head+`<div class="sk">Loading…</div>`;
+  if(VALS.error&&!(VALS.regs||[]).length)return head+`<div class="err">${esc(VALS.error)}</div>`;
+  const q=VQ.trim().toLowerCase();
+  const list=(VALS.regs||[]).filter(r=>!q||String(r.name||"").toLowerCase().includes(q)||String(r.a).includes(q));
+  const kind={h:"Register",i:"Input",c:"Coil",d:"Input bit"};
+  return head+`<input class="search" type="search" placeholder="Search, like fan or 1003" value="${esc(VQ)}" data-vq aria-label="Search the values">
+  <div class="card">${list.slice(0,400).map(r=>`<div class="row"><span class="k"><b>${r.name?esc(r.name):`<span style="color:var(--muted)">No name yet</span>`}</b><span>${kind[r.k]} ${r.a}${r.n?` · changed ${r.n} times, ${SCALE(r)?r.min/10+" to "+r.max/10:r.min+" to "+r.max}`:""}</span></span><span class="v">${SCALE(r)?r.v/10:r.v}</span></div>`).join("")||`<div class="row"><span class="k">Nothing matches.</span></div>`}</div>
+  <p class="note">Numbers are as the controller sends them, divided by 10 for registers. Read ${VALS.at?fmtT(VALS.at):""}.</p>`;
+}
+// ---------- Compressors ----------
+const CROWS=[["suctionPsi","Suction pressure",psi],["dischargePsi","Discharge pressure",psi],["suctionTemp","Suction temperature",deg],["dischargeTemp","Discharge temperature",deg],["superheat","Superheat",deg],["condensingTemp","Condensing temperature",deg],["condenserTemp","Condenser temperature",deg],["speed","Compressor speed",pc],["demand","Compressor demand",pc],["freq","Compressor frequency",num],["condFan","Condenser fan",pc],["eev","Expansion valve (EEV)",pc],["reheat","Reheat valve",pc]];
+function compHtml(){
+  const a=NOW;
+  if(!a)return `<div class="sk">Loading…</div>`;
+  if(!a.ok)return `<div class="err">${esc(a.error||"The unit didn't answer.")}</div>`;
+  if(!(a.circuits||[]).length)return `<div class="err">The unit didn't send the compressor readings.</div>`;
+  return a.circuits.map(c=>`<h2>Compressor ${c.n}</h2><div class="card">
+    <div class="row"><span class="k"><b>${c.running?"Running":"Stopped"}</b></span><span class="pill ${c.running?"cool":""}">${c.running?pc(c.speed):"Off"}</span></div>
+    ${CROWS.map(([k,l,f])=>`<div class="row"><span class="k"><b>${l}</b></span><span class="v">${f(c[k])}</span></div>`).join("")}
+  </div>`).join("")+`<p class="note">Names follow the unit's points list. Not yet checked against the unit's own Circuit screen. Read ${fmtT(a.at||NOW_AT)}.</p>`;
+}
+// ---------- Settings ----------
+let SETS=null,ED=null;
+const showV=(x,v)=>v==null?"·":x.f==="c"?(x.choices[v]||String(v)):x.f==="t"||x.f==="d"?Number(v).toFixed(1)+"°":x.f==="p"?Math.round(v)+"%":x.f==="s"?v+" sec":String(v);
+function setRow(x){return `<button class="row" type="button" data-edit="${x.key}"><span class="k"><b>${esc(x.name)}${x.sure?"":`<span class="tag">Not yet checked</span>`}</b><span>${esc(x.unit)}</span></span><span class="v">${showV(x,x.value)}</span><span class="chev"></span></button>`}
+function setHtml(){
+  if(!SETS)return `<div class="sk">Loading…</div>`;
+  if(!SETS.list)return `<div class="err">${esc(SETS.error||"Couldn't load the settings.")}</div>`;
+  const temps=SETS.list.filter(x=>!x.adv),adv=SETS.list.filter(x=>x.adv);
+  return `${SETS.error?`<div class="err">${esc(SETS.error)}</div>`:""}
+  ${SETS.write?"":`<div class="warnbox">You can see the settings but not change them.</div>`}
+  <h2>Temperatures</h2><div class="card">${temps.map(setRow).join("")}</div>
+  <p class="note">Tap a setting to change it. Each change is written to the unit, then read back, and kept in Changes with your name.</p>
+  <details class="adv"${ADV_OPEN?" open":""}><summary>Advanced: fans, dampers, delays, heat or cool<span class="chev"></span></summary>
+    <div class="warnbox">These change how the unit runs. Change them only if you know what they do. Each one asks you to confirm twice.</div>
+    <div class="card">${adv.map(setRow).join("")}</div>
+  </details>
+  <p class="note">"Not yet checked" means the name was matched from the unit's setup screens and points list, but no change was checked on the unit's own screen yet.</p>`;
+}
+let ADV_OPEN=false;
+function sheet(){
+  const old=$(".sheet-bg");if(old)old.remove();
+  if(!ED)return;
+  const x=ED.x,bg=document.createElement("div");bg.className="sheet-bg";
+  const changed=ED.v!==x.value&&ED.v!=null;
+  const ready=changed&&(!x.adv||ED.ack)&&!ED.busy&&SETS.write;
+  bg.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(x.name)}"><div class="grab"></div>
+    <h3>${esc(x.name)}</h3><div class="u">${esc(x.unit)} on the unit${x.sure?"":" · not yet checked on the unit's screen"}</div>
+    ${x.help?`<p class="sub" style="margin:10px 0 0">${esc(x.help)}</p>`:""}
+    ${x.f==="c"?`<div class="choices">${Object.entries(x.choices).map(([k,l])=>`<button type="button" data-pick="${k}" class="${+k===ED.v?"on":""}"${SETS.write?"":" disabled"}>${esc(l)}</button>`).join("")}</div>`
+      :`<div class="step"><button type="button" data-st="-1" aria-label="Lower"${SETS.write?"":" disabled"}>−</button><input id="edv" inputmode="decimal" value="${ED.v==null?"":(x.f==="t"||x.f==="d")?Number(ED.v).toFixed(1):ED.v}" aria-label="New value"${SETS.write?"":" disabled"}><button type="button" data-st="1" aria-label="Higher"${SETS.write?"":" disabled"}>+</button></div>
+      <div class="lim">From ${showV(x,x.min)} to ${showV(x,x.max)}</div>`}
+    <div class="was">Now on the unit: ${showV(x,x.value)}</div>
+    ${x.adv&&SETS.write?`<label class="ack"><input type="checkbox" data-ack${ED.ack?" checked":""}><span>I know what this changes on the unit.</span></label>`:""}
+    ${ED.err?`<div class="err">${esc(ED.err)}</div>`:""}
+    <div class="sbtns"><button class="btn" type="button" data-close>Cancel</button>${SETS.write?`<button class="btn pri" type="button" data-save${ready?"":" disabled"}>${ED.busy?"Saving…":"Save"}</button>`:""}</div>
+    ${HV.outside||x.sure?"":`<button class="lnk" type="button" data-checked style="width:100%">I checked it on the unit's screen</button>`}
+  </div>`;
+  document.body.appendChild(bg);
+}
+function openEd(key){const x=SETS.list.find(s=>s.key===key);if(!x)return;ED={x,v:x.value,ack:false,err:"",busy:false};sheet()}
+function clampStep(x,v){v=Math.round(v/x.step)*x.step;v=Math.min(x.max,Math.max(x.min,v));return x.f==="s"?Math.round(v):Math.round(v*10)/10}
+async function save(){
+  const x=ED.x,v=ED.v;
+  if(x.f!=="c"&&(v<x.min||v>x.max)){ED.err=`Pick from ${showV(x,x.min)} to ${showV(x,x.max)}.`;sheet();return}
+  if(!confirm(`Change ${x.name.toLowerCase()} on the unit from ${showV(x,x.value)} to ${showV(x,v)}?`))return;
+  ED.busy=true;ED.err="";sheet();
+  const r=await api("api/ahu/setting",{key:x.key,value:v});
+  if(!r.ok){ED.busy=false;ED.err=r.error||"It didn't save.";sheet();SETS=await api("api/ahu/settings");return}
+  ED=null;sheet();toast(`${x.name}: ${showV(x,r.after)} on the unit now.`);
+  SETS=await api("api/ahu/settings");CHG=null;render();
+}
+// ---------- Changes ----------
+let CHG=null;
+function chgHtml(){
+  if(!CHG)return `<div class="sk">Loading…</div>`;
+  if(CHG.error)return `<div class="err">${esc(CHG.error)}</div>`;
+  if(!CHG.list.length)return `<h2>Changes</h2><div class="card"><div class="row"><span class="k"><b>No changes in the last 90 days</b><span>Changes from here, from Shul Manager, and at the unit's own screen show up here.</span></span></div></div>`;
+  let out="<h2>Changes, last 90 days</h2>",day="";
+  for(const c of CHG.list){
+    const d=nyDate(c.at);if(d!==day){if(day)out+="</div>";out+=`<div class="day">${esc(dLong(d))}</div><div class="card">`;day=d}
+    const unit=c.where==="At the unit";
+    out+=`<div class="row chg"><span class="k"><b>${esc(c.name)}: ${esc(c.fromText)} to ${esc(c.toText)}</b><span>${fmtT(c.at)} · ${unit?"":esc(c.by||"")+(c.by?", ":"")}${esc(c.where)}</span></span>${unit?`<span class="pill warn">At the unit</span>`:""}</div>`;
+  }
+  return out+"</div><p class=\"note\">A change at the unit means someone changed it on the unit's own screen (or something other than Shul Manager did).</p>";
+}
+// ---------- Report ----------
+let RF=addDays(nyDate(),-6),RT=nyDate(),REP=null,REPBUSY=false;
+function repHtml(){
+  const head=`<h2 class="noprint">Air handler report</h2><div class="card noprint">
+    <div class="dates"><label>From<input type="date" id="rf" value="${RF}" max="${nyDate()}"></label><label>To<input type="date" id="rt" value="${RT}" max="${nyDate()}"></label></div>
+    <div class="quick">${[["Today",0],["Last 7 days",6],["Last 30 days",29]].map(([l,n])=>`<button type="button" data-q="${n}">${l}</button>`).join("")}</div>
+    <div class="rbtns"><button class="btn pri" type="button" data-mkrep${REPBUSY?" disabled":""}>${REPBUSY?"Making the report…":"Show the report"}</button>
+    <a class="btn" style="text-align:center;text-decoration:none;color:inherit" href="api/ahu/report.csv?from=${RF}&to=${RT}" download>Download as a spreadsheet</a></div></div>
+    <p class="note noprint">Readings are kept 30 days. The spreadsheet has a row every 15 minutes, the compressors, and the changes.</p>`;
+  return head+(REP?`<div id="rep">${REP.error?`<div class="err">${esc(REP.error)}</div>`:reportHtml(REP)}</div>`:"");
+}
+function hrs(h){if(h==null)return "·";const m=Math.round(h*60);return m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+m%60+" min":"")}
+function rng(s,f){return s&&s.min!=null?`${f(s.min)} to ${f(s.max)}, average ${f(s.avg)}`:"no readings"}
+function onOffText(d){
+  if(!d.readings)return "No readings";
+  const parts=[];let on=d.startedOn,from=on?"midnight":null;
+  for(const x of d.onOff){if(x.on){from=fmtT(x.t)}else{parts.push(`${from||"midnight"} to ${fmtT(x.t)}`);from=null}}
+  if(from)parts.push(`${from} to ${d.date===nyDate()?"now":"midnight"}`);
+  return parts.length?parts.join(", "):"Off all day";
+}
+function reportHtml(r){
+  const u=HV.unit;
+  const sum=r.days.map(d=>`<div class="dsum"><h4>${esc(dLong(d.date))}</h4><dl>
+    <dt>Ran</dt><dd>${esc(onOffText(d))}</dd>
+    <dt>Hours</dt><dd>${hrs(d.hours.on)} running · cooling ${hrs(d.hours.cooling)} · heating ${hrs(d.hours.heating)} · drying ${hrs(d.hours.drying)}</dd>
+    <dt>Compressors</dt><dd>1: ${hrs(d.hours.c1)} · 2: ${hrs(d.hours.c2)}</dd>
+    <dt>Room</dt><dd>${rng(d.room,deg)}</dd>
+    <dt>Room humidity</dt><dd>${rng(d.roomRH,pc)}</dd>
+    <dt>Outside</dt><dd>${rng(d.outside,deg)}</dd>
+    <dt>Setpoints</dt><dd>${d.setpoints?`heat ${deg(d.setpoints.heat)}, cool ${deg(d.setpoints.cool)}`:"·"}</dd>
+    ${d.clock.length?`<dt>Unit clock</dt><dd>${d.clock.map(c=>c.off?`${fmtT(c.t)}: off by ${Math.abs(c.off)} min ${c.off>0?"ahead":"behind"}`:`${fmtT(c.t)}: right again`).join("; ")}</dd>`:""}
+    <dt>Readings</dt><dd>${hrs(d.covered)} of the day${d.covered<23&&d.date!==nyDate()?" (the box wasn't reading the rest)":""}</dd>
+  </dl></div>`).join("");
+  const chg=`<div class="card rsec" style="margin-top:14px"><div class="rhead"><h3 style="font-size:17px">Changes</h3></div>${r.changes.length?r.changes.map(c=>`<div class="dsum"><b>${esc(c.name)}: ${esc(c.fromText)} to ${esc(c.toText)}</b><div class="sub">${fmtDT(c.at)} · ${esc(c.where==="At the unit"?"At the unit":(c.by?c.by+", ":"")+c.where)}</div></div>`).join(""):`<div class="dsum">No settings were changed in these days.</div>`}</div>`;
+  const byDay={};for(const x of r.rows){(byDay[nyDate(x.t)]=byDay[nyDate(x.t)]||[]).push(x)}
+  const rows=Object.entries(byDay).map(([d,list])=>`<details class="rday"${PRINTING?" open":""}><summary>${esc(dLong(d))}<span class="sub">${list.length} rows</span><span class="chev"></span></summary><div class="tbl"><table>
+    <thead><tr><th>Time</th><th>Room</th><th>RH</th><th>Supply</th><th>Coil</th><th>Outside</th><th>Status</th><th>Fan</th><th>C1 suct</th><th>C1 disch</th><th>C2 suct</th><th>C2 disch</th></tr></thead><tbody>
+    ${list.map(x=>`<tr><td>${fmtT(x.t)}</td><td>${deg(x.room)}</td><td>${pc(x.roomRH)}</td><td>${deg(x.supply)}</td><td>${deg(x.afterCoil)}</td><td>${deg(x.outside)}</td><td>${esc(x.statusText||"·")}</td><td>${pc(x.fan)}</td><td>${num(x.c1.suction)}</td><td>${num(x.c1.discharge)}</td><td>${num(x.c2.suction)}</td><td>${num(x.c2.discharge)}</td></tr>`).join("")}
+  </tbody></table></div></details>`).join("");
+  return `<div class="card"><div class="rhead"><h3>Air handler report</h3>
+    <div class="m">${esc(u.name)}${u.tag?" · "+esc(u.tag):""}${u.model?"<br>Model "+esc(u.model):""}${u.serial?" · Serial "+esc(u.serial):""}<br>${esc(dLong(r.from))}${r.to!==r.from?" to "+esc(dLong(r.to)):""}<br>Made ${fmtDT(r.made)}${HV.name?" by "+esc(HV.name):""}</div>
+    <div class="noprint" style="margin-top:12px"><button class="btn" type="button" data-print>Print or save as PDF</button></div></div>
+    <h2 style="margin:6px 14px 4px">Each day</h2>${sum||`<div class="dsum">No readings in these days.</div>`}</div>
+    ${chg}
+    <div class="card rsec" style="margin-top:14px"><div class="rhead"><h3 style="font-size:17px">Readings every 15 minutes</h3><div class="m">Temperatures in °F, pressures in psi. Tap a day to open it.</div></div>${rows||`<div class="dsum">No readings.</div>`}</div>`;
+}
+let PRINTING=false;
+// ---------- render and events ----------
+function render(){
+  const m=$("#main");
+  if(TAB==="now")m.innerHTML=VIEW==="values"?valuesHtml():nowHtml();
+  else if(TAB==="comp")m.innerHTML=compHtml();
+  else if(TAB==="set")m.innerHTML=setHtml();
+  else if(TAB==="chg")m.innerHTML=chgHtml();
+  else m.innerHTML=repHtml();
+}
+async function refresh(){
+  if(TAB==="now"||TAB==="comp"){if(VIEW==="values"){VALS=await api("api/ahu/values")}else await loadNow()}
+  else if(TAB==="set")SETS=await api("api/ahu/settings");
+  else if(TAB==="chg"){CHG=await api("api/ahu/changes?days=90");if(!CHG.list&&!CHG.error)CHG.error="Couldn't load the changes."}
+  if(!(TAB==="now"&&VIEW==="values"&&$("[data-vq]")===document.activeElement))render();
+}
+document.addEventListener("click",async ev=>{
+  const t=ev.target;
+  const tb=t.closest("[data-tab]");if(tb){go(tb.dataset.tab);refresh();return}
+  if(t.closest("[data-refresh]")){NOW=null;render();refresh();return}
+  if(t.closest("[data-values]")){VIEW="values";VALS=null;render();refresh();window.scrollTo(0,0);return}
+  if(t.closest("[data-back]")){VIEW="";render();refresh();return}
+  const ed=t.closest("[data-edit]");if(ed){openEd(ed.dataset.edit);return}
+  if(t.closest("[data-close]")||t.classList.contains("sheet-bg")){ED=null;sheet();return}
+  const st=t.closest("[data-st]");if(st&&ED){const x=ED.x,base=ED.v==null?x.value:ED.v;ED.v=clampStep(x,(base==null?x.min:base)+(+st.dataset.st)*x.step);ED.err="";sheet();return}
+  const pk=t.closest("[data-pick]");if(pk&&ED){ED.v=+pk.dataset.pick;ED.err="";sheet();return}
+  if(t.closest("[data-save]")){save();return}
+  if(t.closest("[data-checked]")&&ED){const r=await api("api/ahu/checked",{key:ED.x.key,on:true});if(r.ok){ED=null;sheet();SETS=await api("api/ahu/settings");render();toast("Marked as checked on the unit's screen.")}else toast(r.error||"Didn't save.");return}
+  const q=t.closest("[data-q]");if(q){RT=nyDate();RF=addDays(RT,-(+q.dataset.q));render();return}
+  if(t.closest("[data-mkrep]")){REPBUSY=true;render();REP=await api(`api/ahu/report?from=${RF}&to=${RT}`);REPBUSY=false;render();const el=$("#rep");if(el)el.scrollIntoView({behavior:"smooth",block:"start"});return}
+  if(t.closest("[data-print]")){PRINTING=true;render();setTimeout(()=>{window.print();PRINTING=false;render()},50);return}
+});
+document.addEventListener("toggle",ev=>{if(ev.target.classList&&ev.target.classList.contains("adv"))ADV_OPEN=ev.target.open},true);
+document.addEventListener("input",ev=>{
+  const t=ev.target;
+  if(t.matches("[data-vq]")){VQ=t.value;const pos=t.selectionStart;render();const n=$("[data-vq]");n.focus();try{n.setSelectionRange(pos,pos)}catch{}return}
+  if(t.id==="edv"&&ED){const v=parseFloat(t.value);ED.v=Number.isFinite(v)?v:null;ED.err="";const b=$("[data-save]");if(b)b.disabled=!(ED.v!=null&&ED.v!==ED.x.value&&(!ED.x.adv||ED.ack));return}
+  if(t.id==="rf"){RF=t.value;return}
+  if(t.id==="rt"){RT=t.value;return}
+});
+document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render()});
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ED){ED=null;sheet()}});
+frame();render();refresh();
+setInterval(()=>{if(document.visibilityState==="visible"&&(TAB==="now"||TAB==="comp")&&!ED)refresh()},30000);
+</script>
+</body>
+</html>
