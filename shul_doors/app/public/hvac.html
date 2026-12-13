@@ -136,9 +136,9 @@ details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .flow .sec{fill:#e4e8ec;stroke:#a4adb7;stroke-width:2}
 .flow .fanc{fill:url(#ffan);stroke:#3f4750;stroke-width:3}
 .flow .blades path{fill:none;stroke:#6e7883;stroke-width:2.5}.flow .blades .tri{fill:#3f4750;stroke:none}
-.flow.run .blades{animation:hvspin 1.2s linear infinite;transform-box:fill-box;transform-origin:center}
+/* the supply fan turns while it runs, like on the unit's screen (this unit has no exhaust fan) */
+.flow.run .blades.spin{animation:hvspin 1.2s linear infinite;transform-box:fill-box;transform-origin:center}
 @keyframes hvspin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.flow.run .blades{animation:none}}
 .row .k span.bon,.row .k span.boff{display:inline;font-size:inherit;font-weight:600;color:var(--ok)}.row .k span.boff{color:var(--muted)}
 .dayp{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:8px 0 4px}
 .dayp button{border:1px solid var(--line);background:var(--surface);border-radius:10px;min-height:44px;font-size:14px;font-weight:500;cursor:pointer;padding:0}
@@ -286,7 +286,7 @@ function flowSvg(a){
       o+=`<circle class="blade" cx="${cx}" cy="${cy}" r="${r}"/><ellipse class="bl" cx="${cx}" cy="${cy}" rx="${r*.95}" ry="${r*.24}" transform="rotate(${(flat?90:0)+turn} ${cx} ${cy})"/>`}return o};
   // a sensor: a flat plate on the duct wall, a stem into the duct and a bulb
   const probe=(x,plate,bulb)=>{const up=bulb<plate;return `<rect class="pp" x="${x-34}" y="${plate-(up?0:6)}" width="68" height="6" rx="2"/><rect class="ps" x="${x-5}" y="${Math.min(plate,bulb)}" width="10" height="${Math.abs(plate-bulb)}" rx="3"/><rect class="pk" x="${x-9}" y="${up?bulb+8:bulb-24}" width="18" height="16" rx="3"/><circle class="pb" cx="${x}" cy="${bulb}" r="5"/>`};
-  const fan=(cx,cy,r)=>`<circle class="fanc" cx="${cx}" cy="${cy}" r="${r}"/><g class="blades">${[0,45,90,135,180,225,270,315].map(d=>`<path d="M${cx} ${cy} q${r*.55} ${-r*.25} ${r*.9} ${r*.05}" transform="rotate(${d} ${cx} ${cy})"/>`).join("")}<path class="tri" d="M${cx-r*.55} ${cy} l${r*.22} -${r*.13} v${r*.26}z"/></g>`;
+  const fan=(cx,cy,r,spin)=>`<circle class="fanc" cx="${cx}" cy="${cy}" r="${r}"/><g class="blades${spin?" spin":""}">${[0,45,90,135,180,225,270,315].map(d=>`<path d="M${cx} ${cy} q${r*.55} ${-r*.25} ${r*.9} ${r*.05}" transform="rotate(${d} ${cx} ${cy})"/>`).join("")}<path class="tri" d="M${cx-r*.55} ${cy} l${r*.22} -${r*.13} v${r*.26}z"/></g>`;
   return `<svg class="flow${run?" run":""}" viewBox="0 0 1290 640" role="img" aria-label="Air ${run?"moving":"stopped"}: return ${deg(a.returnAir)}, outside ${deg(a.outside)}, after the coil ${deg(a.afterCoil)}, supply ${deg(a.supplyAir)}, fan ${pc(a.fan)}">
     <defs><linearGradient id="fbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cc2f2"/><stop offset=".55" stop-color="#2d9be6"/><stop offset="1" stop-color="#1c7fd2"/></linearGradient>
       <linearGradient id="fdh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7f8f9"/><stop offset=".5" stop-color="#e2e6ea"/><stop offset="1" stop-color="#cdd3d9"/></linearGradient>
@@ -318,7 +318,7 @@ function flowSvg(a){
     <rect class="sec" x="725" y="372" width="36" height="96"/><rect class="sec" x="761" y="372" width="100" height="96"/><rect class="sec" x="861" y="372" width="40" height="96"/>
     ${probe(810,492,430)}${T(782,534,f1(a.afterCoil))}${T(870,530,"°F","u")}
     ${T(962,352,f1(a.fan))}${T(1088,350,"0.0")}
-    ${fan(985,420,52)}
+    ${fan(985,420,52,true)}
     <rect class="sec" x="1090" y="372" width="42" height="96"/>
     ${T(988,502,"0","vb")}${T(1057,500,"CFM","u")}
     ${T(1140,397,"Supply","dl2")}

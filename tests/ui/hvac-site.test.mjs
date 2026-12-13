@@ -141,6 +141,9 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   // the same places and labels as the unit's own main screen
   assert.match(await page.locator(".flow").innerHTML(), /Exhaust[\s\S]*Closed[\s\S]*72\.4[\s\S]*Return[\s\S]*60\.3[\s\S]*Outside Air[\s\S]*100\.0[\s\S]*53\.8[\s\S]*Ambient[\s\S]*64\.6[\s\S]*90\.0[\s\S]*CFM[\s\S]*Supply[\s\S]*58\.5/);
   assert.equal(await page.locator(".flow .fanc").count(), 2, "exhaust fan and supply fan, as on the unit");
+  // the supply fan turns while it runs; the exhaust fan (this unit has none) stays still
+  assert.equal(await page.locator(".flow .blades").nth(1).evaluate((g) => getComputedStyle(g).animationName), "hvspin");
+  assert.equal(await page.locator(".flow .blades").nth(0).evaluate((g) => getComputedStyle(g).animationName), "none");
   // the dampers' blades turn with them: fresh air 100% open (along the air), exhaust shut (across), room air 60% in between
   const turns = await page.locator(".flow ellipse.bl").evaluateAll((els) => els.map((e) => +e.getAttribute("transform").match(/rotate\(([\d.]+)/)[1]));
   assert.deepEqual(turns.slice(0, 4), [90, 90, 90, 90], "exhaust damper shut");
