@@ -164,11 +164,11 @@ function senderOf(from) {
   const name = raw.slice(0, m.index).replace(/[^A-Za-z0-9 ]+/g, "").replace(/\s+/g, " ").trim();
   return { full: name ? `${name} <${m[0]}>` : m[0], bare: m[0] };
 }
-async function sendEmail({ to, subject, html, text }) {
+async function sendEmail({ to, subject, html, text, bcc = [] }) {
   const snd = senderOf(opts.email_from);
   const go = async (sender) => {
     const r = await fetch(SMTP2GO, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json", "X-Smtp2go-Api-Key": String(opts.smtp2go_api_key).trim() },
-      body: JSON.stringify({ sender, to: [to], subject: String(subject).slice(0, 200), html_body: String(html), text_body: String(text || "") }) });
+      body: JSON.stringify({ sender, to: [to], ...(bcc.length ? { bcc } : {}), subject: String(subject).slice(0, 200), html_body: String(html), text_body: String(text || "") }) });
     const j = await r.json().catch(() => ({})); const d = j.data || {};
     const fv = d.field_validation_errors, fvt = fv ? (Array.isArray(fv) ? fv : [fv]).map((x) => `${x.fieldname}: ${x.message}`).join("; ") : "";
     return { ok: r.ok && d.succeeded >= 1, id: d.email_id, why: (fvt || String(d.error || (d.failures && d.failures[0]) || j.error || "SMTP2GO answered " + r.status)).slice(0, 300), code: fvt ? "" : (d.error_code || "") };
@@ -1943,7 +1943,7 @@ const server = http.createServer((req, res) => {
       `${opts.mode === "practice" ? "Would do" : "Did"} (${(r.actions || []).length}):`, ...(r.actions || []).map((x) => "  " + x), "", "Special days loaded through:", ...Object.entries(r.loadedThrough || {}).map(([d, t]) => `  ${d}: ${t}`)];
     return send(res, 200, lines.join("\n"), "text/plain; charset=utf-8");
   }
-  if (req.method === "GET" && p === "/api/email") return send(res, 200, { on: !!(opts.smtp2go_api_key && opts.email_from), from: opts.email_from || "" });
+  if (req.method === "GET" && p === "/api/email") return send(res, 200, { on: !!(opts.smtp2go_api_key && opts.email_from), from: opts.email_from || "", contractorUrl: String(opts.contractor_url || "").trim() });
   if (req.method === "POST" && p === "/api/email/welcome") {
     readBody(req).then(async (b) => {
       const who = personOf(req), me = matchUser(who);
@@ -1952,7 +1952,9 @@ const server = http.createServer((req, res) => {
       const to = String((b && b.to) || "").trim().toLowerCase();
       const u = (state.users || []).find((x) => (x.email || "").toLowerCase() === to);
       if (!u) return send(res, 200, { ok: false, error: "That email doesn't belong to a user here." });
-      try { const id = await sendEmail({ to, subject: b.subject || "Welcome to Shul Manager", html: b.html || "", text: b.text || "" });
+      // a copy of every welcome email to the shul's own address (email_bcc), when set
+      const bcc = String(opts.email_bcc || "").split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x) && x !== to);
+      try { const id = await sendEmail({ to, subject: b.subject || "Welcome to Shul Manager", html: b.html || "", text: b.text || "", bcc });
         store.welcomeSent = store.welcomeSent || {}; store.welcomeSent[u.name] = { at: Date.now(), by: who, to }; writeJson("store.json", store);
         log("info", `welcome email sent to ${u.name} by ${who}`); send(res, 200, { ok: true, id, at: Date.now() }); }
       catch (e) { log("warn", "welcome email: " + e.message); send(res, 200, { ok: false, error: "The email didn't go out: " + e.message }); }

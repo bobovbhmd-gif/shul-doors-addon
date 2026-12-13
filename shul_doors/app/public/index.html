@@ -3169,17 +3169,17 @@ button.hv-tile{cursor:pointer}button.hv-tile:hover{background:color-mix(in srgb,
       <header class="mhead"><button type="button" class="mbtn" data-close>Close</button><b id="mWelT">Welcome email</b><span class="mbtn" aria-hidden="true"></span></header>
       <div class="mbody">
         <div class="glist form">
-          <div class="frow"><label for="welUser">Their Home Assistant username</label><input id="welUser" autocomplete="off" placeholder="moshe"></div>
+          <div class="frow" id="welUserRow"><label for="welUser">Their Home Assistant username</label><input id="welUser" autocomplete="off" placeholder="moshe"></div>
           <div class="frow"><label for="welFrom">Signed</label><input id="welFrom" autocomplete="off"></div>
         </div>
-        <h3 class="gh" style="margin-top:14px">1. Starting password, by text</h3>
+        <div id="welPwBox"><h3 class="gh" style="margin-top:14px">1. Starting password, by text</h3>
         <div class="glist form">
           <div class="frow"><label for="welPw">Starting password</label><span class="pp-pin" style="flex:1"><input id="welPw" autocomplete="off" spellcheck="false" style="flex:1;font-family:ui-monospace,Menlo,monospace" placeholder="The one you set in Home Assistant"><button class="btn sm" type="button" id="welPwGen">Make one</button></span></div>
         </div>
         <div class="tline wel-btns"><button class="btn" type="button" id="welPwSend">Text it</button></div>
         <p class="wel-msg" id="welPwMsg" role="status"></p>
         <p class="gf" id="welPwHow">Use this same password when you create their login in Home Assistant. It is never saved here or written in the texts log, and it never goes in the email.</p>
-        <h3 class="gh" style="margin-top:14px">2. Welcome email</h3>
+        </div><h3 class="gh" style="margin-top:14px" id="welEmH">2. Welcome email</h3>
         <div class="tline wel-btns"><button class="btn pri" type="button" id="welSend" hidden>Send email</button><button class="btn" type="button" id="welCopy">Copy email</button><button class="btn" type="button" id="welMail">Open in my email</button></div>
         <p class="wel-msg" id="welMsg" role="status"></p>
         <p class="gf" id="welHow"><b>Copy email</b> keeps the formatting: paste it into Gmail or Outlook. <b>Open in my email</b> starts a plain-text email to them.</p>
@@ -4419,7 +4419,7 @@ function uHvacCard(u,i){
     ${sec("What they can do",`<div class="row"><span class="rt"><b>See the mikva HVAC units</b><span>Readings, compressors, every value, the changes and the report, on their own web address.</span></span></div>
       <label class="row swrow"><span class="rt"><b>Change the air handler's settings</b><span>Each change is read back and kept with their name.</span></span><input type="checkbox" class="switch" data-uahw="${i}"${w?" checked":""}></label>
       <div class="row"><span class="rt"><b>Nothing else</b><span>No Shul Manager, no Home Assistant, no doors, no texts.</span></span></div>`)}
-    <div class="uacts"><button class="lnk" type="button" data-uact="${esc(u.name)}">Activity</button><button class="lnk danger" type="button" data-udel="${i}">Remove</button></div>
+    <div class="uacts"><button class="lnk" type="button" data-uact="${esc(u.name)}">Activity</button><button class="lnk" type="button" data-uwel="${i}">Send welcome email</button><button class="lnk danger" type="button" data-udel="${i}">Remove</button></div>
     </div></details>`}
 function uTextCard(u,i){
   if(u.textOnly==="hvac")return uHvacCard(u,i);
@@ -5062,15 +5062,17 @@ $("#uSave").onclick=()=>{if(!UD){uDone();return}
   const flips=S.users.map(u=>{const b=before.find(x=>x.name===u.name);return b&&(b.login===false)!==(u.login===false)?{name:u.name,on:u.login!==false}:null}).filter(Boolean);
   const gone=before.filter(b=>!b.textOnly&&!S.users.some(u=>u.name===b.name)).map(b=>({name:b.name,username:b.login||loginName(b.name),on:false}));
   const newText=S.users.filter(u=>u.textOnly==="mikva"&&!before.some(b=>b.name===u.name)).map(u=>u.name);
-  if(fresh.length||flips.length||gone.length||newText.length)afterUserSave(fresh,flips,gone,newText);else toast(n===1?"Saved.":`Saved ${n} changes.`);
+  const newHvac=S.users.filter(u=>u.textOnly==="hvac"&&!before.some(b=>b.name===u.name)).map(u=>u.name);
+  if(fresh.length||flips.length||gone.length||newText.length||newHvac.length)afterUserSave(fresh,flips,gone,newText,newHvac);else toast(n===1?"Saved.":`Saved ${n} changes.`);
   if(ON_BOX)setTimeout(accessLine,6000)};
 // after Save: make the logins, then the welcome email, then the password text. Passwords are only held here until sent.
 async function boxSaved(){for(let i=0;i<60&&(typeof SAVING!=="undefined"&&SAVING);i++)await new Promise(r=>setTimeout(r,250))}
 async function postJ(url,body){try{return await (await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})).json()}catch(e){return {ok:false,error:"Can't reach the box."}}}
-async function afterUserSave(fresh,flips,gone,newText=[]){
+async function afterUserSave(fresh,flips,gone,newText=[],newHvac=[]){
   if(!ON_BOX){toast(fresh.length?`Saved. ${fresh.map(f=>f[0]).join(", ")} can sign in. Welcome email sent; the password text goes out once texting is live.`:"Saved.");return}
   toast(fresh.length||flips.length||gone.length?"Saved. Setting up sign-in…":"Saved. Sending the welcome text…");await boxSaved();const notes=[];
   for(const name of newText)notes.push(await mkWelcome(name));
+  for(const name of newHvac)notes.push(await hvWelcome(name));
   for(const g of gone){const j=await postJ("api/logins/active",g);if(!j.ok&&!/No sign-in was found/.test(j.error||""))notes.push(`${g.name}: sign-in not turned off (${j.error})`)}
   for(const f of flips){const j=await postJ("api/logins/active",f);if(!j.ok)notes.push(`${f.name}: ${j.error}`)}
   for(const [name,pw] of fresh){const u=S.users.find(x=>x.name===name);if(!u)continue;
@@ -5080,6 +5082,13 @@ async function afterUserSave(fresh,flips,gone,newText=[]){
     let tx="no mobile on file";if(u.phone){const t=await postJ("api/sms/password",{name,password:pw});tx=t.ok?"password texted":t.notLive?"texting isn't live yet, so give them the password in person":"password not texted ("+t.error+")"}
     notes.push(`${name}: can sign in, ${em}, ${tx}`)}
   showNotes(notes)}
+// the welcome email for a new mikva HVAC contractor, sent once they're saved
+async function hvWelcome(name){const u=S.users.find(x=>x.name===name);if(!u||!u.email)return `${name}: no email on file`;
+  try{WEL_EMAIL=await (await fetch("api/email")).json()}catch(e){WEL_EMAIL={on:false}}
+  if(!WEL_EMAIL.on)return `${name}: email isn't set up, so no welcome email went out. Use "Send welcome email" on their card to copy it.`;
+  if(!WEL_EMAIL.contractorUrl)return `${name}: no welcome email yet. Add contractor_url (their web address) in the add-on Configuration, then use "Send welcome email" on their card.`;
+  const m=contractorEmail(u,S.me),j=await postJ("api/email/welcome",{to:u.email,subject:m.subject,html:m.html,text:m.text});
+  return j.ok?`${name}: welcome email sent to ${u.email}`:`${name}: welcome email not sent (${j.error})`}
 // the welcome text for a mikva temperature by text person
 async function mkWelcome(name){const j=await postJ("api/sms/mikvawelcome",{name});
   return j.ok?`${name}: welcome text sent with short instructions`:j.notLive?`${name}: texting isn't live yet, so no welcome text went out. Use "Send welcome text again" on their card once it is.`:`${name}: welcome text not sent (${j.error})`}
@@ -5804,7 +5813,49 @@ setTimeout(pwReminder,1500);
 const MSG_DEF={welSubject:"Welcome to Shul Manager",welTitle:"Welcome to Shul Manager, {name}",welIntro:"The system that runs the shul's doors by zmanim, Shabbos, Yom Tov and events.",welClose:"Questions? Reply to this email.",pwText:"Hi {name}, your Shul Manager password is {password} . Sign in at {link} with the username {username}, then pick your own password."};
 function MSGS(){return {...MSG_DEF,...(S.msgs||{})}}
 function fillMsg(t,u,login){return String(t||"").replace(/\{name\}/g,(u&&u.name||"").split(" ")[0]).replace(/\{fullname\}/g,u&&u.name||"").replace(/\{username\}/g,login||"").replace(/\{link\}/g,"building.khalbobov.org")}
-function welcomeEmail(u,login,from){const M=MSGS();
+// the welcome email for a mikva HVAC contractor: how to sign in on their own address, and what each tab shows
+function contractorEmail(u,from){
+  const e=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const url=String((WEL_EMAIL&&WEL_EMAIL.contractorUrl)||"").trim(),host=url.replace(/^https?:\/\//,"").replace(/\/$/,""),href=url?(/^https?:/.test(url)?url:"https://"+url):"";
+  const first=String(u.name||"").split(/\s+/)[0]||"there",w=(u.can||{}).ahuWrite!==false;
+  const steps=[["Open the page",url?`Go to <a href="${e(href)}" style="color:#0071e3">${e(host)}</a> on your phone or computer. Save it to your home screen for next time.`:"Open the web address we send you, on your phone or computer."],
+    ["Enter the email code",`Type <b>${e(u.email||"your email")}</b>. A code arrives in that inbox; type it in. Your device stays signed in for 14 days.`]];
+  const tabs=[["Now","the unit live, every 5 seconds: room, supply, after the coil and outside air, humidity, fans, dampers and both compressors."],
+    ["Schedule","the unit's on and off times and the week plan (to see, not to change)."],
+    ["Settings",w?"set points and advanced settings. Every change is written to the unit, read back, and kept with your name.":"set points and advanced settings, to see. Ask us if a setting needs to change."],
+    ["Compressors, Every value, Changes and reports","both circuits live, every value the controller shares, who changed what and when, and reports to print or download."]];
+  const H=`<div style="font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1d1d1f;background:#f5f5f7;padding:24px 12px">
+<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:18px;padding:28px 26px;line-height:1.5;font-size:15px">
+<div style="font-size:13px;color:#6e6e73;letter-spacing:.02em">CONGREGATION K'HAL SHAAREI ZION BOBOV</div>
+<h1 style="font-size:24px;margin:6px 0 4px">Mikva HVAC access</h1>
+<p style="margin:0 0 18px;color:#6e6e73">Hi ${e(first)}, you now have access to the mikva air handler (AHU-2B).</p>
+<h2 style="font-size:16px;margin:0 0 10px">Getting in</h2>
+${steps.map(([t,d],i)=>`<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 10px;border-collapse:collapse"><tr><td style="vertical-align:top;padding-right:12px"><div style="width:26px;height:26px;border-radius:13px;background:#0071e3;color:#fff;font-weight:600;font-size:14px;line-height:26px;text-align:center">${i+1}</div></td><td style="vertical-align:top"><b>${t}</b><br><span style="color:#3a3a3c">${d}</span></td></tr></table>`).join("")}
+<h2 style="font-size:16px;margin:20px 0 8px">What you'll find</h2>
+${tabs.map(([t,d])=>`<p style="margin:0 0 8px"><b>${e(t)}:</b> <span style="color:#3a3a3c">${e(d)}</span></p>`).join("")}
+<div style="margin:20px 0 0;padding:14px 16px;background:#fff4e5;border-radius:12px;border-left:4px solid #ff9500;color:#3a3a3c">A setting changed on the unit's own screen shows in Changes as <b>At the unit</b>, and the shul is told.</div>
+<p style="margin:20px 0 0">Any questions, just ask.</p>
+<p style="margin:12px 0 0">${e(from||"")}<br><span style="color:#6e6e73">K'hal Shaarei Zion Bobov</span></p>
+</div></div>`;
+  const T=`MIKVA HVAC ACCESS
+
+Hi ${first}, you now have access to the mikva air handler (AHU-2B).
+
+GETTING IN
+1. Open the page: ${url?host:"the web address we send you"} (save it to your home screen).
+2. Enter the email code: type ${u.email||"your email"}, then the code that arrives. Your device stays signed in for 14 days.
+
+WHAT YOU'LL FIND
+${tabs.map(([t,d])=>"- "+t+": "+d).join("\n")}
+
+A setting changed on the unit's own screen shows in Changes as "At the unit", and the shul is told.
+
+Any questions, just ask.
+${from||""}
+K'hal Shaarei Zion Bobov`;
+  return {html:H,text:T,subject:"Your access to the mikva HVAC units"};
+}
+function welcomeEmail(u,login,from){if(u.textOnly==="hvac")return contractorEmail(u,from);const M=MSGS();
   const r=u.role==="Restricted",e=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const ed=r?S.doors.filter(d=>((u.perm||{})[d.id]||"hidden")==="edit"):S.doors, vw=r?S.doors.filter(d=>((u.perm||{})[d.id]||"hidden")==="view"):[];
   const cn=k=>!r||!!(u.can||{})[k], sc=r?(u.sched||"none"):"both";
@@ -5887,7 +5938,8 @@ function welRender(){const u=S.users[WEL];if(!u)return;const m=welcomeEmail(u,$(
   const f=$("#welPrev");f.onload=()=>{try{f.style.height=(f.contentDocument.documentElement.scrollHeight+4)+"px"}catch(e){}};f.srcdoc=`<!doctype html><meta charset="utf-8"><body style="margin:0">${m.html}</body>`;return m}
 $("#userRows").addEventListener("click",ev=>{const b=ev.target.closest("[data-uwel]");if(!b)return;if(UD){toast("Save changes first, then send the welcome email.");return}WEL=+b.dataset.uwel;const u=S.users[WEL];
   $("#mWelT").textContent="Welcome email for "+u.name;$("#welUser").value=u.login||u.name.toLowerCase().split(/\s+/)[0];$("#welFrom").value=S.me;$("#welMsg").textContent="";
-  welRender();openModal("mWel");welSetup();welPwSetup()});
+  const hv=u.textOnly==="hvac";$("#welUserRow").hidden=hv;$("#welPwBox").hidden=hv;$("#welEmH").textContent=hv?"Welcome email":"2. Welcome email";
+  welRender();openModal("mWel");welSetup().then(()=>{if(hv)welRender()});if(!hv)welPwSetup()});
 ["welUser","welFrom"].forEach(id=>$("#"+id).addEventListener("input",welRender));
 $("#welUser").addEventListener("change",()=>{const u=S.users[WEL],v=$("#welUser").value.trim();if(u&&v&&u.login!==v){u.login=v;save()}});
 let WEL_EMAIL=null,WEL_ARM=false,WEL_SMS=null,WEL_PWARM=false;
