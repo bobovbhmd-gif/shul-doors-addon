@@ -560,3 +560,33 @@ test("the 3 tabs; Now shows °F and no dew points; the week plan copies a day an
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("an on or off time by candle lighting from the unit's times goes into the week plan as a draft", async () => {
+  const H = { "x-remote-user-name": "Tester" };
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), ...H } }));
+  const all = [true, true, true, true, true, true, true], fri = [false, false, false, false, true, false, false];
+  assert.equal((await page.request.post(`http://127.0.0.1:${port}/api/ahu/schedule`, { headers: H, data: { bands: [{ hour: 3, min: 0, on: true, days: all }, { hour: 19, min: 0, on: false, days: fri }] } })).status(), 200);
+  const plan0 = (await (await page.request.get(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H })).json()).plan;
+  assert.equal((await page.request.post(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H, data: { plan: { ...plan0, mode: "off", regular: [[], [], [], [], [], [], []] } } })).status(), 200);
+  const unit0 = (await (await page.request.get(`http://127.0.0.1:${port}/api/ahu`, { headers: H })).json()).bands;
+  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.click('[data-tab="sch"]'); await page.waitForSelector("[data-band]");
+  await page.locator("[data-band]", { hasText: "Off at 7:00 PM" }).click();
+  await page.selectOption("[data-bza]", "candles");
+  assert.match(await page.locator(".sheet").innerText(), /only knows clock times[\s\S]*Week plan/);
+  await page.fill("[data-bzo]", "45");
+  await page.click("[data-bdone]");
+  await page.waitForSelector("text=Not saved yet");
+  const main = await page.locator("#main").innerText();
+  assert.match(main, /Thursday\s+On 3:00 AM\s+Friday\s+On 3:00 AM · Off 45 min after candle lighting\s+Shabbos\s+On 3:00 AM/);
+  assert.doesNotMatch(main, /Friday\s+[^\n]*7:00 PM/);
+  // nothing went to the unit, and nothing was saved
+  assert.deepEqual((await (await page.request.get(`http://127.0.0.1:${port}/api/ahu`, { headers: H })).json()).bands, unit0);
+  assert.deepEqual((await (await page.request.get(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H })).json()).plan.regular, [[], [], [], [], [], [], []]);
+  await page.click("[data-pundo]");
+  assert.equal((await page.request.post(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H, data: { plan: plan0 } })).status(), 200);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
