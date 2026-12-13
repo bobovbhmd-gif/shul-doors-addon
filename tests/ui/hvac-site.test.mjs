@@ -199,7 +199,7 @@ test("inside Shul Manager the air handler card opens the same page, with a way b
   await page.click("[data-ahufull]");
   await page.waitForSelector(".big");
   assert.equal(await page.locator("#back").isVisible(), true);
-  await page.click('[data-tab="set"]'); await page.click('[data-edit="backup"]');
+  await page.click('[data-tab="set"]'); await page.click('[data-edit="htgMode"]');
   assert.equal(await page.locator("[data-checked]").count(), 1, "a super admin can mark a setting checked on the unit's screen");
   await page.click("[data-close]");
   await page.click("#back");

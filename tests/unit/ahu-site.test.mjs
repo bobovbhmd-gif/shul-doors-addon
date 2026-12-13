@@ -33,7 +33,7 @@ test("every setting has a register, a name, limits or choices, and temperatures 
     assert.equal(!!x.adv, x.f !== "t" && x.key !== "humidity", `${x.key}: only temperatures and humidity are up front`);
   }
   // proven on the unit (Dec 12): a change from Shul Manager, or each Set Points value lowered by 1 at the unit
-  assert.equal(SETTINGS.filter((x) => x.sure).map((x) => x.reg).join(), "485,486,483,484,504,503,698,577,482,487,488,490,489,950,963");
+  assert.equal(SETTINGS.filter((x) => x.sure).map((x) => x.reg).join(), "485,486,483,484,504,503,698,577,482,487,488,490,489,982,950,963");
 });
 
 test("reads every setting from the unit, with the right scale", async () => {
