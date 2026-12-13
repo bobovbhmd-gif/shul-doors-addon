@@ -138,7 +138,7 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   assert.equal(await page.locator("#back").isVisible(), false, "no way back into Shul Manager from the contractor's page");
   // the air diagram: running, so the air moves; the room, outside, the coil, the fan and the supply air
   assert.equal(await page.locator(".flow.run").count(), 1);
-  assert.match(await page.locator(".flow").innerHTML(), /From the room[\s\S]*72\.4°[\s\S]*Fresh air in[\s\S]*After the coil[\s\S]*64\.6°[\s\S]*Supply fan[\s\S]*90%[\s\S]*To the room[\s\S]*58\.5°/);
+  assert.match(await page.locator(".flow").innerHTML(), /Return[\s\S]*Outside air[\s\S]*Supply[\s\S]*Room[\s\S]*72\.4°[\s\S]*Room air back in[\s\S]*After the coil[\s\S]*64\.6°[\s\S]*Fan[\s\S]*90%[\s\S]*To the room[\s\S]*58\.5°/);
   assert.equal(await page.locator(".flow .air").count(), 3, "room air back in, fresh air in, and out to the room");
   assert.match(await page.locator("#main").innerText(), /Cooling[\s\S]*72\.4°[\s\S]*Fans and dampers[\s\S]*Supply fan/i);
   await page.screenshot({ path: path.join(SHOTS, "contractor-now.png"), fullPage: true });
@@ -199,7 +199,9 @@ test("inside Shul Manager the air handler card opens the same page, with a way b
   await page.click("[data-ahufull]");
   await page.waitForSelector(".big");
   assert.equal(await page.locator("#back").isVisible(), true);
-  await page.click('[data-tab="set"]'); await page.click('[data-edit="dehMode"]');
+  // every setting is proven now; pretend one isn't, to see the button a super admin uses after checking
+  await page.route("**/api/ahu/settings", async (rt) => { const r = await rt.fetch({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }); const j = await r.json(); (j.list || []).forEach((x) => { if (x.key === "roomClg") x.sure = false; }); await rt.fulfill({ response: r, json: j }); });
+  await page.click('[data-tab="set"]'); await page.click('[data-edit="roomClg"]');
   assert.equal(await page.locator("[data-checked]").count(), 1, "a super admin can mark a setting checked on the unit's screen");
   await page.click("[data-close]");
   await page.click("#back");

@@ -61,7 +61,7 @@ test("changes a setting, reads it back, and keeps it in its limits and in order"
     assert.deepEqual([r.ok, r.before, r.after], [true, 55, 50]);
     r = await a.setSetting("saClg", 57.5);
     assert.deepEqual([r.ok, r.before, r.after], [true, 58, 57.5]);
-    await assert.rejects(a.setSetting("dehMode", 49), /from 50/);   // the unit itself refuses below 50
+    await assert.rejects(a.setSetting("dehMode", 51), /Unknown setting/);   // locked on the unit: not offered
     await assert.rejects(a.setSetting("humidity", 80), /from 30% to 70%/);
     r = await a.setSetting("clgMode", 56.5);
     assert.deepEqual([r.ok, r.after], [true, 56.5]);
