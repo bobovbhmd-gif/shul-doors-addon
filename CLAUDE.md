@@ -15,8 +15,10 @@ Rules, door names and codes live only on the box.
   door controls directly.
 - Passwords, keys and tunnel tokens are typed only by Hershy. Never ask him to paste them in chat.
 - Show a mockup (screenshots) for approval before publishing any visual change.
-- Test thoroughly before every release ("take all the time you need"). He likes independent review
-  passes: cross check calendar and zmanim against hebcal, plant deliberate bugs to prove the tests catch them.
+- Testing (Hershy, Dec 13 2026: the long runs made him wait): test what changed, not everything. Run only the test
+  files for the part that changed (a few minutes) and add tests for new logic. No planted bug runs for regular
+  updates; only for big new logic, and run them after sending him the screenshots, never while he waits.
+  Don't run the whole suite locally: GitHub runs it on every pull request, and nothing is merged until it passes.
 - Keep the UI clean and simple, like an Apple dashboard. No fake or sample data once live.
 - Rollout pattern for every new device type: read only first, then pilot on a few, then live.
 - Wording in the app and in messages: no dashes (em/en); "summer clock / winter clock", not daylight
@@ -25,18 +27,16 @@ Rules, door names and codes live only on the box.
 
 ## Release process
 1. Bump `version` in `shul_doors/config.yaml` and `shul_doors/app/version.txt` (same number).
-2. Run the tests (`tests/README.md`): `cd tests && npm test && npm run test:ui`, and `npm run planted` when
-   tests or logic changed. Look at `tests/screens/` (phone 390px, tablet, PC). GitHub runs the tests on every PR.
+2. Run the test files for the part that changed (`tests/README.md`), e.g. `cd tests && node --test unit/ahu-plan.test.mjs`
+   or `node --test ui/hvac-site.test.mjs`. Look at the screenshots in `tests/screens/` for visual changes.
 3. Commit as `0.x.y: what changed` on a branch and open a pull request (GitHub runs the tests).
 4. When Hershy says "push the update" (or "merge it") in chat, merge the pull request: that is his final yes
    and makes it a release (Home Assistant only sees `main`). Never merge without his words in chat.
 5. Hershy updates in Home Assistant: Settings, Add-ons (Apps), Shul Manager, Update.
    If HA refuses, the Supervisor needs updating first.
-Speed (Hershy wants releases fast): run `npm test` and `npm run test:ui` at the same time; run only the planted
-bugs for the area that changed (a temp copy of `planted.mjs` with a filtered `list`), the full set only for big
-changes; open the pull request right after the commit so GitHub tests while you report; when he says push, merge
-the moment the check passes. GitHub keeps the browser cached between runs.
-Current version: 0.7.7.
+Speed (Hershy wants releases fast): show screenshots first, then finish; open the pull request right after the
+commit so GitHub runs the full suite while you report; when he says push, merge the moment the check passes.
+Current version: 0.7.8.
 
 ## Where the code is
 - `shul_doors/app/server.js`: Node server (ingress port 8099, text port), portal API.
