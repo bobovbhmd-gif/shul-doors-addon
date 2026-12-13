@@ -2038,6 +2038,7 @@ details.skip>summary.gh,details.more>summary.gh{cursor:pointer}
 .ahu-bd{display:flex;justify-content:space-between;align-items:center;font-size:14.5px;padding:11px 12px;border-radius:6px;background:var(--surface);color:var(--fg);font-variant-numeric:tabular-nums}
 .ahu-bd b{font-size:12.5px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--surface2);color:var(--muted)}
 .ahu-bd.on b{background:var(--accent);color:#fff}
+.ahu-target{display:inline-block;margin-top:10px;font-size:13px;font-weight:500;padding:4px 12px;border-radius:999px;background:var(--surface);color:var(--fg)}
 .ahu-cool .ahu-mode{background:#2f7dd1;color:#fff}
 .ahu-ck{margin:0 14px;padding:12px;border-radius:6px;background:var(--surface);color:var(--fg);font-size:14px}
 .ahu-ck.bad{box-shadow:inset 4px 0 0 var(--o)}
@@ -5459,7 +5460,7 @@ function huHtml(){huLoad();const L=MT.list||[];if(!HU.list)return `<p class="non
 document.addEventListener("change",ev=>{const t=ev.target;if(!t.dataset||t.dataset.huneed===undefined)return;S.mtemp={...mtCfg(),need:{...((S.mtemp||{}).need||{}),[t.dataset.huneed]:t.value}};commit("Changed when a mikva pool must be ready");renderMt.force=true;renderMt()});
 // ---- Mikva air handler (Siemens Climatix, read only over Modbus) ----
 let AHU=null,AHU_AT=0,AHU_LOADING=false;
-function ahuDemo(){const d=new Date(Date.now()+6*3600e3);return {ok:true,configured:true,supplyAir:61.0,returnAir:79.9,outside:46.2,afterCoil:68.3,roomRH:24.9,roomDew:42.0,outsideRH:51.3,outsideDew:29.2,status:5,statusText:"Off",fan:0,clock:{y:d.getFullYear(),mo:d.getMonth()+1,d:d.getDate(),h:d.getHours(),mi:d.getMinutes(),s:d.getSeconds()},clockOff:360,clockFix:{auto:false,test:null},activeBands:3,bands:[{n:1,hour:3,min:0,on:true},{n:2,hour:12,min:0,on:false},{n:3,hour:19,min:0,on:false}]};}
+function ahuDemo(){const d=new Date(Date.now()+6*3600e3);return {ok:true,configured:true,supplyAir:61.0,returnAir:79.9,outside:46.2,afterCoil:68.3,roomRH:24.9,roomDew:42.0,roomTarget:73.0,outsideRH:51.3,outsideDew:29.2,status:5,statusText:"Off",fan:0,clock:{y:d.getFullYear(),mo:d.getMonth()+1,d:d.getDate(),h:d.getHours(),mi:d.getMinutes(),s:d.getSeconds()},clockOff:360,clockFix:{auto:false,test:null},activeBands:3,bands:[{n:1,hour:3,min:0,on:true},{n:2,hour:12,min:0,on:false},{n:3,hour:19,min:0,on:false}]};}
 async function ahuLoad(force){if(AHU_LOADING)return;if(AHU&&!force&&Date.now()-AHU_AT<15000)return;
   if(!ON_BOX){AHU=ahuDemo();AHU_AT=Date.now();if(!$("#tab-mair").hidden)renderAh();return}
   AHU_LOADING=true;try{AHU=await (await fetch("api/ahu")).json();}catch(e){AHU={ok:false,configured:true,error:"The box couldn't reach the air handler."};}AHU_AT=Date.now();AHU_LOADING=false;if(!$("#tab-mair").hidden)renderAh();}
@@ -5490,7 +5491,7 @@ function ahuHtml(){ahuLoad();const a=AHU;
   const when=a.at?new Date(a.at):null;
   return `<div class="ahu cmx ahu-${mode.k}">
     <div class="ahu-head"><div class="ahu-name">Air handler<small>Mikva</small></div><span class="ahu-mode">${mode.label}</span></div>
-    <div class="ahu-hero"><div class="ahu-big">${hero!=null?hero.toFixed(1)+"<span>°</span>":"<span>No reading</span>"}</div><div class="ahu-heroL">Room (return air)</div></div>
+    <div class="ahu-hero"><div class="ahu-big">${hero!=null?hero.toFixed(1)+"<span>°</span>":"<span>No reading</span>"}</div><div class="ahu-heroL">Room (return air)</div>${a.roomTarget!=null?`<div class="ahu-target">Keeps the room at ${a.roomTarget.toFixed(1)}°</div>`:""}</div>
     <div class="ahu-stats">${tiles}</div>
     ${ahuClockHtml(a)}
     ${sched}

@@ -260,7 +260,7 @@ test("Mikva air handler tab: readings, a failed sensor says No reading, on/off t
   const t = await page.locator(".ahu").innerText();
   assert.match(t, /72\.4\s*°?\s*Room \(return air\)/);
   assert.match(t, /Outside\s*No reading/);
-  assert.doesNotMatch(t, /Coil|unit's clock/);
+  assert.doesNotMatch(t, /Coil|unit's clock|Keeps the room/);
   const times = await page.locator(".ahu-bd").allInnerTexts();
   assert.deepEqual(times.map((x) => x.replace(/\s+/g, " ").trim()), ["3:00 AM On", "4:00 PM On", "7:00 PM Off"]);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
@@ -272,7 +272,7 @@ test("Air handler: humidity, status, a clock 6 hours ahead, Set unit clock now, 
   const page = await newPage(390, 844);
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   let set = false, auto = null;
-  const data = () => ({ ok: true, at: Date.now(), supplyAir: 61, returnAir: 79.9, afterCoil: 68.3, outside: 46.2, roomRH: 24.9, outsideRH: 51.3, fan: set ? 90 : 0,
+  const data = () => ({ ok: true, at: Date.now(), supplyAir: 61, returnAir: 79.9, afterCoil: 68.3, outside: 46.2, roomRH: 24.9, outsideRH: 51.3, roomTarget: 73, fan: set ? 90 : 0,
     status: set ? 3 : 5, statusText: set ? "Cooling" : "Off", clock: set ? { y: 2026, mo: 12, d: 12, h: 10, mi: 20, s: 0 } : { y: 2026, mo: 12, d: 12, h: 16, mi: 20, s: 0 },
     clockOff: set ? 0 : 360, clockFix: { auto: !!auto, test: set ? { at: Date.now(), ok: true } : null }, bands: [] });
   await page.route(`http://127.0.0.1:${port}/api/ahu`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(data()) }));
@@ -285,6 +285,7 @@ test("Air handler: humidity, status, a clock 6 hours ahead, Set unit clock now, 
   await page.waitForSelector(".ahu-ck");
   let t = await page.locator(".ahu").innerText();
   assert.match(t, /Room humidity\s*25\s*%/);
+  assert.match(t, /Keeps the room at 73\.0°/);
   assert.match(t, /Outside humidity\s*51\s*%/);
   assert.match(t, /\bOff\b/);
   assert.match(t, /4:20 PM, Dec 12/);

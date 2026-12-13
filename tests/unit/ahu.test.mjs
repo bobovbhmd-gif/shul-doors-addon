@@ -75,6 +75,7 @@ test("reads the humidity, dew points, status, fan and how far off the unit's clo
     assert.equal(r.outsideRH, 51.3); assert.equal(r.outsideDew, 29.2);
     assert.equal(r.status, 3); assert.equal(r.statusText, "Cooling");
     assert.equal(r.fan, 90);
+    assert.equal(r.roomTarget, 73);                        // RA Clg StPt on the unit's setup screen
     assert.ok(Math.abs(r.clockOff) <= 1, "clock on time: " + r.clockOff);
   });
 });
