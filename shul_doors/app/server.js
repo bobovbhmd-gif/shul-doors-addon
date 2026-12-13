@@ -741,7 +741,18 @@ function ahuWithin(work, ms) {
   let tm; const late = new Promise((_, no) => { tm = setTimeout(() => no(new Error("The air handler took too long to answer. Try again in a minute.")), ms); });
   return Promise.race([work, late]).finally(() => clearTimeout(tm));
 }
+// live mode: one small read shared by everyone who has the Now screen open, at most once every 4 seconds
+let ahuLiveLast = null, ahuLiveBusy = null;
+function ahuLive() {
+  if (ahuLiveLast && Date.now() - ahuLiveLast.at < 4000) return Promise.resolve(ahuLiveLast);
+  if (!ahuLiveBusy) ahuLiveBusy = ahuWithin(ahu.readLive(), 8000).then((r) => (ahuLiveLast = r)).finally(() => { ahuLiveBusy = null; });
+  return ahuLiveBusy;
+}
 async function ahuShared(req, res, p, u, who) {
+  if (req.method === "GET" && p === "/api/ahu/live") {
+    if (!ahu.configured()) return send(res, 200, { ok: false, configured: false, error: "The air handler address isn't set yet." });
+    try { return send(res, 200, await ahuLive()); } catch (e) { return send(res, 200, { ok: false, configured: true, error: e.message }); }
+  }
   if (req.method === "GET" && p === "/api/ahu") {
     if (!ahu.configured()) return send(res, 200, { ok: false, configured: false, error: "The air handler address isn't set yet. Add it under Settings, Controllers." });
     try { const cf = state.ahuClock || {}; return send(res, 200, { ...(await ahuWithin(ahu.read(), 25000)), clockFix: { auto: !!cf.auto, test: cf.test || null }, run: ahuRunActive() ? { until: state.ahuRun.until, by: state.ahuRun.by, minutes: state.ahuRun.minutes } : null, canRun: !!who.write }); }
