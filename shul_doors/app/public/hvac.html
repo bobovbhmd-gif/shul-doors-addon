@@ -134,6 +134,7 @@ details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .flow .bl{fill:#3c444e;stroke:none}
 .flow .pp,.flow .pk{fill:#eef1f4;stroke:#59626d;stroke-width:2}.flow .ps{fill:#dfe4e9;stroke:#59626d;stroke-width:2}.flow .pb{fill:#59626d}
 .flow .wheel{fill:url(#fwh);stroke:#3d444c;stroke-width:2}.flow .wl{stroke:#3d444c;stroke-width:2}
+.flow .nax{fill:#7f8891;opacity:.6}
 .flow .sec{fill:#e4e8ec;stroke:#a4adb7;stroke-width:2}
 .flow .fanc{fill:url(#ffan);stroke:#3f4750;stroke-width:3}
 .flow .blades path{fill:none;stroke:#6e7883;stroke-width:2.5}.flow .blades .tri{fill:#3f4750;stroke:none}
@@ -333,6 +334,8 @@ function flowSvg(a){
   const run=(a.fan||0)>0;
   const f1=v=>v==null||isNaN(v)?"":Number(v).toFixed(1);
   const T=(x,y,t,c="v",anc="start")=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${anc}">${esc(t)}</text>`;
+  // a temperature and humidity pair, centered over (or under) its sensor
+  const TV=(x,y,t,h)=>`<text x="${x}" y="${y}" text-anchor="middle"><tspan class="v">${esc(f1(t))}</tspan><tspan class="u" dx="6">°F</tspan><tspan class="v" dx="22">${esc(f1(h))}%</tspan><tspan class="u" dx="8">humidity</tspan></text>`;
   // a damper: a frame with four round blades. Each blade turns with the damper: along the air when
   // fully open, across the air when shut, in between by the percent open (the air goes across a
   // standing damper, and up and down through a flat one)
@@ -351,34 +354,35 @@ function flowSvg(a){
       <linearGradient id="fwh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5d656e"/><stop offset=".5" stop-color="#9aa3ac"/><stop offset="1" stop-color="#5d656e"/></linearGradient></defs>
     <rect x="0" y="0" width="1290" height="640" rx="18" fill="url(#fbg)"/>
     <rect class="duct" x="140" y="158" width="1075" height="100" fill="url(#fdh)"/>
-    <rect class="duct" x="115" y="385" width="590" height="100" fill="url(#fdh)"/>
+    <rect class="duct" x="115" y="368" width="590" height="104" fill="url(#fdh)"/>
     <rect class="duct" x="685" y="368" width="590" height="104" fill="url(#fdh)"/>
     <rect x="570" y="252" width="115" height="140" fill="url(#fdv)"/><rect x="686" y="369" width="22" height="102" fill="url(#fdh)"/>
     <line class="dedge" x1="570" y1="258" x2="570" y2="385"/><line class="dedge" x1="685" y1="258" x2="685" y2="368"/>
-    ${T(45,153,"Exhaust","lb")}
-    ${damper(120,170,32,100,false,0)}${T(40,232,"0.0")}
-    ${fan(225,228,50)}${T(205,305,"0.0")}
+    ${T(30,128,"Exhaust damper","lb")}${T(30,168,"0%","vb")}
+    ${damper(120,170,32,100,false,0)}
+    ${fan(225,228,50)}
     ${probe(305,140,205)}${T(295,112,"0.0")}${T(360,108,"°F","u")}
     <rect class="wheel" x="372" y="175" width="80" height="270" rx="4"/>${[195,225,255,285,315,345,375,405,430].map(y=>`<line class="wl" x1="372" y1="${y}" x2="452" y2="${y}"/>`).join("")}
     <rect class="dfr" x="402" y="176" width="20" height="30" rx="2"/><rect class="dfr" x="402" y="412" width="20" height="32" rx="2"/>
     ${T(370,152,"Closed","lb")}${T(357,509,"Closed","lb")}
-    ${T(290,337,"0.0")}
-    ${probe(550,135,200)}${T(607,100,"°F","u")}
-    ${probe(795,127,195)}${T(725,106,f1(a.returnAir))}${T(803,100,"°F","u")}${T(855,106,f1(a.roomRH))}${T(930,102,"%rh","u")}
-    ${T(1055,202,"Return","dl")}
-    ${damper(565,303,123,30,true,a.raDamper||0)}${T(720,324,f1(a.raDamper))}
-    ${T(35,368,"Outside Air","lb")}
-    ${damper(113,400,32,90,false,a.oaDamper||0)}${T(33,438,f1(a.oaDamper))}
-    ${probe(225,515,440)}${T(132,552,f1(a.outside))}${T(212,546,"°F","u")}${T(263,552,f1(a.outsideRH))}${T(343,548,"%rh","u")}${T(162,594,"Ambient","lb")}
-    ${probe(555,505,440)}${T(535,547,"0.0")}${T(602,543,"°F","u")}
+    <rect class="nax" x="112" y="158" width="458" height="100"/>
+    ${probe(550,135,200)}
+    ${probe(795,127,195)}${TV(795,108,a.returnAir,a.roomRH)}
+    ${T(1055,224,"Return","dl")}
+    ${damper(565,303,123,30,true,a.raDamper||0)}${T(705,300,"Return air damper","lb")}${T(705,340,pc(a.raDamper),"vb")}
+    ${T(30,326,"Outside air damper","lb")}
+    ${damper(113,375,32,90,false,a.oaDamper||0)}${T(30,362,pc(a.oaDamper),"vb")}
+    ${probe(225,492,430)}${TV(225,534,a.outside,a.outsideRH)}${T(225,576,"Ambient","lb","middle")}
+    ${probe(555,492,430)}${T(535,534,"0.0")}${T(602,530,"°F","u")}
     <rect class="sec" x="725" y="372" width="36" height="96"/><rect class="sec" x="761" y="372" width="100" height="96"/><rect class="sec" x="861" y="372" width="40" height="96"/>
     ${probe(810,492,430)}${T(782,534,f1(a.afterCoil))}${T(870,530,"°F","u")}
     ${T(962,352,f1(a.fan))}${T(1088,350,"0.0")}
     ${fan(985,420,52,true)}
     <rect class="sec" x="1090" y="372" width="42" height="96"/>
     ${T(988,502,"0","vb")}${T(1057,500,"CFM","u")}
-    ${T(1140,397,"Supply","dl2")}
+    ${T(1266,412,"Supply","dl2","end")}
     ${probe(1195,492,430)}${T(1160,527,f1(a.supplyAir))}${T(1235,523,"°F","u")}
+    ${(a.circuits||[]).map((c,i)=>`<text x="760" y="${578+i*40}" class="lb">Compressor ${c.n} <tspan class="vb">${c.running?"On":"Off"}</tspan></text>`).join("")}
   </svg>`;
 }
 // ---------- Every value ----------
