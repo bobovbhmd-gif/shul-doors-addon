@@ -5587,7 +5587,12 @@ document.addEventListener("click",async ev=>{const t=ev.target;
   if(t.closest("[data-ahrnow]")){toast("Reading the unit…");await ahrLoad("read");return}
   if(t.closest("[data-ahrmark]")){if(ON_BOX){const r=await (await fetch("api/ahu/mark",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"})).json();if(!r.ok){toast(r.error||"Couldn't mark");return}}else AHR.mark={t:Date.now()};AHR_F="mark";toast("Marked. Now change one thing on the unit's own screen.");await ahrLoad();renderAh();return}
   if(t.closest("[data-ahrclear]")){if(ON_BOX)await fetch("api/ahu/mark",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clear:true})});else AHR.mark=null;AHR_F="moving";await ahrLoad();renderAh();return}
-  if(t.closest("[data-ahrcsv]")){try{const r=await fetch("api/ahu/log.csv?days=30");const bl=await r.blob();const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="air-handler-readings.csv";document.body.appendChild(a);a.click();a.remove();}catch(e){toast("Couldn't download the log")}return}
+  if(t.closest("[data-ahrcsv]")){const b=t.closest("[data-ahrcsv]");if(b.disabled)return;const was=b.textContent;b.disabled=true;b.textContent="Preparing the file…";
+    // gives up after a minute and says so, instead of waiting with no sign
+    const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);
+    try{const r=await fetch("api/ahu/log.csv?days=30",{signal:ac.signal});if(!r.ok)throw new Error("Shul Manager answered "+r.status);const bl=await r.blob();const a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="air-handler-readings.csv";document.body.appendChild(a);a.click();a.remove();toast("Downloaded. Look in your phone's or computer's downloads.")}
+    catch(e){toast(e.name==="AbortError"?"Shul Manager didn't answer in a minute. Try again, or restart the add-on.":"Couldn't download the log: "+e.message)}
+    finally{clearTimeout(tm);b.disabled=false;b.textContent=was}return}
   const e=t.closest("[data-ahred]");if(e){AHR_ED=AHR_ED===e.dataset.ahred?null:e.dataset.ahred;renderAh();const i=$("#ahrName");if(i)i.focus();return}
   if(t.closest("[data-ahrcancel]")){AHR_ED=null;renderAh.force=true;renderAh();return}
   const sv=t.closest("[data-ahrsave]");if(sv){const key=sv.dataset.ahrsave,k=key[0],a=+key.slice(1),name=$("#ahrName").value.trim(),ok=$("#ahrOk").checked;
