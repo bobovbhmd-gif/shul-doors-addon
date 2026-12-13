@@ -96,7 +96,7 @@ test("reads both compressors: pressures, temperatures, speed", async () => {
     assert.equal(c1.suctionPsi, 101); assert.equal(c1.dischargePsi, 310); assert.equal(c1.suctionTemp, 40.4); assert.equal(c1.dischargeTemp, 86.8);
     assert.equal(c1.superheat, 8.2); assert.equal(c1.condensingTemp, 98.1); assert.equal(c1.speed, 74.4); assert.equal(c1.eev, 47.9); assert.equal(c1.condFan, 19);
     assert.equal(c1.running, true); assert.equal(c2.running, false); assert.equal(c2.suctionPsi, 130.6);
-    assert.equal(r.oaDamper, 100); assert.equal(r.raDamper, 60.3);
+    assert.equal(r.raDamper, 60.3); assert.equal(r.oaDamper, 39.7);   // fresh air is 100 minus return air, as on the unit's screen
   });
   assert.equal(CIRCUIT.length, 13);
 });

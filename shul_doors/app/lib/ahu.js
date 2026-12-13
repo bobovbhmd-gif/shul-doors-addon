@@ -158,6 +158,9 @@ function clockOff(clock, now = Date.now()) {
   const t = time.localToUtc(date, clock.h * 60 + clock.mi) + (clock.s || 0) * 1000;
   return Number.isFinite(t) ? Math.round((t - now) / 60000) : null;
 }
+// the fresh air damper moves opposite the return air damper: the unit's own screen shows it as
+// 100 minus the return air damper (checked side by side on the unit, Dec 13 2026)
+const oaOf = (ra) => (ra == null ? null : Math.round((100 - ra) * 10) / 10);
 const pct = (w) => { const s = signed(w); return s < 0 || s > 1200 ? null : Math.round(s) / 10; };
 
 // the registers confirmed live against the unit's own screens
@@ -175,7 +178,6 @@ const R = {
   status: 481,         // 3 = Cooling (matched the unit's screen), 5 = Off (matched its off times), others unknown
   fan: 596,            // 90.0 while the unit runs, 0 when off (the 90.0 by the fan on the unit's screen)
   raDamper: 646,       // "RA Damper" output: 20 while running, 100 when off
-  oaDamper: 499,       // likely the fresh air damper output: 100 while running, 0 when off (not yet checked)
   clock: 670,          // 670-675: year, month, day, hour (0-23), minute, second
   bandCount: 215,
   bandsFrom: 216,      // 16 bands, 3 regs each: hour, minute, mode(1=on,0=off)
@@ -288,7 +290,7 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
       outsideRH: pct(at(400, b400, R.outsideRH)), outsideDew: temp(at(400, b400, R.outsideDew)),
       roomTarget: temp(at(400, b400, R.roomTarget)), roomHeatTarget: temp(at(400, b400, R.roomHeatTarget)),
       status: at(400, b400, R.status), statusText: STATUS[at(400, b400, R.status)] || null,
-      fan: pct(at(590, b590, R.fan)), raDamper: pct(at(590, b590, R.raDamper)), oaDamper: pct(at(400, b400, R.oaDamper)),
+      fan: pct(at(590, b590, R.fan)), raDamper: pct(at(590, b590, R.raDamper)), oaDamper: oaOf(pct(at(590, b590, R.raDamper))),
       clock, clockOff: clockOff(clock),
       circuits,
       activeBands: typeof count === "number" && count <= 16 ? count : null,
@@ -487,4 +489,4 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
   return { configured, read, scanAll, test, readClock, setClock, setSetpoint, readSettings, setSetting, readSchedule, setSchedule, _R: R, _modbus: modbusTcp };
 }
 
-module.exports = { createAhu, modbusTcp, DAYS, schedFrom, schedText, daysText, CIRCUIT, CIRCUIT_BASE, circuitOf, SETTINGS, SET_BY_REG, showVal, setVal, _t: { SET_PAIRS, signed, temp, pct, R, clockOff, STATUS, SETPOINTS, SP_MIN, SP_MAX, SP_GAP } };
+module.exports = { createAhu, modbusTcp, DAYS, schedFrom, schedText, daysText, CIRCUIT, CIRCUIT_BASE, circuitOf, SETTINGS, SET_BY_REG, showVal, setVal, _t: { oaOf, SET_PAIRS, signed, temp, pct, R, clockOff, STATUS, SETPOINTS, SP_MIN, SP_MAX, SP_GAP } };
