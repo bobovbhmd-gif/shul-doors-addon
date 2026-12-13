@@ -653,8 +653,10 @@ function pDone(){
   if(k&&!k.days.length){PE.err="Pick at least one kind of day.";psheet();return}
   if((!k||!k.closed)&&times.some(x=>x.at.a==="clock"&&!/^\d\d:\d\d$/.test(x.at.t))){PE.err="Each time needs a time.";psheet();return}
   const p=pEdit();
-  if(k){const kk={...k,wd:k.wd.length===7?[]:k.wd,times:k.closed?[]:k.times};if(PE.i==null)p.kinds.push(kk);else p.kinds[PE.i]=kk}
-  else p.regular[PE.w]=times.slice().sort((a,b)=>a.at.a==="clock"&&b.at.a==="clock"?a.at.t.localeCompare(b.at.t):0);
+  // times listed in the order of the day: clock times by the clock, then the ones tied to a zman (late in the day)
+  const order=l=>l.slice().sort((a,b)=>(a.at.a==="clock"?0:1)-(b.at.a==="clock"?0:1)||(a.at.a==="clock"&&b.at.a==="clock"?a.at.t.localeCompare(b.at.t):(+a.at.o||0)-(+b.at.o||0)));
+  if(k){const kk={...k,wd:k.wd.length===7?[]:k.wd,times:k.closed?[]:order(k.times)};if(PE.i==null)p.kinds.push(kk);else p.kinds[PE.i]=kk}
+  else p.regular[PE.w]=order(times);
   PE=null;psheet();render();
 }
 async function pSave(){

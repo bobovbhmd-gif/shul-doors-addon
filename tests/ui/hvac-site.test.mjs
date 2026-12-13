@@ -334,9 +334,8 @@ test("the week plan: special days and the regular week set on a phone, shown, th
   assert.match(await page.locator("#main").innerText(), /Fri\s+On 3:00 AM · Off 11:15 PM|Fri\s+On 3:00 AM/);
   // Shabbos and Yom Tov: on 3:30 AM, off 10:15 AM (made up times)
   await page.click('[data-pkind="2"]');
-  await page.click("[data-tadd]"); await page.fill('[data-tt="0"]', "03:30");
-  await page.click("[data-tadd]"); await page.fill('[data-tt="1"]', "10:15");
-  assert.equal(await page.locator('[data-ton="1:0"].on').count(), 1, "the second time turns off");
+  await page.click("[data-tadd]"); await page.fill('[data-tt="0"]', "10:15"); await page.click('[data-ton="0:0"]');
+  await page.click("[data-tadd]"); await page.fill('[data-tt="1"]', "03:30"); await page.click('[data-ton="1:1"]');
   await page.click("[data-pdone]");
   // Friday and erev Yom Tov: off 45 minutes after candle lighting
   await page.click('[data-pkind="4"]');
