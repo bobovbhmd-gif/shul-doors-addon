@@ -80,7 +80,7 @@ test("Schedules, History and Setup follow the new schedules, in the HVAC colors 
   await page.waitForFunction(() => document.querySelector(".hv4host").shadowRoot.querySelector("[data-tab]"), null, { timeout: 10000 });
   assert.ok(await page.evaluate(() => document.querySelector(".hv4host").classList.contains("cm")), "Schedules use the HVAC colors");
   const today = await page.evaluate(() => document.querySelector(".hv4host").shadowRoot.querySelector(".today b").textContent);
-  assert.match(today, new RegExp("Today, " + nyDay), "today is New York's day");
+  assert.match(today, new RegExp("Today, " + (nyDay === "Saturday" ? "Shabbos" : nyDay)), "today is New York's day (Saturday shows as Shabbos)");
   await page.screenshot({ path: path.join(SHOTS, "hvac-schedules-phone.png") });
   // the dashboard line, History and Setup know which thermostats have times
   assert.equal(await page.evaluate(() => hvHasSched("T1")), true);
