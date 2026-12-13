@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { req, engine, baseState } from "../helpers.mjs";
-const { planWeek, withRun, planDay, sameBands, regularFromUnit, clean, atText, STARTER } = req("./lib/ahuplan.js");
+const { planWeek, upcoming, withRun, planDay, sameBands, regularFromUnit, clean, atText, STARTER } = req("./lib/ahuplan.js");
 const { createAhuWarm } = req("./lib/ahuwarm.js");
 
 const e = engine(baseState(), "2026-12-13 12:00");
@@ -98,6 +98,27 @@ test("the week becomes the unit's times: one per time, its days Monday first, so
   assert.equal(w.bands.length, 5);
   const mins = w.bands.map((x) => x.hour * 60 + x.min);
   assert.deepEqual(mins, [...mins].sort((x, y) => x - y));
+});
+
+test("a day with no times says whether it stays on or off (the unit keeps the day before's state)", () => {
+  const r = [[on(C("03:00")), off(C("12:00"))], [], [], [on(C("03:00"))], [], [off(C("19:00"))], []];
+  const w = planWeek(e, { mode: "show", kinds: [], regular: r }, "2027-05-02");   // Sunday May 2
+  assert.deepEqual(w.days.map((d) => d.startOn), [false, false, false, false, true, true, false]);
+  assert.deepEqual(w.days.map((d) => d.times.length), [2, 0, 0, 1, 0, 1, 0]);
+});
+
+test("the special days coming up: each run of dates once, with its times; plain Shabbos and Fridays left out", () => {
+  const s = upcoming(e, P, "2027-03-25", 60);   // Purim 2027 is Mar 23; Pesach starts Apr 21 at night
+  const names = s.map((x) => `${x.name} ${x.from}${x.to !== x.from ? " to " + x.to : ""}`);
+  assert.ok(names.includes("Friday and Erev Yom Tov 2027-04-21"), names.join(" | "));
+  assert.ok(names.includes("Shabbos and Yom Tov 2027-04-22 to 2027-04-24"), names.join(" | "));
+  assert.ok(!names.some((n) => n.startsWith("Shabbos and Yom Tov 2027-03-27")), "a plain Shabbos isn't listed");
+  assert.ok(!names.some((n) => n.startsWith("Friday and Erev Yom Tov 2027-03-26")), "a plain Friday isn't listed");
+  const yt = s.find((x) => x.from === "2027-04-22");
+  assert.deepEqual(yt.times.map((t) => [t.on, hm(t.min)]), [[true, "03:30"], [false, "10:15"]]);
+  // a kind with no times yet says so
+  const k = JSON.parse(JSON.stringify(STARTER));
+  assert.ok(upcoming(e, { mode: "show", regular: reg, kinds: k }, "2027-04-15", 14).filter((x) => x.kind === "shabbos").every((x) => x.warn));
 });
 
 test("more than the unit's 16 times is refused; no times at all is refused", () => {

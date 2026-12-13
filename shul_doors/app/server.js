@@ -782,9 +782,18 @@ async function ahuShared(req, res, p, u, who) {
     return send(res, r.ok ? 200 : 400, { ok: r.ok, error: r.error, writes: r.writes, text: schedText(r.after) });
   }
   if (req.method === "GET" && p === "/api/ahu/plan") {
+    if (!ahuLog.lastSnap() && ahu.configured()) { try { await ahuLog.tick(); } catch { /* shown as not read yet */ } }
     const plan = ahuPlanOf(), unit = ahuUnitSched();
     let week = null, error = ""; try { week = ahuPlanWeek(); } catch (e) { error = e.message; }
-    return send(res, 200, { plan, week, error, edit: !!who.sched, unitSame: week ? ahuPlanLib.sameBands(unit, week.bands) : false, unitText: unit ? schedText(unit) : "", fromUnit: ahuPlanLib.regularFromUnit(unit), starter: ahuPlanLib.STARTER, dayKeys: ahuPlanLib.DAY_KEYS, last: state.ahuPlanLast || null });
+    let soon = []; try { soon = ahuPlanLib.upcoming(engine, plan, engine.today()); } catch { /* no calendar */ }
+    return send(res, 200, { plan, week, soon, error, edit: !!who.sched, unitSame: week ? ahuPlanLib.sameBands(unit, week.bands) : false, unitText: unit ? schedText(unit) : "", fromUnit: ahuPlanLib.regularFromUnit(unit), starter: ahuPlanLib.STARTER, dayKeys: ahuPlanLib.DAY_KEYS, last: state.ahuPlanLast || null });
+  }
+  // what a plan not saved yet would do: the coming week and the special days coming up (nothing is saved)
+  if (req.method === "POST" && p === "/api/ahu/plan/preview") {
+    if (!who.sched) return send(res, 403, { error: "Only a super admin can change the week plan." });
+    const b = (await readBody(req)) || {};
+    let plan; try { plan = ahuPlanLib.clean(b.plan); } catch (e) { return send(res, 200, { error: e.message }); }
+    return send(res, 200, { week: ahuPlanLib.planWeek(engine, plan, engine.today()), soon: ahuPlanLib.upcoming(engine, plan, engine.today()) });
   }
   if (req.method === "POST" && p === "/api/ahu/plan") {
     if (!who.sched) return send(res, 403, { error: "Only a super admin can change the week plan." });

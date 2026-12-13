@@ -38,7 +38,7 @@ h2:first-child{margin-top:4px}
 .row .k b{display:block;font-weight:500}
 .row .k span{display:block;font-size:13px;color:var(--muted)}
 .row .k span.tag{display:inline-block;font-size:11px;color:var(--warn)}
-.row .v{font-family:var(--mono);font-size:16px;white-space:nowrap;text-align:right}
+.row .v{font-size:17px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 button.row{width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer}
 button.row:first-child{border-top:0}
 button.row:active{background:var(--surface2)}
@@ -53,9 +53,25 @@ button.row:active{background:var(--surface2)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}
 .tile{background:var(--surface);padding:10px 14px;min-width:0}
 .tile .l{font-size:12px;color:var(--muted)}
-.tile .n{font-family:var(--mono);font-size:19px;margin-top:2px}
+.tile .n{font-size:22px;font-weight:500;margin-top:2px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.tile .h{font-size:11px;color:var(--muted);margin-top:2px}
+.hero2{padding:20px 16px 16px;text-align:center;display:flex;flex-direction:column;align-items:center}
+.hero2 .ht{font-size:64px;font-weight:300;letter-spacing:-.04em;line-height:1;margin:14px 0 2px;font-variant-numeric:tabular-nums}
+.hero2 .ht span{font-size:24px;font-weight:400;color:var(--muted);letter-spacing:0;margin-left:2px;vertical-align:top;position:relative;top:8px}
+.hero2 .hl{font-size:14px;color:var(--muted)}
+.hstats{display:grid;grid-template-columns:repeat(3,1fr);width:100%;margin:18px 0 4px;border-top:1px solid var(--line);padding-top:14px}
+.hstats div{display:flex;flex-direction:column;gap:2px}.hstats div+div{border-left:1px solid var(--line)}
+.hstats b{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}.hstats span{font-size:12px;color:var(--muted)}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.chip{font-size:13px;padding:5px 11px;border-radius:999px;background:var(--surface2);color:var(--muted)}.chip.on{background:var(--cool-soft);color:var(--cool);font-weight:600}
+.hero2 .runsel{margin-top:14px;width:100%}
+.runban{width:100%;margin-top:14px;background:var(--cool-soft);border-radius:12px;padding:12px 14px;text-align:left}
+.runban .rt{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.runban b{color:var(--cool);font-size:15px}.runban .rt span{font-size:14px;font-weight:600;color:var(--cool);font-variant-numeric:tabular-nums}
+.runban .rbar{height:6px;border-radius:3px;background:color-mix(in srgb,var(--cool) 18%,transparent);margin:8px 0 6px;overflow:hidden}.runban .rbar i{display:block;height:100%;background:var(--cool);border-radius:3px}
+.runban .rs{font-size:12px;color:var(--muted)}
 .tag{display:inline-block;font-size:11px;font-weight:600;border-radius:5px;padding:1px 6px;background:var(--warn-soft);color:var(--warn);vertical-align:middle;margin-left:4px;white-space:nowrap}
 .note{font-size:13px;color:var(--muted);margin:8px 4px 0}
+.row .v.hint{color:var(--muted);font-family:var(--f);font-size:15px}
 .note .ldot{display:none;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px;vertical-align:1px}.note.live.on .ldot{display:inline-block;animation:lp 2s ease-in-out infinite}@keyframes lp{50%{opacity:.35}}@media (prefers-reduced-motion:reduce){.note.live.on .ldot{animation:none}}
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:500;min-height:44px}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
@@ -70,7 +86,7 @@ button.row:active{background:var(--surface2)}
 .adv[open]>summary{margin-bottom:10px}
 .adv>summary .chev{transform:rotate(45deg);margin-left:auto}
 .adv[open]>summary .chev{transform:rotate(-135deg)}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(3,1fr);background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav.tabs button{border:0;background:none;padding:8px 2px 9px;font-size:11px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;min-height:56px}
 nav.tabs button svg{width:24px;height:24px}
 nav.tabs button.on{color:var(--accent);font-weight:600}
@@ -157,6 +173,12 @@ details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .draft{background:var(--warn-soft);border-radius:12px;padding:12px 14px;margin-top:10px}
 .draft b{display:block;color:var(--warn);font-size:14px;margin-bottom:8px}
 .draft .sbtns{margin-top:0}
+.draft.sticky{position:sticky;top:8px;z-index:4;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.stephd{display:flex;gap:12px;align-items:flex-start;margin:26px 4px 10px}
+.stephd .stepn{flex:none;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-weight:700;font-size:15px}
+.stephd b{display:block;font-size:17px}.stephd span span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.sublab{font-size:13px;font-weight:600;color:var(--muted);margin:12px 4px 6px}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
 @media print{
   body{background:#fff;color:#000;padding:0;font-size:11px}
   header.top,nav.tabs,.noprint,.toast{display:none!important}
@@ -202,6 +224,7 @@ const nyDate=(t=Date.now())=>new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"
 const addDays=(d,n)=>{const t=new Date(d+"T12:00:00Z");t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)};
 const dLong=d=>new Date(d+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"UTC",weekday:"long",month:"long",day:"numeric",year:"numeric"});
 const deg=x=>x==null?"·":Number(x).toFixed(1)+"°";
+const degF=x=>x==null?"·":Number(x).toFixed(1)+"°F";
 const pc=x=>x==null?"·":Math.round(x)+"%";
 const psi=x=>x==null?"·":Math.round(x)+" psi";
 const num=x=>x==null?"·":String(Math.round(x*10)/10);
@@ -219,9 +242,10 @@ const ICONS={
   now:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 1 0-4 0v10.8a4 4 0 1 0 4 0Z"/></svg>',
   comp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 12 8 8M12 4v2M20 12h-2M12 20v-2M4 12h2"/></svg>',
   set:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+  sch:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
   chg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
   rep:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg>'};
-const TABS=[["now","Now"],["comp","Compressors"],["set","Settings"],["chg","Changes"],["rep","Report"]];
+const TABS=[["now","Now"],["sch","Schedule"],["set","Settings"]];
 let TAB="now";try{const t=sessionStorage.getItem("hvtab");if(TABS.some(x=>x[0]===t))TAB=t}catch{}
 function frame(){
   $("#back").hidden=!!HV.outside;
@@ -274,11 +298,15 @@ const RUNS=[[30,"30 minutes"],[60,"1 hour"],[90,"1½ hours"],[120,"2 hours"],[18
 function runCtl(a){
   if(!a.canRun&&!a.run)return "";
   const r=a.run;
-  if(!a.canRun)return `<div class="sub" style="margin-top:8px">Turned on by ${esc(r.by)} until ${esc(fmtT(r.until))}</div>`;
-  return `<select class="psel runsel" data-run aria-label="Turn the unit on"${RUNBUSY?" disabled":""}>
-    <option value="">${RUNBUSY?"Writing to the unit…":r?`On until ${esc(fmtT(r.until))} (${esc(r.by)})`:"Turn on for…"}</option>
-    ${r?`<option value="stop">Stop: back to the schedule</option>`:""}
-    ${RUNS.map(([m,l])=>`<option value="${m}">${r?"Run for "+l+" from now":l}</option>`).join("")}
+  let ban="";
+  if(r){const end=r.until,start=end-((r.minutes||0)+1)*60e3,left=Math.max(0,Math.round((end-Date.now())/60e3)),pct=Math.min(100,Math.max(0,(Date.now()-start)/(end-start)*100));
+    const lt=left>=60?`${Math.floor(left/60)} h ${left%60} min`:`${left} min`;
+    ban=`<div class="runban"><div class="rt"><b>Turned on by hand</b><span>${esc(lt)} left</span></div><div class="rbar"><i style="width:${pct.toFixed(0)}%"></i></div><div class="rs">Until ${esc(fmtT(end))}, by ${esc(r.by)}. Then back to the schedule.</div></div>`}
+  if(!a.canRun)return ban;
+  return ban+`<select class="psel runsel" data-run aria-label="Turn the unit on"${RUNBUSY?" disabled":""}>
+    <option value="">${RUNBUSY?"Writing to the unit…":r?"Change or stop…":"Turn on now, outside the schedule…"}</option>
+    ${r?`<option value="stop">Stop now: back to the schedule</option>`:""}
+    ${RUNS.map(([m,l])=>`<option value="${m}">${r?"Run "+l+" from now":"For "+l}</option>`).join("")}
   </select>`;
 }
 let RUNBUSY=false;
@@ -298,19 +326,22 @@ function nowHtml(){
   const st=a.statusText||"Unknown",cl=STCLS[a.status]||"";
   const bands=(a.bands||[]).map(b=>`${b.on?"On":"Off"} at ${((b.hour%12)||12)}:${String(b.min).padStart(2,"0")} ${b.hour<12?"AM":"PM"}${b.days?" ("+daysText(b.days).toLowerCase().replace(/\b(mon|tue|wed|thu|fri|sat|sun)\b/g,x=>x[0].toUpperCase()+x.slice(1))+")":""}`);
   const circ=(a.circuits||[]).map(c=>`Compressor ${c.n}: ${c.running?"running "+pc(c.speed):"stopped"}`).join(" · ");
-  return `<h2>${esc(HV.unit.name)}</h2>
-  <div class="card"><div class="hero">
+  const circ2=(a.circuits||[]).map(c=>`<span class="chip${c.running?" on":""}">Compressor ${c.n} · ${c.running?pc(c.speed):"Off"}</span>`).join("");
+  return `<div class="card hero2">
     <span class="pill ${cl}">${esc(st)}</span>
-    <div class="big">${deg(a.returnAir)}<small>room</small></div>
-    <div class="sub">${a.roomHeatTarget!=null&&a.roomTarget!=null?`Keeps the room between ${deg(a.roomHeatTarget)} and ${deg(a.roomTarget)}`:""}${a.roomRH!=null?` · Humidity ${pc(a.roomRH)}`:""}</div>
-    ${circ?`<div class="sub" style="margin-top:4px">${esc(circ)}</div>`:""}
+    <div class="ht">${a.returnAir==null?"·":Number(a.returnAir).toFixed(1)}<span>°F</span></div>
+    <div class="hl">Room temperature</div>
+    <div class="hstats">
+      <div><b>${degF(a.roomHeatTarget)}</b><span>Heats below</span></div>
+      <div><b>${degF(a.roomTarget)}</b><span>Cools above</span></div>
+      <div><b>${pc(a.roomRH)}</b><span>Humidity</span></div>
+    </div>
+    ${circ2?`<div class="chips">${circ2}</div>`:""}
     ${runCtl(a)}
-  </div></div>
-  <h2>How the air moves</h2>
-  <div class="card">${flowSvg(a)}</div>
+  </div>
   <h2>Air</h2>
   <div class="card grid">
-    ${[["Room",deg(a.returnAir)],["Room humidity",pc(a.roomRH)],["Room dew point",deg(a.roomDew)],["Supply air",deg(a.supplyAir)],["Air after the coil",deg(a.afterCoil)],["Outside",deg(a.outside)],["Outside humidity",pc(a.outsideRH)],["Outside dew point",deg(a.outsideDew)]].map(([l,n])=>`<div class="tile"><div class="l">${l}</div><div class="n">${n}</div></div>`).join("")}
+    ${[["Room",degF(a.returnAir)],["Room humidity",pc(a.roomRH)],["Supply air",degF(a.supplyAir)],["Air after the coil",degF(a.afterCoil)],["Outside",degF(a.outside)],["Outside humidity",pc(a.outsideRH)]].map(([l,n,h])=>`<div class="tile"><div class="l">${l}</div><div class="n">${n}</div>${h?`<div class="h">${h}</div>`:""}</div>`).join("")}
   </div>
   <h2>Fans and dampers</h2>
   <div class="card">
@@ -318,13 +349,10 @@ function nowHtml(){
     <div class="row"><span class="k"><b>Return air damper</b></span><span class="v">${pc(a.raDamper)}</span></div>
     <div class="row"><span class="k"><b>Fresh air damper</b></span><span class="v">${pc(a.oaDamper)}</span></div>
   </div>
-  <h2>Schedule and clock</h2>
-  <div class="card">
-    <div class="row"><span class="k"><b>The unit's own on and off times</b><span>${bands.length?esc(bands.join("; ")):"None set"}</span></span></div>
-    ${clockLine(a)}
-  </div>
-  <p class="note live${LIVE_OK?" on":""}"><i class="ldot" aria-hidden="true"></i>${LIVE_OK?`Live · read ${secT(a.liveAt||a.at||NOW_AT)}. Updates every 5 seconds.`:`Read ${fmtT(a.at||NOW_AT)}. Updates every 30 seconds.`}</p>
-  <div class="card" style="margin-top:14px"><button class="row" type="button" data-values><span class="k"><b>Every value</b><span>All the readings the controller shares, with names</span></span><span class="chev"></span></button></div>`;
+  <h2>How the air moves</h2>
+  <div class="card">${flowSvg(a)}</div>
+  ${a.clockOff!=null&&Math.abs(a.clockOff)>5?`<div class="card" style="margin-top:14px">${clockLine(a)}</div>`:""}
+  <p class="note live${LIVE_OK?" on":""}"><i class="ldot" aria-hidden="true"></i>${LIVE_OK?`Live · read ${secT(a.liveAt||a.at||NOW_AT)}. Updates every 5 seconds.`:`Read ${fmtT(a.at||NOW_AT)}. Updates every 30 seconds.`}</p>`;
 }
 // ---------- the air diagram: room air back in, fresh air in, the coil, the fan, out to the room ----------
 function flowSvg(a){
@@ -389,7 +417,7 @@ function flowSvg(a){
 let VALS=null,VQ="";
 const SCALE=r=>r.k==="h"||r.k==="i";
 function valuesHtml(){
-  const head=`<button class="lnk" type="button" data-back>‹ Now</button><h2 style="margin-top:4px">Every value</h2>`;
+  const head=`<button class="lnk" type="button" data-back>‹ Settings</button><h2 style="margin-top:4px">Every value</h2>`;
   if(!VALS)return head+`<div class="sk">Loading…</div>`;
   if(VALS.error&&!(VALS.regs||[]).length)return head+`<div class="err">${esc(VALS.error)}</div>`;
   const q=VQ.trim().toLowerCase();
@@ -416,20 +444,50 @@ let SETS=null,ED=null;
 const showV=(x,v)=>v==null?"·":x.f==="c"?(x.choices[v]||String(v)):x.f==="t"||x.f==="d"?Number(v).toFixed(1)+"°":x.f==="p"?Math.round(v)+"%":x.f==="s"?v+" sec":String(v);
 function setRow(x){return `<button class="row" type="button" data-edit="${x.key}"><span class="k"><b>${esc(x.name)}${x.sure?"":`<span class="tag">Not yet checked</span>`}</b><span>${esc(x.unit)}</span></span><span class="v">${showV(x,x.value)}</span><span class="chev"></span></button>`}
 function planRow(){return `<div class="card" style="margin-bottom:6px"><button class="row" type="button" data-plan><span class="k"><b>Week plan</b><span>${SETS&&SETS.planMode==="live"?"Runs the unit: writes the coming week every night":SETS&&SETS.planMode==="show"?"Show only: nothing goes to the unit":"Shabbos, Yom Tov, candle lighting and the closed days, set a week ahead"}</span></span><span class="chev"></span></button></div>`}
+const back=(to="Settings")=>`<button class="lnk" type="button" data-back>‹ ${to}</button>`;
+const subRow=(v,name,sub,hint)=>`<button class="row" type="button" data-sub="${v}"><span class="k"><b>${name}</b>${sub?`<span>${sub}</span>`:""}</span>${hint?`<span class="v hint">${hint}</span>`:""}<span class="chev"></span></button>`;
+// the Settings tab: one list, each row opens its own page
 function setHtml(){
-  if(!SETS)return `<div class="sk">Loading…</div>`;
-  if(!SETS.list)return `<div class="err">${esc(SETS.error||"Couldn't load the settings.")}</div>`;
-  const temps=SETS.list.filter(x=>!x.adv),adv=SETS.list.filter(x=>x.adv);
-  return `${planRow()}${schHtml()}${SETS.error?`<div class="err">${esc(SETS.error)}</div>`:""}
+  if(VIEW==="sp"||VIEW==="adv")return setListHtml(VIEW==="adv");
+  if(VIEW==="comp")return back()+`<h2 style="margin-top:4px">Compressors</h2>`+compHtml();
+  if(VIEW==="values")return valuesHtml();
+  if(VIEW==="hist")return back()+histHtml();
+  if(VIEW==="rep")return back("History")+repHtml();
+  const L=SETS&&SETS.list||[],v=k=>(L.find(x=>x.key===k)||{}).value;
+  const sp=v("raClg")!=null&&v("raHtg")!=null?`${Number(v("raHtg")).toFixed(0)}° to ${Number(v("raClg")).toFixed(0)}°`:"";
+  const cs=NOW&&NOW.ok&&(NOW.circuits||[]).length?NOW.circuits.filter(c=>c.running).length:null;
+  const today=CHG&&CHG.list?CHG.list.filter(c=>nyDate(c.at)===nyDate()).length:null;
+  return `${SETS&&SETS.error?`<div class="err">${esc(SETS.error)}</div>`:""}
+  ${SETS&&!SETS.write?`<div class="warnbox">You can see the settings but not change them.</div>`:""}
+  <h2>The unit</h2><div class="card">
+    ${subRow("sp","Set points","Room temperatures and humidity",sp)}
+    ${subRow("adv","Advanced settings","Fans, dampers, delays, heat or cool","")}
+  </div>
+  <h2>Readings</h2><div class="card">
+    ${subRow("comp","Compressors","Pressures, temperatures, speed",cs==null?"":cs?cs+" on":"Off")}
+    ${subRow("values","Every value","All the readings the controller shares","")}
+  </div>
+  <h2>History</h2><div class="card">
+    ${subRow("hist","Changes and reports","Who changed what, and reports by day",today==null?"":today?today+" today":"")}
+  </div>
+  ${HV.sched?`<h2>Unit names</h2><div class="card"><button class="row" type="button" data-uname="ahu"><span class="k"><b>${esc(HV.unit.name)}</b><span>${esc(HV.unit.tag)}</span></span><span class="chev"></span></button><button class="row" type="button" data-uname="rtu"><span class="k"><b>${esc(HV.unit2?HV.unit2.name:"Gas unit")}</b><span>${esc(HV.unit2?HV.unit2.tag:"RTU-C1")}</span></span><span class="chev"></span></button></div>`:""}`;
+}
+function setListHtml(adv){
+  const head=back()+`<h2 style="margin-top:4px">${adv?"Advanced settings":"Set points"}</h2>`;
+  if(!SETS)return head+`<div class="sk">Loading…</div>`;
+  if(!SETS.list)return head+`<div class="err">${esc(SETS.error||"Couldn't load the settings.")}</div>`;
+  const list=SETS.list.filter(x=>!!x.adv===adv);
+  return head+`${SETS.error?`<div class="err">${esc(SETS.error)}</div>`:""}
   ${SETS.write?"":`<div class="warnbox">You can see the settings but not change them.</div>`}
-  <h2>Temperatures</h2><div class="card">${temps.map(setRow).join("")}</div>
+  ${adv?`<div class="warnbox">These change how the unit runs. Change them only if you know what they do. Each one asks you to confirm twice.</div>`:""}
+  <div class="card">${list.map(setRow).join("")}</div>
   <p class="note">Tap a setting to change it. Each change is written to the unit, then read back, and kept in Changes with your name.</p>
-  <details class="adv"${ADV_OPEN?" open":""}><summary>Advanced: fans, dampers, delays, heat or cool<span class="chev"></span></summary>
-    <div class="warnbox">These change how the unit runs. Change them only if you know what they do. Each one asks you to confirm twice.</div>
-    <div class="card">${adv.map(setRow).join("")}</div>
-  </details>
-  ${HV.sched?`<h2>Unit names</h2><div class="card"><button class="row" type="button" data-uname="ahu"><span class="k"><b>${esc(HV.unit.name)}</b><span>${esc(HV.unit.tag)}</span></span><span class="chev"></span></button><button class="row" type="button" data-uname="rtu"><span class="k"><b>${esc(HV.unit2?HV.unit2.name:"Gas unit")}</b><span>${esc(HV.unit2?HV.unit2.tag:"RTU-C1")}</span></span><span class="chev"></span></button></div>`:""}
-  ${SETS.list.some(x=>!x.sure)?`<p class="note">"Not yet checked" means the name was matched from the unit's setup screens and points list, but no change was checked on the unit's own screen yet.</p>`:""}`;
+  ${list.some(x=>!x.sure)?`<p class="note">"Not yet checked" means the name was matched from the unit's setup screens and points list, but no change was checked on the unit's own screen yet.</p>`:""}`;
+}
+// the Schedule tab: the week plan, the unit's own times, and the clock that runs them
+function schTabHtml(){
+  return `${planRow()}${schHtml()}
+  <h2>Unit clock</h2><div class="card">${NOW&&NOW.ok&&NOW.clockOff!=null?clockLine(NOW):`<div class="row"><span class="k"><b>${NOW&&!NOW.ok?esc(NOW.error||"The unit didn't answer."):"Loading…"}</b></span></div>`}</div>`;
 }
 let ADV_OPEN=false;
 // ---------- the unit's own on and off times ----------
@@ -533,6 +591,9 @@ async function save(){
 // a setting reads "Name: old to new"; the on and off times are long, so they get a line each
 function chgWhat(c){return c.key==="schedule"?`<b>${esc(c.name)} changed</b><span>Was: ${esc(c.fromText)}</span><span>Now: ${esc(c.toText)}</span>`:`<b>${esc(c.name)}: ${esc(c.fromText)} to ${esc(c.toText)}</b>`}
 let CHG=null;
+function histHtml(){
+  return `<h2 style="margin-top:4px">Changes and reports</h2><div class="card">${subRow("rep","Make a report","Pick the days: print, save as PDF or download","")}</div>`+chgHtml();
+}
 function chgHtml(){
   if(!CHG)return `<div class="sk">Loading…</div>`;
   if(CHG.error)return `<div class="err">${esc(CHG.error)}</div>`;
@@ -595,7 +656,7 @@ function reportHtml(r){
 // The shul sets every time; nothing is built in. Off: not used. Show only: shows what it would write.
 // Runs the unit: writes the coming week into the unit's on and off times every night.
 let PL=null,PD=null,PE=null,PBUSY=false,WARM=null;
-const WDN=["Sun","Mon","Tue","Wed","Thu","Fri","Shabbos"],WDL=["S","M","T","W","T","F","S"];
+const WDN=["Sun","Mon","Tue","Wed","Thu","Fri","Shabbos"],WDF=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Shabbos"],WDL=["S","M","T","W","T","F","S"];
 const ZM={clock:"Clock time",candles:"Candle lighting",sunset:"Sunset",tzeis:"Tzeis",havdalah:"Havdalah"};
 const ZW={candles:"candle lighting",sunset:"sunset",tzeis:"tzeis",havdalah:"havdalah"};
 const t12=t=>{const [h,m]=String(t||"0:0").split(":").map(Number);return hmT(h,m)};
@@ -607,36 +668,51 @@ const curPlan=()=>PD||(PL&&PL.plan);
 const keyName=k=>{const x=(PL.dayKeys||[]).find(y=>y[0]===k);return x?x[1]:k};
 function wdTxt(wd){if(!wd||!wd.length||wd.length===7)return "";const s=[...wd].sort();
   if(s.length>=3&&s.every((w,i)=>i===0||w===s[i-1]+1))return `${WDN[s[0]]} to ${WDN[s[s.length-1]]}`;return s.map(w=>WDN[w]).join(", ")}
+// what a plan not saved yet would do (asked of the box a moment after each change; nothing is saved)
+let PV=null,PVK="",PVT=null;
+function previewSoon(){const k=JSON.stringify(PD);if(!planDirty()){PV=null;PVK="";return}if(k===PVK)return;PVK=k;clearTimeout(PVT);
+  PVT=setTimeout(async()=>{const r=await api("api/ahu/plan/preview",{plan:PD});if(PVK===k){PV=r;if(VIEW==="plan"&&TAB==="sch"&&!PE)render()}},350)}
+const dayLong=d=>new Date(d+"T12:00:00Z").toLocaleDateString("en-US",{timeZone:"UTC",weekday:"short",month:"short",day:"numeric"});
+function dayTimes(d){return d.closed?"Off all day (mikva closed)":d.times.length?d.times.map(x=>`${x.on?"On":"Off"} ${m12(x.min)}${x.how?` (${esc(x.how)})`:""}`).join(" · "):d.startOn?"Stays on all day":"Stays off all day"}
+const step=(n,t,sub)=>`<div class="stephd"><span class="stepn">${n}</span><span><b>${t}</b>${sub?`<span>${sub}</span>`:""}</span></div>`;
 function planHtml(){
-  const head=`<button class="lnk" type="button" data-back>‹ Settings</button><h2 style="margin-top:4px">Week plan</h2>`;
+  const head=`<button class="lnk" type="button" data-back>‹ Schedule</button><h2 style="margin-top:4px">Week plan</h2>`;
   if(!PL)return head+`<div class="sk">Loading…</div>`;
   if(PL.error&&!PL.plan)return head+`<div class="err">${esc(PL.error)}</div>`;
-  const p=curPlan(),ed=!!PL.edit,wk=PL.week,mode=p.mode;
+  const p=curPlan(),ed=!!PL.edit,mode=p.mode,dirty=planDirty();
+  if(dirty)previewSoon();
+  const view=dirty?(PV||{}):{week:PL.week,soon:PL.soon},wk=view.week,soon=view.soon||[];
   const modes=[["off","Off"],["show","Show only"],["live","Runs the unit"]];
   const reg=p.regular||[[],[],[],[],[],[],[]];
-  const anyReg=reg.some(l=>l.length);
+  const now=mode==="live"?"Runs the unit":mode==="show"?"Show only":"Off";
+  const empty=x=>!x.closed&&!(x.times||[]).length;
   return head+`
-  <div class="card">
-    <div class="row"><span class="k"><b>How it runs</b><span>${mode==="live"?"Writes the coming week into the unit's on and off times every night after 12:20 AM.":mode==="show"?"Only shows what it would write. Nothing goes to the unit.":"Not used. The unit runs its own times."}</span></span></div>
-    <div class="choices" style="grid-template-columns:1fr 1fr 1fr;margin:0 14px 14px">${modes.map(([k,l])=>`<button type="button" data-pmode="${k}" class="${mode===k?"on":""}"${ed?"":" disabled"}>${l}</button>`).join("")}</div>
+  <div class="card"><div class="row"><span class="k"><b>Now: ${now}</b><span>${mode==="live"?"Every night after 12:20 AM it writes the coming 7 days into the unit.":mode==="show"?"It shows what it would write. Nothing goes to the unit.":"The unit runs its own on and off times (Schedule tab)."}</span></span></div></div>
+  ${PL.last&&!dirty?`<p class="note">${PL.last.ok?(PL.last.same?"Last checked":"Last written")+" "+esc(fmtDT(PL.last.at))+".":`<span style="color:var(--bad)">Couldn't write ${esc(fmtDT(PL.last.at))}: ${esc(PL.last.error||"")}</span>`}</p>`:""}
+  ${dirty?`<div class="draft sticky"><b>Not saved yet</b><div class="sbtns"><button class="btn" type="button" data-pundo>Undo</button><button class="btn pri" type="button" data-psave${PBUSY?" disabled":""}>${PBUSY?"Saving…":"Save"}</button></div></div>`:""}
+
+  ${step(1,"Regular week","The times for a normal day. Tap a day to set it; you can copy it to other days.")}
+  <div class="card">${WDN.map((n,w)=>`<${ed?"button":"div"} class="row"${ed?` type="button" data-preg="${w}"`:""}><span class="k"><b>${["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Shabbos"][w]}</b><span>${reg[w].length?esc(timesTxt(reg[w])):"No times: stays as the day before ended"}</span></span>${ed?`<span class="chev"></span>`:""}</${ed?"button":"div"}>`).join("")}
+    ${ed?`<button class="row" type="button" data-pfromunit><span class="k"><b style="color:var(--accent)">Start from the unit's times now</b><span>${esc(PL.unitText||"Not read yet")}</span></span></button>`:""}
   </div>
-  ${planDirty()?`<div class="draft"><b>Not saved yet</b><div class="sbtns"><button class="btn" type="button" data-pundo>Undo</button><button class="btn pri" type="button" data-psave${PBUSY?" disabled":""}>${PBUSY?"Saving…":"Save"}</button></div></div>`:""}
-  ${PL.last&&!planDirty()?`<p class="note">${PL.last.ok?(PL.last.same?"Last checked":"Last written")+" "+esc(fmtDT(PL.last.at))+".":`<span style="color:var(--bad)">Couldn't write ${esc(fmtDT(PL.last.at))}: ${esc(PL.last.error||"")}</span>`}</p>`:""}
-  <h2>Coming 7 days</h2>
-  ${planDirty()?`<p class="note" style="margin-top:0">Save to see the week with your changes.</p>`:""}
-  ${wk?`<div class="card">${wk.days.map(d=>`<div class="row"><span class="k"><b>${esc(fmtD(new Date(d.date+"T12:00:00Z").getTime()))}<span class="tag" style="background:var(--surface2);color:var(--muted)">${esc(d.name)}</span></b><span>${d.closed?"Off all day":d.times.map(x=>`${x.on?"On":"Off"} ${m12(x.min)}${x.how?` (${esc(x.how)})`:""}`).join(" · ")||"No times"}</span></span></div>`).join("")}</div>
-  ${wk.error?`<div class="err">${esc(wk.error)}</div>`:""}${(wk.warnings||[]).map(w=>`<div class="warnbox" style="margin-top:10px">${esc(w)}</div>`).join("")}
-  ${!wk.error&&anyReg?`<p class="note">${PL.unitSame?"The unit has these times now.":mode==="live"?"The unit has different times now. They are written tonight.":"The unit has different times now."} The unit needs ${wk.bands.length} of its 16 times for this week.</p>`:""}`:""}
-  <h2>Special days</h2>
-  <div class="card">${(p.kinds||[]).map((k,i)=>`<${ed?"button":"div"} class="row"${ed?` type="button" data-pkind="${i}"`:""}><span class="k"><b>${i+1}. ${esc(k.name)}</b><span>${esc(k.days.map(keyName).join(", "))}${wdTxt(k.wd)?`, only ${esc(wdTxt(k.wd))}`:""}</span><span>${k.closed?"Off all day":esc(timesTxt(k.times))}</span></span>${ed?`<span class="chev"></span>`:""}</${ed?"button":"div"}>`).join("")}
+
+  ${step(2,"Special days","Shabbos, Yom Tov, closed days. They replace the regular times on those days.")}
+  <div class="card">${(p.kinds||[]).map((k,i)=>`<${ed?"button":"div"} class="row"${ed?` type="button" data-pkind="${i}"`:""}><span class="k"><b>${esc(k.name)}${empty(k)?`<span class="tag warn">No times yet: tap to set</span>`:""}</b><span>${esc(k.days.map(keyName).join(", "))}${wdTxt(k.wd)?`, only ${esc(wdTxt(k.wd))}`:""}</span><span>${k.closed?"Off all day":empty(k)?"Uses the regular week until set":esc(timesTxt(k.times))}</span></span>${ed?`<span class="chev"></span>`:""}</${ed?"button":"div"}>`).join("")}
     ${ed?`<button class="row" type="button" data-paddk><span class="k"><b style="color:var(--accent)">Add special days</b></span></button>`:""}
     ${ed&&!(p.kinds||[]).length?`<button class="row" type="button" data-pstarter><span class="k"><b style="color:var(--accent)">Start with the usual special days</b><span>Mikva closed, Rosh Hashana on a weekday, Shabbos and Yom Tov, Erev Yom Kippur, Friday and Erev Yom Tov, Chanuka. You set the times.</span></span></button>`:""}
   </div>
-  <p class="note">The first one in the list that fits a day sets that day's times. Days that none of them fit run the regular week.</p>
-  <h2>Regular week</h2>
-  <div class="card">${WDN.map((n,w)=>`<${ed?"button":"div"} class="row"${ed?` type="button" data-preg="${w}"`:""}><span class="k"><b>${n}</b><span>${esc(timesTxt(reg[w]))}</span></span>${ed?`<span class="chev"></span>`:""}</${ed?"button":"div"}>`).join("")}
-    ${ed?`<button class="row" type="button" data-pfromunit><span class="k"><b style="color:var(--accent)">Copy the unit's times now</b><span>${esc(PL.unitText||"Not read yet")}</span></span></button>`:""}
-  </div>
+  ${(p.kinds||[]).length>1?`<p class="note">When a day fits two of these, the one higher in the list wins. Open one to move it up or down.</p>`:""}
+
+  ${step(3,"Check it","What the unit will do. It updates as you change things, before you save.")}
+  ${dirty&&!PV?`<div class="sk">Working it out…</div>`:wk?`<div class="sublab">Coming 7 days</div><div class="card">${wk.days.map(d=>`<div class="row"><span class="k"><b>${esc(dayLong(d.date))}${d.kind!=="regular"?`<span class="tag" style="background:var(--surface2);color:var(--muted)">${esc(d.name)}</span>`:""}</b><span>${dayTimes(d)}</span></span></div>`).join("")}</div>
+  ${wk.error?`<div class="err">${esc(wk.error)}</div>`:""}${(wk.warnings||[]).map(w=>`<div class="warnbox" style="margin-top:10px">${esc(w)}</div>`).join("")}
+  ${!wk.error&&!dirty&&reg.some(l=>l.length)?`<p class="note">${PL.unitSame?"The unit has these times now.":mode==="live"?"The unit has different times now. They are written tonight.":"The unit has different times now."} This week uses ${wk.bands.length} of the unit's 16 times.</p>`:""}`:view.error?`<div class="err">${esc(view.error)}</div>`:""}
+  <div class="sublab">Special days coming up (next 60 days)</div>
+  <div class="card">${soon.map(x=>`<div class="row"><span class="k"><b>${esc(x.name)}</b><span>${esc(dayLong(x.from))}${x.to!==x.from?" to "+esc(dayLong(x.to)):""}</span><span>${x.closed?"Off all day":x.warn?"No times yet: the regular week runs":x.times.map(t=>`${t.on?"On":"Off"} ${m12(t.min)}`).join(" · ")}${x.to!==x.from&&!x.closed&&!x.warn?" (first day)":""}</span></span></div>`).join("")||`<div class="row"><span class="k"><b>None in the next 60 days</b><span>Other than Shabbos.</span></span></div>`}</div>
+
+  ${step(4,"Turn it on","Try Show only first. When the week above looks right, pick Runs the unit and Save.")}
+  <div class="card"><div class="choices" style="grid-template-columns:1fr 1fr 1fr;margin:14px">${modes.map(([k,l])=>`<button type="button" data-pmode="${k}" class="${mode===k?"on":""}"${ed?"":" disabled"}>${l}</button>`).join("")}</div></div>
+
   <h2>Time to reach the set temperature</h2>
   ${warmHtml()}`;
 }
@@ -659,8 +735,8 @@ function psheet(){
       ${x.at.a==="clock"?`<input class="tin" style="margin:8px 0 0;font-size:22px;min-height:48px" type="time" data-tt="${i}" value="${esc(x.at.t)}" aria-label="Time ${i+1}">`
         :`<div class="pzrow"><input class="pmin" inputmode="numeric" data-to="${i}" value="${Math.abs(+x.at.o||0)}" aria-label="Minutes"><span>minutes</span><select class="psel" data-tba="${i}" aria-label="Before or after"><option value="1"${(+x.at.o||0)>=0?" selected":""}>after</option><option value="-1"${(+x.at.o||0)<0?" selected":""}>before</option></select></div>`}
       <button class="lnk bad" type="button" data-trm="${i}">Remove this time</button></div>`;
-  bg.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="${k?"Special days":"Regular "+WDN[PE.w]}"><div class="grab"></div>
-    <h3>${k?(PE.i==null?"Add special days":esc(k.name||"Special days")):"Regular "+WDN[PE.w]}</h3>
+  bg.innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-label="${k?"Special days":WDF[PE.w]+": regular times"}"><div class="grab"></div>
+    <h3>${k?(PE.i==null?"Add special days":esc(k.name||"Special days")):WDF[PE.w]+": regular times"}</h3>
     ${k?`<div class="lab">Name</div><input class="search" style="margin:6px 0 0" data-kname value="${esc(k.name)}" aria-label="Name">
       <div class="lab">These days</div>
       <div class="quick" style="padding:8px 0 0">${(PL.dayKeys||[]).map(([d,l])=>`<button type="button" data-kday="${d}" class="${k.days.includes(d)?"on":""}" aria-pressed="${k.days.includes(d)}">${esc(l)}</button>`).join("")}</div>
@@ -669,6 +745,9 @@ function psheet(){
       <label class="ack"><input type="checkbox" data-kclosed${k.closed?" checked":""}><span>Mikva closed: the unit stays off all day</span></label>`:""}
     ${k&&k.closed?"":`<div class="lab">Times</div>${times.map(trow).join("")||`<p class="sub">No times yet.</p>`}
       ${times.length<8?`<button class="lnk" type="button" data-tadd>Add a time</button>`:""}`}
+    ${k?"":`<div class="lab">Also use these times on</div>
+      <div class="dayp">${[0,1,2,3,4,5,6].map(w=>w===PE.w?`<button type="button" class="on" disabled aria-label="${WDN[w]}">${WDL[w]}</button>`:`<button type="button" data-pcopy="${w}" class="${(PE.copy||[]).includes(w)?"on":""}" aria-pressed="${(PE.copy||[]).includes(w)}" aria-label="${WDN[w]}">${WDL[w]}</button>`).join("")}</div>
+      <div class="quick" style="padding:4px 0 0"><button type="button" data-pcopyset="0,1,2,3,4">Sun to Thu</button><button type="button" data-pcopyset="">None</button></div>`}
     ${PE.err?`<div class="err">${esc(PE.err)}</div>`:""}
     <div class="sbtns"><button class="btn" type="button" data-pclose>Cancel</button><button class="btn pri" type="button" data-pdone>Done</button></div>
     ${k&&PE.i!=null?`<div class="sbtns" style="margin-top:6px"><button class="btn" type="button" data-kmove="-1"${PE.i===0?" disabled":""}>Move up</button><button class="btn" type="button" data-kmove="1"${PE.i===curPlan().kinds.length-1?" disabled":""}>Move down</button></div>
@@ -687,7 +766,7 @@ function pDone(){
   // times listed in the order of the day: clock times by the clock, then the ones tied to a zman (late in the day)
   const order=l=>l.slice().sort((a,b)=>(a.at.a==="clock"?0:1)-(b.at.a==="clock"?0:1)||(a.at.a==="clock"&&b.at.a==="clock"?a.at.t.localeCompare(b.at.t):(+a.at.o||0)-(+b.at.o||0)));
   if(k){const kk={...k,wd:k.wd.length===7?[]:k.wd,times:k.closed?[]:order(k.times)};if(PE.i==null)p.kinds.push(kk);else p.kinds[PE.i]=kk}
-  else p.regular[PE.w]=order(times);
+  else{p.regular[PE.w]=order(times);for(const w of PE.copy||[])p.regular[w]=JSON.parse(JSON.stringify(p.regular[PE.w]))}
   PE=null;psheet();render();
 }
 async function pSave(){
@@ -702,7 +781,7 @@ async function pSave(){
 document.addEventListener("click",ev=>{
   const t=ev.target;
   if(t.closest("[data-plan]")){VIEW="plan";PL=null;PD=null;render();loadPlan();window.scrollTo(0,0);return}
-  if(VIEW!=="plan"||TAB!=="set")return;
+  if(VIEW!=="plan"||TAB!=="sch")return;
   const pm=t.closest("[data-pmode]");if(pm&&PL&&PL.edit){pEdit().mode=pm.dataset.pmode;render();return}
   if(t.closest("[data-pundo]")){PD=null;render();return}
   if(t.closest("[data-psave]")){pSave();return}
@@ -720,6 +799,8 @@ document.addEventListener("click",ev=>{
   const kw=t.closest("[data-kwd]");if(kw){const w=+kw.dataset.kwd;let a=PE.k.wd.length?PE.k.wd.slice():[0,1,2,3,4,5,6];a=a.includes(w)?a.filter(x=>x!==w):[...a,w].sort();if(!a.length){PE.err="Pick at least one weekday.";psheet();return}PE.k.wd=a.length===7?[]:a;PE.err="";psheet();return}
   const mv=t.closest("[data-kmove]");if(mv&&!mv.disabled){const p=pEdit(),j=PE.i+(+mv.dataset.kmove);const [x]=p.kinds.splice(PE.i,1);p.kinds.splice(j,0,x);PE=null;psheet();render();return}
   if(t.closest("[data-krm]")){if(!confirm(`Remove "${PE.k.name}"?`))return;pEdit().kinds.splice(PE.i,1);PE=null;psheet();render();return}
+  const pc=t.closest("[data-pcopy]");if(pc){const w=+pc.dataset.pcopy,c=PE.copy||[];PE.copy=c.includes(w)?c.filter(x=>x!==w):[...c,w];psheet();return}
+  const pcs=t.closest("[data-pcopyset]");if(pcs){PE.copy=pcs.dataset.pcopyset?pcs.dataset.pcopyset.split(",").map(Number).filter(w=>w!==PE.w):[];psheet();return}
   if(t.closest("[data-pdone]")){pDone();return}
   if(t.closest("[data-pclose]")||t.classList.contains("sheet-bg")){PE=null;psheet();return}
 });
@@ -769,26 +850,29 @@ let PRINTING=false;
 // ---------- render and events ----------
 function render(){
   const m=$("#main");
-  if(TAB==="now")m.innerHTML=VIEW==="values"?valuesHtml():nowHtml();
-  else if(TAB==="comp")m.innerHTML=compHtml();
-  else if(TAB==="set")m.innerHTML=VIEW==="plan"?planHtml():setHtml();
-  else if(TAB==="chg")m.innerHTML=chgHtml();
-  else m.innerHTML=repHtml();
+  if(TAB==="sch")m.innerHTML=VIEW==="plan"?planHtml():schTabHtml();
+  else if(TAB==="set")m.innerHTML=setHtml();
+  else m.innerHTML=nowHtml();
   syncSpin();
 }
 async function refresh(){
-  if(TAB==="now"||TAB==="comp"){if(VIEW==="values"){VALS=await api("api/ahu/values")}else await loadNow()}
-  else if(TAB==="set"&&VIEW==="plan"){if(!planDirty()&&!PE)await loadPlan();return}
-  else if(TAB==="set"){const [s]=await Promise.all([api("api/ahu/settings"),loadNow()]);SETS=s}
-  else if(TAB==="chg"){CHG=await api("api/ahu/changes?days=90");if(!CHG.list&&!CHG.error)CHG.error="Couldn't load the changes."}
-  if(!(TAB==="now"&&VIEW==="values"&&$("[data-vq]")===document.activeElement)&&!(document.activeElement&&document.activeElement.matches&&document.activeElement.matches("[data-run]")))render();
+  const chg=async()=>{CHG=await api("api/ahu/changes?days=90");if(!CHG.list&&!CHG.error)CHG.error="Couldn't load the changes."};
+  if(TAB==="now")await loadNow();
+  else if(TAB==="sch"&&VIEW==="plan"){if(!planDirty()&&!PE)await loadPlan();return}
+  else if(TAB==="sch"){const [s]=await Promise.all([api("api/ahu/settings"),loadNow()]);SETS=s}
+  else if(VIEW==="values")VALS=await api("api/ahu/values");
+  else if(VIEW==="comp")await loadNow();
+  else if(VIEW==="hist")await chg();
+  else if(VIEW==="sp"||VIEW==="adv")SETS=await api("api/ahu/settings");
+  else if(!VIEW){const [s]=await Promise.all([api("api/ahu/settings"),loadNow(),chg()]);SETS=s}
+  if(!(TAB==="set"&&VIEW==="values"&&$("[data-vq]")===document.activeElement)&&!(document.activeElement&&document.activeElement.matches&&document.activeElement.matches("[data-run]")))render();
 }
 document.addEventListener("click",async ev=>{
   const t=ev.target;
   const tb=t.closest("[data-tab]");if(tb){go(tb.dataset.tab);refresh();return}
   if(t.closest("[data-refresh]")){NOW=null;render();refresh();return}
-  if(t.closest("[data-values]")){VIEW="values";VALS=null;render();refresh();window.scrollTo(0,0);return}
-  if(t.closest("[data-back]")){VIEW="";render();refresh();return}
+  const sb=t.closest("[data-sub]");if(sb){VIEW=sb.dataset.sub;if(VIEW==="values")VALS=null;render();refresh();window.scrollTo(0,0);return}
+  if(t.closest("[data-back]")){VIEW=VIEW==="rep"?"hist":"";render();refresh();window.scrollTo(0,0);return}
   const ed=t.closest("[data-edit]");if(ed){openEd(ed.dataset.edit);return}
   const bd=t.closest("[data-band]");if(bd){openBand(+bd.dataset.band);return}
   if(t.closest("[data-addband]")){openBand(null);return}
@@ -823,7 +907,7 @@ document.addEventListener("input",ev=>{
 document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render()});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ED){ED=null;sheet()}if(ev.key==="Escape"&&BED){BED=null;bsheet()}});
 frame();render();refresh();
-setInterval(()=>{if(document.visibilityState==="visible"&&(TAB==="now"||TAB==="comp")&&!ED)refresh()},30000);
+setInterval(()=>{if(document.visibilityState==="visible"&&(TAB==="now"||(TAB==="set"&&VIEW==="comp"))&&!ED)refresh()},30000);
 setInterval(liveTick,5000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")LIVE_OK=false});
 
