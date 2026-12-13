@@ -240,6 +240,16 @@ h2{text-transform:none;letter-spacing:-.01em;font-size:19px;color:var(--fg);font
 .hero2 select option{color:#000;background:#fff}
 .hero2 .runban{background:rgba(255,255,255,.16)}.hero2 .runban b,.hero2 .runban .rt span{color:#fff}
 .hero2 .runban .rbar{background:rgba(255,255,255,.25)}.hero2 .runban .rbar i{background:#fff}
+/* inside Shul Manager (embed): no header of its own, the three tabs as a switch on top, no fixed bar */
+html.embed body{background:transparent;padding-bottom:0;display:flex;flex-direction:column;max-width:720px}
+html.embed header.top{order:0;position:static;background:none;border:0;padding:0 0 10px;backdrop-filter:none;-webkit-backdrop-filter:none}
+html.embed header.top .trow,html.embed header.top .back{display:none!important}
+html.embed header.top .units{margin-top:0}
+html.embed nav.tabs{order:1;position:static!important;top:auto!important;bottom:auto!important;transform:none!important;z-index:auto;gap:4px;padding:4px;border:0;border-radius:12px;background:var(--surface2);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+html.embed nav.tabs button{flex-direction:row;justify-content:center;gap:6px;min-height:40px;padding:6px;font-size:14px;border-radius:9px}
+html.embed nav.tabs button.on{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+html.embed nav.tabs button svg{width:18px;height:18px}
+html.embed main{order:2;max-width:none;width:100%;margin:0;padding:12px 0 8px}
 </style>
 </head>
 <body>
@@ -252,6 +262,13 @@ h2{text-transform:none;letter-spacing:-.01em;font-size:19px;color:var(--fg);font
 <nav class="tabs" id="tabs"></nav>
 <script>
 "use strict";
+// inside Shul Manager's Mikva, Air handler tab (in Home Assistant): no header of its own, the tabs on top,
+// and the page grows to its full height so it scrolls with Shul Manager
+const EMBED=(()=>{try{return /[?&]embed=1/.test(location.search)&&window.self!==window.top&&!!window.frameElement}catch{return false}})();
+if(EMBED){document.documentElement.classList.add("embed");
+  try{const th=parent.document.documentElement.dataset.theme;if(th)document.documentElement.dataset.theme=th}catch{}}
+// on screen: the app is showing and, inside Shul Manager, its tab is open
+const onScreen=()=>document.visibilityState==="visible"&&(!EMBED||(()=>{try{return frameElement.offsetParent!==null}catch{return true}})());
 const HV=window.__HV||{name:"",write:false,outside:false,unit:{name:"Mikva air handler",tag:"AHU-2B"}};
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -293,6 +310,14 @@ function frame(){
   $("#tabs").innerHTML=TABS.map(([k,l])=>`<button type="button" data-tab="${k}" class="${k===TAB?"on":""}" aria-current="${k===TAB?"page":"false"}">${ICONS[k]}<span>${l}</span></button>`).join("");
 }
 function go(t){TAB=t;VIEW="";try{sessionStorage.setItem("hvtab",t)}catch{}frame();render();window.scrollTo(0,0)}
+// inside Shul Manager: the frame is as tall as the page, and "back to the top" scrolls Shul Manager to the frame's top
+if(EMBED){
+  const fit=()=>{try{const h=Math.ceil(document.body.getBoundingClientRect().height);if(Math.abs(frameElement.offsetHeight-h)>1)frameElement.style.height=h+"px"}catch{}};
+  try{new ResizeObserver(fit).observe(document.body)}catch{setInterval(fit,500)}
+  addEventListener("load",fit);
+  const own=window.scrollTo.bind(window);
+  window.scrollTo=(x,y)=>{if(y!==0)return own(x,y);try{const r=frameElement.getBoundingClientRect();if(r.top<0)parent.scrollBy(0,r.top-12)}catch{}};
+}
 let VIEW="";   // "values": every value, under Now
 
 // ---------- Now ----------
@@ -306,7 +331,7 @@ const LIVE_PART=o=>{const x={liveAt:o.liveAt};for(const k of LIVE_KEYS)x[k]=o[k]
 function secT(t){return new Date(t).toLocaleTimeString("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit",second:"2-digit"})}
 const LIVE_HERE=()=>(TAB==="now"&&!VIEW)||(TAB==="set"&&VIEW==="comp");
 async function liveTick(){
-  if(LIVE_BUSY||!LIVE_HERE()||ED||document.visibilityState!=="visible"||!NOW||!NOW.ok)return;
+  if(LIVE_BUSY||!LIVE_HERE()||ED||!onScreen()||!NOW||!NOW.ok)return;
   LIVE_BUSY=true;
   try{const r=await api("api/ahu/live");
     if(r&&r.ok&&NOW&&NOW.ok){for(const k of LIVE_KEYS)if(k!=="circuits"||(r.circuits||[]).length)NOW[k]=r[k];NOW.liveAt=r.at;LIVE_OK=true;LIVE_MISS=0}
@@ -972,7 +997,7 @@ document.addEventListener("input",ev=>{
 document.addEventListener("change",ev=>{const t=ev.target;if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render();if(t.matches("[data-vf]")){VF=t.value;render()}if(t.matches("[data-bza]")&&BED){BED.za=t.value;bsheet()}if(t.matches("[data-bzba]")&&BED){BED.zo=Math.abs(BED.zo)*(+t.value)}});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ED){ED=null;sheet()}if(ev.key==="Escape"&&BED){BED=null;bsheet()}});
 frame();render();refresh();
-setInterval(()=>{if(document.visibilityState==="visible"&&(TAB==="now"||(TAB==="set"&&VIEW==="comp"))&&!ED)refresh()},30000);
+setInterval(()=>{if(onScreen()&&(TAB==="now"||(TAB==="set"&&VIEW==="comp"))&&!ED)refresh()},30000);
 setInterval(liveTick,5000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")LIVE_OK=false});
 
