@@ -380,20 +380,12 @@ test("Air handler, All readings: copies folded, moved since the mark, name a val
   await page.waitForFunction(() => /Room setpoint/.test(document.querySelector(".ahr-list").innerText));
   assert.deepEqual(saved, { k: "h", a: 480, name: "Room setpoint", ok: true });
   assert.match(await page.locator(".ahr-list").innerText(), /Room setpoint\s*Checked/);
-  // Download log: says it's working, then downloads; a server that doesn't answer gets a message, not silence
-  let release; const gate = new Promise((r) => { release = r; });
-  await page.route(`http://127.0.0.1:${port}/api/ahu/log.csv**`, async (r) => { await gate; r.fulfill({ contentType: "text/csv", body: "time,kind\n" }); });
+  // Download log is a plain link to the spreadsheet, saved by the browser like the report's
+  await page.route(`http://127.0.0.1:${port}/api/ahu/log.csv**`, (r) => r.fulfill({ contentType: "text/csv", headers: { "Content-Disposition": 'attachment; filename="air-handler-readings.csv"' }, body: "time,kind\n" }));
+  assert.equal(await page.locator("[data-ahrcsv]").getAttribute("href"), "api/ahu/log.csv?days=30");
   const dl = page.waitForEvent("download");
   await page.click("[data-ahrcsv]");
-  await page.waitForFunction(() => /Preparing the file/.test(document.querySelector("[data-ahrcsv]").textContent));
-  assert.equal(await page.locator("[data-ahrcsv]").isDisabled(), true);
-  release();
   assert.equal((await dl).suggestedFilename(), "air-handler-readings.csv");
-  await page.waitForFunction(() => document.querySelector("[data-ahrcsv]").textContent === "Download log");
-  await page.unroute(`http://127.0.0.1:${port}/api/ahu/log.csv**`);
-  await page.route(`http://127.0.0.1:${port}/api/ahu/log.csv**`, (r) => r.fulfill({ status: 500, body: "x" }));
-  await page.click("[data-ahrcsv]");
-  await page.waitForFunction(() => /Couldn't download the log: Shul Manager answered 500/.test(document.body.innerText));
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   assert.deepEqual(errors, []);
   await page.close();

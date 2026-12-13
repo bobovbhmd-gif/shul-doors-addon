@@ -454,3 +454,11 @@ test("a super admin renames the units; the names show at the top and stay", asyn
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("the readings log downloads as a file (super admin only)", async () => {
+  const r = await inside("/api/ahu/log.csv?days=2", "Tester");
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get("content-disposition") || "", /attachment; filename="air-handler-readings\.csv"/);
+  assert.match(await r.text(), /^time,kind,register,value/);
+  assert.equal((await inside("/api/ahu/log.csv", "Gabbai")).status, 403);
+});
