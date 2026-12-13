@@ -32,7 +32,7 @@ const { createCfAccess } = require("./lib/cfaccess");
 const { SETTINGS: AHU_SETTINGS, schedText } = require("./lib/ahu");
 const ahuPlanLib = require("./lib/ahuplan");
 const { createAhuWarm } = require("./lib/ahuwarm");
-const { schedFrom: ahuSchedFrom } = require("./lib/ahu");
+const { schedFrom: ahuSchedFrom, setVal: ahuSetVal, showVal: ahuShowVal } = require("./lib/ahu");
 const { createMtemp, createTempLog, usualRate, nyParts, nextChange } = require("./lib/mtemp");
 const sched = require("./lib/sched");
 const bacnet = require("./lib/bacnet");
@@ -584,6 +584,12 @@ async function ahuClockCheck(snap) {
   }
   if (sms && a.push) await sms.alertOnce(state, "ahuclock", `The mikva air handler's clock is ${ahuOffText(off)}, so it turns on and off at the wrong times. To fix it: Shul Manager, Mikva, Air handler, Set unit clock now.`, "problem");
 }
+// every setting's value at the last reading (for the spreadsheet download)
+function ahuSettingsNow() {
+  const snap = ahuLog.lastSnap();
+  if (!snap || !snap.h) return null;
+  return { at: snap.t, list: AHU_SETTINGS.filter((x) => snap.h[x.reg] != null).map((x) => ({ name: x.name, value: ahuShowVal(x, ahuSetVal(x, snap.h[x.reg])), unit: x.unit || "" })) };
+}
 // who changed what: Shul Manager's and the contractor's changes, and changes made at the unit itself
 const ahuChg = createAhuChanges({ file: file("ahu-changes.jsonl"), log });
 async function ahuUnitChanges(prev, snap) {
@@ -794,7 +800,7 @@ async function ahuShared(req, res, p, u, who) {
   if (req.method === "GET" && (p === "/api/ahu/report" || p === "/api/ahu/report.csv")) {
     let r; try { r = buildReport({ dir: ahuLog.dir, from: u.searchParams.get("from"), to: u.searchParams.get("to"), changes: ahuChg.list(400) }); }
     catch (e) { return send(res, 400, { error: e.message }); }
-    if (p.endsWith(".csv")) { res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="air-handler-report-${r.from}-to-${r.to}.csv"` }); return res.end(reportCsv(r)); }
+    if (p.endsWith(".csv")) { r.settings = ahuSettingsNow(); res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="air-handler-report-${r.from}-to-${r.to}.csv"` }); return res.end(reportCsv(r)); }
     return send(res, 200, r);
   }
   if (req.method === "GET" && p === "/api/ahu/log.csv") return send(res, 200, ahuLog.csv(Math.min(30, Math.max(1, +u.searchParams.get("days") || 7))), "text/csv; charset=utf-8");

@@ -98,6 +98,11 @@ function reportCsv(r) {
     out.push("", "Changes", "Time,Setting,From,To,By,Where");
     for (const c of r.changes) out.push([ny(c.at), c.name, c.fromText, c.toText, c.by, c.where].map(cell).join(","));
   }
+  // every setting's value at the last reading, so one download shows where everything stands
+  if (r.settings && r.settings.list.length) {
+    out.push("", "Settings now (read " + ny(r.settings.at) + ")", "Setting,Value,Name on the unit's screen");
+    for (const x of r.settings.list) out.push([x.name, x.value, x.unit].map(cell).join(","));
+  }
   return out.join("\n") + "\n";
 }
 
