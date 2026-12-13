@@ -10,12 +10,12 @@ set(422,646);            // after the coil 64.6
 set(646,603);set(647,601); // coil 60.3
 set(1005,382);           // ambient RH 38.2%
 set(434,249);set(438,420);set(446,513);set(450,292); // room RH, room dew point, outside RH, outside dew point
-set(481,3);set(596,900);set(485,730);  // room target (RA Clg StPt) 73.0  // status 3 = Cooling, fan 90.0
+set(481,3);set(596,900);set(485,730);set(486,650);  // RA Clg StPt 73.0, RA Htg StPt 65.0  // status 3 = Cooling, fan 90.0
 // clock: the real New York time, or 6 hours ahead with "ahead" as the 4th argument (like Dec 12)
 {const ahead=process.argv[4]==="ahead"?6*3600e3:0;const p={};for(const x of new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(new Date(Date.now()+ahead)))p[x.type]=x.value;
  set(670,+p.year);set(671,+p.month);set(672,+p.day);set(673,+p.hour%24);set(674,+p.minute);set(675,+p.second);}
-// writes are accepted only on the clock (670..675); anything else is refused (Modbus error 2). "nowrite" refuses all writes; "ignore" accepts them but changes nothing (display only clock).
-const writable=(a,n)=>process.argv[5]!=="nowrite"&&a>=670&&a+n<=676;
+// writes are accepted only on the clock (670..675) and the room setpoints (485, 486); anything else is refused (Modbus error 2). "nowrite" refuses all writes; "ignore" accepts them but changes nothing (display only clock).
+const writable=(a,n)=>process.argv[5]!=="nowrite"&&((a>=670&&a+n<=676)||(a>=485&&a+n<=487));
 set(215,5);              // 5 active bands
 const bands=[[3,0,1],[12,0,0],[19,0,0],[16,0,1],[20,0,0]];
 bands.forEach((b,i)=>{set(216+i*3,b[0]);set(216+i*3+1,b[1]);set(216+i*3+2,b[2]);});

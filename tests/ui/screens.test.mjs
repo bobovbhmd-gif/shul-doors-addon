@@ -285,7 +285,7 @@ test("Air handler: humidity, status, a clock 6 hours ahead, Set unit clock now, 
   await page.waitForSelector(".ahu-ck");
   let t = await page.locator(".ahu").innerText();
   assert.match(t, /Room humidity\s*25\s*%/);
-  assert.match(t, /Keeps the room at 73\.0°/);
+  assert.match(t, /Keeps the room at 73\.0°/);   // no heating setpoint read: just the cooling one
   assert.match(t, /Outside humidity\s*51\s*%/);
   assert.match(t, /\bOff\b/);
   assert.match(t, /4:20 PM, Dec 12/);
@@ -304,6 +304,41 @@ test("Air handler: humidity, status, a clock 6 hours ahead, Set unit clock now, 
   await page.waitForTimeout(200);
   assert.equal(auto, true);
   await page.screenshot({ path: new URL("../screens/air-handler-clock-set.png", import.meta.url).pathname, fullPage: true });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("Air handler setpoints: change cooling and heating, written in a safe order, then read back (phone)", async () => {
+  const page = await newPage(390, 844);
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  let cool = 73, heat = 65; const posts = [];
+  await page.route(`http://127.0.0.1:${port}/api/ahu`, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, at: Date.now(), supplyAir: 61, returnAir: 74.2, afterCoil: 68.3, outside: 46.2, roomTarget: cool, roomHeatTarget: heat, status: 3, statusText: "Cooling", bands: [] }) }));
+  await page.route(`http://127.0.0.1:${port}/api/ahu/setpoint`, (r) => { const b = JSON.parse(r.request().postData()); posts.push(b); if (b.which === "cool") cool = b.value; else heat = b.value; r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, after: b.value }) }); });
+  page.on("dialog", (d) => d.accept());
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.waitForFunction(() => typeof showTab === "function");
+  await page.evaluate(() => { showTab("mair"); });
+  await page.waitForSelector("[data-ahspopen]");
+  assert.match(await page.locator("[data-ahspopen]").innerText(), /Keeps the room between 65\.0° and 73\.0°/);
+  await page.click("[data-ahspopen]");
+  assert.equal(await page.locator("[data-ahspsave]").isDisabled(), true, "nothing to save before a change");
+  // lower both: heating must go first so the 2° gap holds in between
+  for (let i = 0; i < 4; i++) await page.click('[data-ahsp="cool"][data-d="-0.5"]');   // 71.0
+  for (let i = 0; i < 2; i++) await page.click('[data-ahsp="heat"][data-d="-0.5"]');   // 64.0
+  assert.equal(await page.locator("#ahsp-cool").innerText(), "71.0°");
+  assert.equal(await page.locator("#ahsp-heat").innerText(), "64.0°");
+  await page.locator(".ahu-spbox").screenshot({ path: new URL("../screens/air-handler-setpoints.png", import.meta.url).pathname });
+  await page.click("[data-ahspsave]");
+  await page.waitForFunction(() => !document.querySelector(".ahu-spbox"));
+  assert.deepEqual(posts, [{ which: "heat", value: 64 }, { which: "cool", value: 71 }]);
+  await page.waitForFunction(() => /between 64\.0° and 71\.0°/.test(document.querySelector("[data-ahspopen]")?.innerText || ""));
+  // too close together is stopped before anything is written
+  await page.click("[data-ahspopen]");
+  for (let i = 0; i < 12; i++) await page.click('[data-ahsp="cool"][data-d="-0.5"]');  // 65.0, 1° above heating
+  await page.click("[data-ahspsave]");
+  assert.match(await page.locator(".ahu-sperr").innerText(), /at least 2° above heating/);
+  assert.equal(posts.length, 2);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   assert.deepEqual(errors, []);
   await page.close();

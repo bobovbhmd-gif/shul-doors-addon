@@ -906,6 +906,13 @@ async function ctrlApi(req, res, p, u) {
         backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version });
         return send(res, 200, r);
       }
+      if (req.method === "POST" && p === "/api/ahu/setpoint") {
+        // the room's cooling or heating setpoint: written, then read back
+        const b = (await readBody(req)) || {};
+        let r; try { r = await ahu.setSetpoint(String(b.which || ""), b.value); } catch (e) { r = { ok: false, error: e.message }; }
+        log(r.ok ? "info" : "warn", `air handler ${b.which === "heat" ? "heating" : "cooling"} setpoint ${r.before != null ? r.before + " to " : ""}${b.value} by ${haUser(req) || "an admin"}: ${r.ok ? "worked" : r.error}`);
+        return send(res, r.ok ? 200 : 400, r);
+      }
       if (req.method === "POST" && p === "/api/ahu/clockauto") {
         const b = (await readBody(req)) || {}, cf = state.ahuClock || {};
         if (b.on && !(cf.test && cf.test.ok)) return send(res, 400, { error: "Press Set unit clock now first and check the unit's screen. The automatic fix can be turned on once that worked." });

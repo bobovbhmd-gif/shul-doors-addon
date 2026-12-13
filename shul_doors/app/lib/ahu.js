@@ -1,8 +1,9 @@
 "use strict";
 // The mikva air handler (Polar AHU, Siemens Climatix POL69), over Modbus TCP on the shul LAN.
 // It reads the holding registers and reports temperatures, humidity and the unit's own time bands.
-// The only thing it ever writes is the unit's clock, and only when an admin asks (the "Set unit
-// clock now" button) or, once that worked, when the automatic clock fix is turned on.
+// It writes only two things, and only when a super admin asks: the unit's clock ("Set unit clock
+// now", or by itself once that worked and the automatic fix is on) and the room's cooling and
+// heating setpoints. Every write is read back.
 //
 // What was proven out on the unit (see the handoff notes):
 //  - Modbus TCP, port 502, no login. All data is in holding registers (function 3).
@@ -80,7 +81,12 @@ function modbusTcp({ host, port = 502, unitId = 1, timeoutMs = 4000 }) {
 const signed = (w) => (w > 32767 ? w - 65536 : w);
 // the controller's open-sensor default is -40 (and anything colder), which these indoor sensors never read
 const temp = (w) => { const s = signed(w); return s <= -40 ? null : Math.round(s) / 10; };   // null = sensor fault
-const STATUS = { 3: "Cooling", 5: "Off" };
+// 3 and 5 matched the unit's screen; 1, 2 and 4 follow the order in the unit's points list
+// (Off, Vent, Heat, Cool, Dehum), which 3 = Cool agrees with
+const STATUS = { 1: "Fan only", 2: "Heating", 3: "Cooling", 4: "Drying the air", 5: "Off" };
+// the setpoints Shul Manager may change, and the limits it keeps them in
+const SETPOINTS = { cool: { reg: 485, name: "cooling" }, heat: { reg: 486, name: "heating" } };
+const SP_MIN = 60, SP_MAX = 85, SP_GAP = 2;
 // minutes the unit's clock is ahead (+) or behind (-) the real New York time
 function clockOff(clock, now = Date.now()) {
   if (!clock || !clock.y || !clock.mo || !clock.d) return null;
@@ -100,7 +106,8 @@ const R = {
   afterCoil: 422,
   // from the Dec 11-12 log: each humidity and its dew point agree by the dew point formula all day
   roomRH: 434, roomDew: 438, outsideRH: 446, outsideDew: 450,
-  roomTarget: 485,     // "RA Clg StPt" on the unit's Temp Set Points screen: the room is kept at this
+  roomTarget: 485,     // "RA Clg StPt" on the unit's Temp Set Points screen: cools when the room is above this
+  roomHeatTarget: 486, // "RA Htg StPt": heats when the room is below this
   status: 481,         // 3 = Cooling (matched the unit's screen), 5 = Off (matched its off times), others unknown
   fan: 596,            // 90.0 while the unit runs, 0 when off (the 90.0 by the fan on the unit's screen)
   clock: 670,          // 670-675: year, month, day, hour (0-23), minute, second
@@ -142,7 +149,7 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
       afterCoil: temp(at(400, b400, R.afterCoil)),
       roomRH: pct(at(400, b400, R.roomRH)), roomDew: temp(at(400, b400, R.roomDew)),
       outsideRH: pct(at(400, b400, R.outsideRH)), outsideDew: temp(at(400, b400, R.outsideDew)),
-      roomTarget: temp(at(400, b400, R.roomTarget)),
+      roomTarget: temp(at(400, b400, R.roomTarget)), roomHeatTarget: temp(at(400, b400, R.roomHeatTarget)),
       status: at(400, b400, R.status), statusText: STATUS[at(400, b400, R.status)] || null,
       fan: pct(at(590, b590, R.fan)),
       clock, clockOff: clockOff(clock),
@@ -218,6 +225,25 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     return { ok, before, after, error: ok ? "" : "The unit took the new time but its clock didn't change. These clock readings may be display only." };
   }
 
+  // change the room's cooling or heating setpoint: checked against the limits and the other
+  // setpoint, written (function 6), then read back
+  async function setSetpoint(which, value) {
+    if (!configured()) throw new Error("The air handler address isn't set yet.");
+    const sp = SETPOINTS[which]; if (!sp) throw new Error("Unknown setpoint.");
+    const v = Math.round(Number(value) * 10) / 10;
+    if (!Number.isFinite(v) || v < SP_MIN || v > SP_MAX) throw new Error(`Pick a temperature from ${SP_MIN}° to ${SP_MAX}°.`);
+    const c = client();
+    const [cool, heat] = (await c.readHolding(SETPOINTS.cool.reg, 2)).map(temp);
+    if (which === "cool" && heat != null && v < heat + SP_GAP) throw new Error(`Cooling must stay at least ${SP_GAP}° above heating (${heat.toFixed(1)}°).`);
+    if (which === "heat" && cool != null && v > cool - SP_GAP) throw new Error(`Heating must stay at least ${SP_GAP}° below cooling (${cool.toFixed(1)}°).`);
+    const before = which === "cool" ? cool : heat;
+    try { await c.writeHolding(sp.reg, Math.round(v * 10)); }
+    catch (e) { throw new Error(/^Modbus error/.test(e.message) ? `The unit refused the new ${sp.name} setpoint (${e.message}).` : e.message); }
+    const after = temp((await c.readHolding(sp.reg, 1))[0]);
+    const ok = after === v;
+    return { ok, which, before, after, error: ok ? "" : `The unit took the new ${sp.name} setpoint but still shows ${after == null ? "nothing" : after.toFixed(1) + "°"}.` };
+  }
+
   // light touch for the Settings "Test" button: just see if it answers
   async function test() {
     if (!configured()) return { ok: false, error: "Set the air handler address first." };
@@ -225,7 +251,7 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
     catch (e) { return { ok: false, error: e.message }; }
   }
 
-  return { configured, read, scanAll, test, readClock, setClock, _R: R, _modbus: modbusTcp };
+  return { configured, read, scanAll, test, readClock, setClock, setSetpoint, _R: R, _modbus: modbusTcp };
 }
 
-module.exports = { createAhu, modbusTcp, _t: { signed, temp, pct, R, clockOff, STATUS } };
+module.exports = { createAhu, modbusTcp, _t: { signed, temp, pct, R, clockOff, STATUS, SETPOINTS, SP_MIN, SP_MAX, SP_GAP } };

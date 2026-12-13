@@ -101,6 +101,10 @@ const BUGS = [
   ["lib/ahu.js", "const p = time.parts(now()), vals", "const p = time.parts(now() + 6 * 3600e3), vals", "the clock is set to the wrong time"],
   ["lib/ahu.js", "  roomRH: 434,", "  roomRH: 438,", "room humidity shows the dew point"],
   ["lib/ahu.js", "  roomTarget: 485,", "  roomTarget: 486,", "the room target shows the heating setpoint"],
+  ["lib/ahu.js", "if (!Number.isFinite(v) || v < SP_MIN || v > SP_MAX) throw", "if (!Number.isFinite(v)) throw", "a setpoint outside 60° to 85° is written"],
+  ["lib/ahu.js", "if (which === \"cool\" && heat != null && v < heat + SP_GAP) throw", "if (false) throw", "cooling can be set below heating"],
+  ["lib/ahu.js", "const ok = after === v;", "const ok = true;", "a setpoint the unit ignored is reported as saved"],
+  ["lib/ahu.js", "cool: { reg: 485, name: \"cooling\" }, heat: { reg: 486,", "cool: { reg: 486, name: \"cooling\" }, heat: { reg: 485,", "cooling and heating setpoints written to each other's place"],
   ["lib/ahu.js", "const STATUS = { 3: \"Cooling\", 5: \"Off\" };", "const STATUS = { 3: \"Off\", 5: \"Cooling\" };", "Cooling and Off swapped"],
 ];
 const UI_BUGS = [
@@ -135,6 +139,8 @@ const UI_BUGS = [
   ["public/index.html", "${p.doors.length>3?p.doors.length+\" doors\":p.doors.map(doorName).join(\", \")}: ${clashDays(p)}", "${p.doors.length>3?p.doors.length+\" doors\":p.doors.map(doorName).join(\", \")}: ${condText(p.a.inc)}", "the clash box lists every day the rule is set for", "ui"],
   ["public/index.html", 'data-ahcauto${cf.auto?" checked":""}${tested?"":" disabled"}>', 'data-ahcauto${cf.auto?" checked":""}>', "the automatic clock fix can be turned on before the button was tested", "ui"],
   ["public/index.html", "bad=off!=null&&Math.abs(off)>5", "bad=false", "a clock 6 hours ahead isn't flagged", "ui"],
+  ["public/index.html", "if(ch.length===2&&AHSP.heat<AHU.roomHeatTarget)ch.reverse();", "", "lowering both setpoints writes cooling first (the 2° gap breaks in between)", "ui"],
+  ["public/index.html", "if(AHSP.cool-(AHSP.heat??-99)<2){", "if(false){", "the setpoint editor sends cooling too close to heating", "ui"],
   ["public/index.html", "${a.roomTarget!=null?`<div class=\"ahu-target\">", "${0?`<div class=\"ahu-target\">", "the room target line is missing", "ui"],
   ["public/index.html", ".ptabs{display:flex;gap:22px;margin-top:10px;overflow-x:auto;scrollbar-width:none}", ".ptabs{display:flex;gap:22px;margin-top:10px;scrollbar-width:none}", "tab row no longer scrolls on its own", "ui"],
 ];

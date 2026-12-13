@@ -2039,6 +2039,15 @@ details.skip>summary.gh,details.more>summary.gh{cursor:pointer}
 .ahu-bd b{font-size:12.5px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--surface2);color:var(--muted)}
 .ahu-bd.on b{background:var(--accent);color:#fff}
 .ahu-target{display:inline-block;margin-top:10px;font-size:13px;font-weight:500;padding:4px 12px;border-radius:999px;background:var(--surface);color:var(--fg)}
+.ahu-tbtn{border:0;font:inherit;font-size:13px;font-weight:500;cursor:pointer}.ahu-tbtn span{color:var(--muted);margin-left:2px}
+.ahu-spbox{margin:14px 14px 0;padding:6px 12px 12px;border-radius:8px;background:var(--surface);text-align:left}
+.ahu-sp{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ahu-spl{display:flex;flex-direction:column;gap:2px;min-width:0}.ahu-spl b{font-size:15px;font-weight:600;color:var(--fg)}.ahu-spl small{font-size:12px;color:var(--muted)}
+.ahu-spc{display:flex;align-items:center;gap:6px;flex:none}
+.ahu-spb{width:36px;height:36px;border-radius:50%;border:0;background:var(--surface2);color:var(--fg);font-size:20px;line-height:1;cursor:pointer}
+.ahu-spv{min-width:64px;text-align:center;font-size:20px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--fg)}
+.ahu-sperr{margin:10px 0 0;font-size:13px;color:var(--o)}
+.ahu-spact{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 .ahu-cool .ahu-mode{background:#2f7dd1;color:#fff}
 .ahu-ck{margin:0 14px;padding:12px;border-radius:6px;background:var(--surface);color:var(--fg);font-size:14px}
 .ahu-ck.bad{box-shadow:inset 4px 0 0 var(--o)}
@@ -5460,14 +5469,24 @@ function huHtml(){huLoad();const L=MT.list||[];if(!HU.list)return `<p class="non
 document.addEventListener("change",ev=>{const t=ev.target;if(!t.dataset||t.dataset.huneed===undefined)return;S.mtemp={...mtCfg(),need:{...((S.mtemp||{}).need||{}),[t.dataset.huneed]:t.value}};commit("Changed when a mikva pool must be ready");renderMt.force=true;renderMt()});
 // ---- Mikva air handler (Siemens Climatix, read only over Modbus) ----
 let AHU=null,AHU_AT=0,AHU_LOADING=false;
-function ahuDemo(){const d=new Date(Date.now()+6*3600e3);return {ok:true,configured:true,supplyAir:61.0,returnAir:79.9,outside:46.2,afterCoil:68.3,roomRH:24.9,roomDew:42.0,roomTarget:73.0,outsideRH:51.3,outsideDew:29.2,status:5,statusText:"Off",fan:0,clock:{y:d.getFullYear(),mo:d.getMonth()+1,d:d.getDate(),h:d.getHours(),mi:d.getMinutes(),s:d.getSeconds()},clockOff:360,clockFix:{auto:false,test:null},activeBands:3,bands:[{n:1,hour:3,min:0,on:true},{n:2,hour:12,min:0,on:false},{n:3,hour:19,min:0,on:false}]};}
+function ahuDemo(){const d=new Date(Date.now()+6*3600e3);return {ok:true,configured:true,supplyAir:61.0,returnAir:79.9,outside:46.2,afterCoil:68.3,roomRH:24.9,roomDew:42.0,roomTarget:73.0,roomHeatTarget:65.0,outsideRH:51.3,outsideDew:29.2,status:5,statusText:"Off",fan:0,clock:{y:d.getFullYear(),mo:d.getMonth()+1,d:d.getDate(),h:d.getHours(),mi:d.getMinutes(),s:d.getSeconds()},clockOff:360,clockFix:{auto:false,test:null},activeBands:3,bands:[{n:1,hour:3,min:0,on:true},{n:2,hour:12,min:0,on:false},{n:3,hour:19,min:0,on:false}]};}
 async function ahuLoad(force){if(AHU_LOADING)return;if(AHU&&!force&&Date.now()-AHU_AT<15000)return;
   if(!ON_BOX){AHU=ahuDemo();AHU_AT=Date.now();if(!$("#tab-mair").hidden)renderAh();return}
   AHU_LOADING=true;try{AHU=await (await fetch("api/ahu")).json();}catch(e){AHU={ok:false,configured:true,error:"The box couldn't reach the air handler."};}AHU_AT=Date.now();AHU_LOADING=false;if(!$("#tab-mair").hidden)renderAh();}
 const ahu12=(h,m)=>`${((h+11)%12)+1}:${String(m).padStart(2,"0")} ${h<12?"AM":"PM"}`;
 function ahuTile(label,v,unit,dec=1){const na=v==null;return `<div class="ahu-t${na?" na":""}"><span class="ahu-l">${label}</span><span class="ahu-v">${na?"No reading":v.toFixed(dec)}${na?"":`<i>${unit}</i>`}</span>${na?`<span class="ahu-f">sensor fault</span>`:""}</div>`;}
 const ahuOffTxt=m=>{const a=Math.abs(m),h=Math.floor(a/60),mi=a%60;return [h?`${h} hour${h>1?"s":""}`:"",mi?`${mi} minute${mi>1?"s":""}`:""].filter(Boolean).join(" ")+(m>0?" ahead":" behind")};
-let AHC_BUSY=false;
+let AHC_BUSY=false,AHSP=null;
+// the room's setpoints: a line under the room temperature; super admins tap it to change them
+function ahuTargetTxt(a){const c=a.roomTarget,h=a.roomHeatTarget;if(c==null)return "";return h!=null?`Keeps the room between ${h.toFixed(1)}° and ${c.toFixed(1)}°`:`Keeps the room at ${c.toFixed(1)}°`}
+function ahuTargetHtml(a){const t=ahuTargetTxt(a);if(!t)return "";
+  if(!isAdmin())return `<div class="ahu-target">${t}</div>`;
+  if(!AHSP)return `<button type="button" class="ahu-target ahu-tbtn" data-ahspopen>${t} <span aria-hidden="true">›</span></button>`;
+  const row=(k,label,sub)=>`<div class="ahu-sp"><div class="ahu-spl"><b>${label}</b><small>${sub}</small></div><div class="ahu-spc"><button type="button" class="ahu-spb" data-ahsp="${k}" data-d="-0.5" aria-label="${label} lower">−</button><span class="ahu-spv" id="ahsp-${k}">${AHSP[k].toFixed(1)}°</span><button type="button" class="ahu-spb" data-ahsp="${k}" data-d="0.5" aria-label="${label} higher">+</button></div></div>`;
+  const changed=AHSP.cool!==a.roomTarget||AHSP.heat!==a.roomHeatTarget;
+  return `<div class="ahu-spbox">${row("cool","Cooling","Cools when the room is above this")}${a.roomHeatTarget!=null?row("heat","Heating","Heats when the room is below this"):""}
+    ${AHSP.err?`<p class="ahu-sperr">${esc(AHSP.err)}</p>`:""}
+    <div class="ahu-spact"><button type="button" class="btn sm" data-ahspx>Cancel</button><button type="button" class="btn sm pri" data-ahspsave${!changed||AHSP.busy?" disabled":""}>${AHSP.busy?"Saving…":"Save"}</button></div></div>`;}
 document.addEventListener("change",async ev=>{const t=ev.target;if(!t.matches||!t.matches("[data-ahcauto]"))return;const on=t.checked;
   if(ON_BOX){const r=await fetch("api/ahu/clockauto",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({on})});const j=await r.json().catch(()=>({}));if(!r.ok){t.checked=!on;toast(j.error||"Couldn't save");return}ahuLoad(true)}
   else if(AHU)AHU.clockFix.auto=on;toast(on?"The unit's clock will be set right by itself.":"The automatic clock fix is off.")});
@@ -5484,18 +5503,18 @@ function ahuHtml(){ahuLoad();const a=AHU;
   if(!a.ok){return `<div class="mk-card mk-warn"><b>Can't reach the air handler</b><p>${esc(a.error||"No answer")}</p><button class="btn sm" type="button" data-ahure>Try again</button></div>`;}
   // the status is shown only for the values matched on the unit (3 Cooling, 5 Off); others show their number
   const bands=(a.bands||[]);
-  const mode=a.statusText==="Cooling"?{k:"cool",label:"Cooling"}:a.statusText==="Off"?{k:"off",label:"Off"}:a.status!=null?{k:"fan",label:"On (status "+a.status+")"}:{k:"fan",label:"Reading only"};
+  const mode=a.statusText==="Cooling"?{k:"cool",label:"Cooling"}:a.statusText==="Off"?{k:"off",label:"Off"}:a.statusText?{k:"fan",label:a.statusText}:a.status!=null?{k:"fan",label:"On (status "+a.status+")"}:{k:"fan",label:"Reading only"};
   const hero=a.returnAir;
   const tiles=[ahuTile("Room humidity",a.roomRH,"%",0),ahuTile("Supply air",a.supplyAir,"°"),ahuTile("After the coil",a.afterCoil,"°"),ahuTile("Outside",a.outside,"°"),ahuTile("Outside humidity",a.outsideRH,"%",0),ahuTile("Fan",a.fan,"")].join("");
   const sched=bands.length?`<div class="ahu-sec">The unit's own on and off times</div><div class="ahu-bands">${bands.slice().sort((x,y)=>x.hour*60+x.min-(y.hour*60+y.min)).map(bd=>`<span class="ahu-bd ${bd.on?"on":"off"}">${ahu12(bd.hour,bd.min)} <b>${bd.on?"On":"Off"}</b></span>`).join("")}</div>`:"";
   const when=a.at?new Date(a.at):null;
   return `<div class="ahu cmx ahu-${mode.k}">
     <div class="ahu-head"><div class="ahu-name">Air handler<small>Mikva</small></div><span class="ahu-mode">${mode.label}</span></div>
-    <div class="ahu-hero"><div class="ahu-big">${hero!=null?hero.toFixed(1)+"<span>°</span>":"<span>No reading</span>"}</div><div class="ahu-heroL">Room (return air)</div>${a.roomTarget!=null?`<div class="ahu-target">Keeps the room at ${a.roomTarget.toFixed(1)}°</div>`:""}</div>
+    <div class="ahu-hero"><div class="ahu-big">${hero!=null?hero.toFixed(1)+"<span>°</span>":"<span>No reading</span>"}</div><div class="ahu-heroL">Room (return air)</div>${ahuTargetHtml(a)}</div>
     <div class="ahu-stats">${tiles}</div>
     ${ahuClockHtml(a)}
     ${sched}
-    <div class="ahu-foot">Shul Manager only reads from the unit. The one exception is its clock: when you set it here, or by itself once you turn that on. The days each on/off time runs on aren't read yet.${when?`<br>Read at ${when.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`:""}</div>
+    <div class="ahu-foot">Shul Manager only reads from the unit, except what you change here: its clock and the room's setpoints. Each change is read back from the unit. The days each on/off time runs on aren't read yet.${when?`<br>Read at ${when.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}`:""}</div>
   </div>`;}
 // ---- the air handler's readings log (super admin): every value, mark and compare, names ----
 let AHUV="card",AHR=null,AHR_F="moving",AHR_ED=null,AHR_BUSY=false;
@@ -5590,7 +5609,20 @@ function renderMt(){const b=$("#mtBody");if(!b)return;const ae=document.activeEl
   if(MTT==="log"){if(!MTL.rows&&!MTL.loading)setTimeout(mtlLoad);b.innerHTML=seg+mtlHtml();return}
   if(MTT==="alerts"){b.innerHTML=seg+al.replace('<h3 class="gh mk-h">Alerts</h3>','');return}
   b.innerHTML=seg+(viewOnly?"":ro)+`<div class="mt-grid${viewOnly?" mt-view":""}">${cards}</div><p class="gf">Each thermostat follows its schedule (for example heating to 106° from 2 AM, resting at 68° in the day). A change by hand, here or in the Meross app, lasts until the next change in its schedule, unless you tap Keep it.</p><h3 class="gh mk-h">Last 24 hours</h3>${mtChart(L)}`}
-document.addEventListener("click",async ev=>{const t=ev.target;if(t.closest("[data-ahure]")){ahuLoad(true);return}if(t.closest("[data-ahclock]")){if(AHC_BUSY)return;if(!confirm("Set the air handler's clock to the real time now? This is the only thing Shul Manager writes to the unit. Watch the unit's own screen to see the clock change."))return;
+document.addEventListener("click",async ev=>{const t=ev.target;if(t.closest("[data-ahure]")){ahuLoad(true);return}if(t.closest("[data-ahspopen]")){if(!AHU)return;AHSP={cool:AHU.roomTarget,heat:AHU.roomHeatTarget,err:""};renderAh();return}
+  if(t.closest("[data-ahspx]")){AHSP=null;renderAh();return}
+  {const b=t.closest("[data-ahsp]");if(b&&AHSP){const k=b.dataset.ahsp;const v=Math.round((AHSP[k]+ +b.dataset.d)*10)/10;AHSP[k]=Math.min(85,Math.max(60,v));AHSP.err="";renderAh();return}}
+  if(t.closest("[data-ahspsave]")){if(!AHSP||AHSP.busy||!AHU)return;const ch=[];if(AHSP.cool!==AHU.roomTarget)ch.push(["cool",AHSP.cool]);if(AHSP.heat!=null&&AHSP.heat!==AHU.roomHeatTarget)ch.push(["heat",AHSP.heat]);
+    if(AHSP.cool-(AHSP.heat??-99)<2){AHSP.err="Cooling must stay at least 2° above heating.";renderAh();return}
+    if(!confirm("Change the air handler's setpoints to "+ch.map(([k,v])=>(k==="cool"?"cooling ":"heating ")+v.toFixed(1)+"°").join(" and ")+"? Shul Manager writes them to the unit and reads them back."))return;
+    // when both change, the one moving away from the other goes first, so the 2° gap holds in between
+    if(ch.length===2&&AHSP.heat<AHU.roomHeatTarget)ch.reverse();
+    AHSP.busy=true;renderAh();let err="";
+    for(const [k,v] of ch){let r;try{r=ON_BOX?await (await fetch("api/ahu/setpoint",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({which:k,value:v})})).json():{ok:true,after:v};}catch(e){r={ok:false,error:"The box didn't answer."}}
+      if(!r.ok){err=r.error||"Couldn't change it";break}if(!ON_BOX){if(k==="cool")AHU.roomTarget=v;else AHU.roomHeatTarget=v}}
+    if(err){AHSP.busy=false;AHSP.err=err;renderAh();if(ON_BOX)ahuLoad(true);return}
+    AHSP=null;toast("Saved on the unit. Check its own screen too.");if(ON_BOX)ahuLoad(true);else renderAh();return}
+  if(t.closest("[data-ahclock]")){if(AHC_BUSY)return;if(!confirm("Set the air handler's clock to the real time now? This is the only thing Shul Manager writes to the unit. Watch the unit's own screen to see the clock change."))return;
   AHC_BUSY=true;renderAh();let r;try{r=ON_BOX?await (await fetch("api/ahu/clock",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"})).json():{ok:true};}catch(e){r={ok:false,error:"The box didn't answer."}}
   AHC_BUSY=false;if(!ON_BOX&&AHU){const d=new Date();AHU.clock={y:d.getFullYear(),mo:d.getMonth()+1,d:d.getDate(),h:d.getHours(),mi:d.getMinutes(),s:d.getSeconds()};AHU.clockOff=0;AHU.clockFix={auto:false,test:{at:Date.now(),ok:true}};renderAh();}
   toast(r.ok?"The unit's clock is set. Check its own screen too.":(r.error||"Couldn't set the clock"));if(ON_BOX)ahuLoad(true);return}if(t.closest("[data-mtre]")){MT.err="";mtLoad(true);return}
@@ -8285,7 +8317,7 @@ function showTab(t){if(t!==CUR_TAB)navPush();if((t==="mikvah"||t==="mtemp")&&!is
   $("#pageTitle").textContent=TITLES[t]||"";$("#pageSub").textContent=SUBS[t]||"";$("#pageSub").hidden=!SUBS[t];
   document.querySelectorAll("#pageAct [data-for]").forEach(b=>b.hidden=b.dataset.for!==t||(b.dataset.tcv&&b.dataset.tcv!==TCV)||(b.id==="gdNew"&&(sched()==="none"||!visDoors().some(d=>perm(d.id)==="edit"))));
   setDrawer(false);hideTip();
-  ["home","board","open","parking","mikvah","mtemp","mair","climate","lights","lockdown","doors","live","people","preview","rules","events","special","codes","sheet","reports","msgs","activity","setup"].forEach(k=>$("#tab-"+k).hidden=k!==t);if(t==="home")renderHome();liveRun(t==="live");if(t==="open")renderOpen();if(t==="mikvah")renderMk();if(t==="parking")renderPk();if(t==="mtemp")renderMt();if(t==="mair"){AHUV="card";renderAh()}document.body.classList.toggle("hvdark",t==="climate");if(t==="climate")renderHv();if(t==="lights"){LTS=null;LTSE=null;renderLt()}if(t==="lockdown")renderLockBits();if(t==="doors")renderBoard();if(t==="codes"&&ON_BOX)renderCodes();if(t==="people")ppFetch(false);
+  ["home","board","open","parking","mikvah","mtemp","mair","climate","lights","lockdown","doors","live","people","preview","rules","events","special","codes","sheet","reports","msgs","activity","setup"].forEach(k=>$("#tab-"+k).hidden=k!==t);if(t==="home")renderHome();liveRun(t==="live");if(t==="open")renderOpen();if(t==="mikvah")renderMk();if(t==="parking")renderPk();if(t==="mtemp")renderMt();if(t==="mair"){AHUV="card";AHSP=null;renderAh()}document.body.classList.toggle("hvdark",t==="climate");if(t==="climate")renderHv();if(t==="lights"){LTS=null;LTSE=null;renderLt()}if(t==="lockdown")renderLockBits();if(t==="doors")renderBoard();if(t==="codes"&&ON_BOX)renderCodes();if(t==="people")ppFetch(false);
   if(t==="codes")setTCV(TCV);if(t==="reports")renderReports();if(t==="activity")renderLog();if(t==="setup"){$("#split").classList.remove("detail");renderSetupIndex()}
   scrollTo({top:0})}
 let SP=null;
