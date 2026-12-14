@@ -278,8 +278,9 @@ html.embed main{order:2;max-width:none;width:100%;margin:0;padding:12px 0 8px}
 details.strun>summary{list-style:none;cursor:pointer}details.strun>summary::-webkit-details-marker{display:none}
 details.strun[open]>summary .chev{transform:rotate(45deg)}
 .stlist{padding:0 16px 8px 34px;font-size:14px;font-variant-numeric:tabular-nums}
-.stlist div{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);color:var(--muted)}
-.stlist div span:first-child{color:var(--fg)}
+.stlist div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line);color:var(--muted)}
+.stlist div span:first-child{flex:none;white-space:nowrap}.stlist div span:last-child{text-align:right}
+.stlist div span:first-child{color:var(--fg)}.stlist .stday{cursor:pointer}
 .sttip{position:fixed;pointer-events:none;background:var(--fg);color:var(--bg);font-size:12px;line-height:1.4;border-radius:8px;padding:6px 8px;display:none;z-index:40;white-space:nowrap}
 </style>
 </head>
@@ -840,6 +841,12 @@ function statsHtml(){
     const on=sum("on"),ymax=Math.max(4,Math.ceil(Math.max(...D.days.map(d=>SK.reduce((s,k)=>s+((d.hours||{})[HKEY[k]]||0),0)))/4)*4);
     const cmax=Math.max(4,Math.ceil(Math.max(...D.days.map(d=>Math.max((d.hours||{}).c1||0,(d.hours||{}).c2||0)))/4)*4);
     const tk=m=>[0,m/2,m];
+    const rhs=have.map(d=>d.roomRH||{}),rlo=Math.min(...rhs.map(x=>x.min).filter(x=>x!=null)),rhi=Math.max(...rhs.map(x=>x.max).filter(x=>x!=null)),heat=sum("heating"),nd=have.length;
+    const SUMK=[["cool","Cooling","cooling","var(--c-cool)"],["heat","Heating","heating","var(--c-heat)"],["c1","Compressor 1","c1","var(--c-cool)"],["c2","Compressor 2","c2","var(--c-cool)"]];
+    out+=`<div class="sttiles"><div class="tile"><div class="l">Ran</div><div class="n">${hm(on)}</div><div class="d">${hm(on/Math.max(1,nd))} a day on average</div></div>
+      <div class="tile"><div class="l">Room</div><div class="n">${f1(wavg("room"))}°F</div><div class="d">${f1(lo)} to ${f1(hi)}</div></div>
+      <div class="tile"><div class="l">Humidity</div><div class="n">${wavg("roomRH")==null?"·":Math.round(wavg("roomRH"))+"%"}</div><div class="d">${rlo===Infinity?"No reading":Math.round(rlo)+"% to "+Math.round(rhi)+"%"}</div></div>
+      <div class="tile"><div class="l">Heating</div><div class="n">${heat>0?hm(heat):"Off"}</div><div class="d">${heat>0?times(have.reduce((s,d)=>s+((d.starts||{}).heat||0),0)):"Didn't heat"}</div></div></div>`;
     out+=`<div class="card stc"><div class="lab">Room temperature</div><div class="hd">${f1(wavg("room"))}°F<small>average · ${f1(lo)} to ${f1(hi)}</small></div>
       ${sLine({id:"stT",t0,t1,series:[{i:3,color:"var(--c-out)",w:1.5},{i:1,color:"var(--c-room)",end:true}],y0:ty0,y1:ty1,ticks:tticks,unit:"°",band:sBand(D.rows),xt})}
       <div class="stleg"><span><i class="ln" style="background:var(--c-room)"></i>Room</span><span><i class="ln" style="background:var(--c-out)"></i>Outside</span>${sBand(D.rows)?`<span><i style="background:var(--c-band);outline:1px solid var(--line)"></i>Between the set points, ${sBand(D.rows).map(Math.round).join("° to ")}°</span>`:""}</div></div>
@@ -852,6 +859,7 @@ function statsHtml(){
     <div class="card stc"><div class="lab">Compressors</div><div class="hd">${hm(sum("c1")+sum("c2"))}<small>both together</small></div>
       ${sCols({id:"stC",days:D.days,keys:["c1","c2"],colors:["var(--c-cool)","var(--c-heat)"],ymax:cmax,ticks:tk(cmax)})}
       ${sLeg([["var(--c-cool)","Compressor 1 "+hm(sum("c1"))],["var(--c-heat)","Compressor 2 "+hm(sum("c2"))]])}</div>
+    <div class="card stc"><div class="lab">On and off times</div>${SUMK.map(([k,l,hk,c])=>sumRunsHtml(l,k,hk,c,D.days)).join("")}</div>
     <p class="note">Tap a day to see it hour by hour. Readings are kept 30 days.</p>`;
   }
   return out;
@@ -865,6 +873,15 @@ function runsHtml(name,tot,list,color,isToday){
   const head=`<span class="k"><b><i class="stdot" style="background:${color}"></i>${name}</b><span>${list.length?`${times(list.length)}, longest ${hm(long/60)}`:"Didn't run"}</span></span><span class="v">${list.length?hm(tot):""}</span>`;
   if(!list.length)return `<div class="row strun">${head}</div>`;
   return `<details class="strun"><summary class="row">${head}<span class="chev"></span></summary><div class="stlist">${list.map(x=>`<div><span>${fmtT(x[0])} to ${x[1]?fmtT(x[1]):isToday?"now":"midnight"}</span><span>${hm(mins(x)/60)}</span></div>`).join("")}</div></details>`;
+}
+// over several days: total time on, starts (and a day on average), the longest run; tap for each day, tap a day to open it
+function sumRunsHtml(name,k,hk,color,days){
+  const have=days.filter(d=>d.readings>0),tot=have.reduce((s,d)=>s+((d.hours||{})[hk]||0),0),n=have.reduce((s,d)=>s+((d.starts||{})[k]||0),0);
+  const long=Math.max(0,...have.map(d=>(d.longest||{})[k]||0))/36e5;
+  const head=`<span class="k"><b><i class="stdot" style="background:${color}"></i>${name}</b><span>${n?`${times(n)}${n/Math.max(1,have.length)>=1.5?`, about ${Math.round(n/Math.max(1,have.length))} a day`:""}, longest ${hm(long)}`:"Didn't run"}</span></span><span class="v">${n?hm(tot):""}</span>`;
+  if(!n)return `<div class="row strun">${head}</div>`;
+  return `<details class="strun"><summary class="row">${head}<span class="chev"></span></summary><div class="stlist">${have.map(d=>{const c=(d.starts||{})[k]||0;
+    return `<div class="stday" data-day="${d.date}" role="button" tabindex="0"><span>${esc(dWk(d.date))}, ${esc(dShort(d.date))}</span><span>${c?`${hm((d.hours||{})[hk])} · ${c===1?"once":c+" times"}<br><small>longest ${hm(((d.longest||{})[k]||0)/36e5)}</small>`:"Didn't run"}</span></div>`}).join("")}</div></details>`;
 }
 const dayStart=d=>{const g=Date.parse(d+"T00:00:00Z");return g-tzOff(g+12*36e5)};
 function sRange(rows,cols,step){let lo=Infinity,hi=-Infinity;for(const r of rows)for(const c of cols){const v=r[c];if(v==null)continue;if(v<lo)lo=v;if(v>hi)hi=v}if(lo===Infinity)return [40,80];return [Math.floor((lo-1)/step)*step,Math.ceil((hi+1)/step)*step]}
@@ -1182,7 +1199,7 @@ document.addEventListener("click",async ev=>{
   if(t.closest("[data-back]")){VIEW=VIEW==="rep"?"hist":"";render();refresh();window.scrollTo(0,0);return}
   const sr=t.closest("[data-strange]");if(sr){ST.range=sr.dataset.strange;if(ST.range!=="day")ST.date=null;ST.data=null;render();await loadStats();render();return}
   const sd=t.closest("[data-stday]");if(sd){const today=nyDate();ST.date=addDays(ST.date||today,+sd.dataset.stday);if(ST.date>today)ST.date=today;ST.data=null;render();await loadStats();render();return}
-  const sday=t.closest(".stc .hit[data-day]");if(sday){ST.range="day";ST.date=sday.dataset.day;ST.data=null;const tp=$(".sttip");if(tp)tp.style.display="none";render();window.scrollTo(0,0);await loadStats();render();return}
+  const sday=t.closest(".stc .hit[data-day], .stc .stday[data-day]");if(sday){ST.range="day";ST.date=sday.dataset.day;ST.data=null;const tp=$(".sttip");if(tp)tp.style.display="none";render();window.scrollTo(0,0);await loadStats();render();return}
   if(t.closest("[data-ckset]")){if(CKBUSY)return;if(!confirm("Set the air handler's clock to the real time now? Watch the unit's own screen to see the clock change."))return;
     CKBUSY=true;render();const r=await api("api/ahu/clock",{});CKBUSY=false;toast(r.ok?"The unit's clock is set. Check its own screen too.":(r.error||"Couldn't set the clock."));await loadNow();render();return}
   if(t.closest("[data-vmark]")){const r=await api("api/ahu/mark",{});if(!r.ok){toast(r.error||"Couldn't mark.");return}VALS=await api("api/ahu/values");VF="mark";render();toast("Marked. Now change one thing on the unit's own screen.");return}

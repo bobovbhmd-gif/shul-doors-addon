@@ -258,6 +258,9 @@ test("Stats: a day every 5 minutes, a week every 15, 30 days every hour, each da
   const mins = d10.runs.c1.reduce((s, [a, b]) => s + (b - a), 0) / 36e5;
   assert.ok(Math.abs(mins - d10.hours.c1) <= 0.2 + d10.starts.c1 * 0.09, `runs add up to the hours: ${mins} vs ${d10.hours.c1}`);
   assert.equal(wk.days[0].runs, undefined); assert.equal(typeof wk.days[0].starts.c1, "number");
+  // the longest run, in every range
+  assert.equal(d10.longest.c1, Math.max(...d10.runs.c1.map(([a, b]) => b - a)));
+  assert.equal(wk.days.find((x) => x.date === "2026-12-10").longest.c1, d10.longest.c1);
   // another day; a day after today is today; nothing else
   assert.equal(buildStats({ dir: d, range: "day", date: "2026-12-10", now }).rows.length, 288);
   assert.equal(buildStats({ dir: d, range: "day", date: "2027-01-01", now }).to, "2026-12-13");

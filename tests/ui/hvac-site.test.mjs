@@ -656,8 +656,16 @@ test("Stats (Settings, History): a week of cards, a day hour by hour, 30 days; c
     assert.match(t, /\d+\.\d°F\s*average · \d+\.\d to \d+\.\d/);
     assert.equal(await page.locator("#stR .hit").count(), 7);
     assert.equal(await page.locator("#stC .hit").count(), 7);
+    // the same tiles and on and off times as a day, over the week; each day listed, and a tap opens it
+    for (const x of ["Ran", "a day on average", "Humidity", "Heating", "On and off times"]) assert.ok(t.includes(x), x);
+    assert.match(t, /Compressor 1\s*Started \d+ times, about \d+ a day, longest [\dhm ]+/);
+    await page.locator("details.strun", { hasText: "Compressor 1" }).locator("summary").click();
+    assert.equal(await page.locator("details.strun[open] .stday").count(), 7);
+    await page.locator("details.strun").first().evaluate((e) => { e.open = false; });
+    await page.locator("details.strun[open]").evaluate((e) => { e.open = false; });
     // pointing at a graph shows the time and the numbers
     if (n === "pc") {
+      await page.locator("#stT").scrollIntoViewIfNeeded();
       const b = await page.locator("#stT").boundingBox(); await page.mouse.move(b.x + b.width * 0.6, b.y + b.height * 0.4);
       await page.waitForSelector(".sttip", { state: "visible" });
       assert.match(await page.locator(".sttip").innerText(), /Room \d+\.\d°F · Outside \d+\.\d°F/);

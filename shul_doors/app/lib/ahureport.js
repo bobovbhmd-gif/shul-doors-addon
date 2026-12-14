@@ -125,7 +125,8 @@ function buildStats({ dir, range = "week", date, now = Date.now() }) {
   return {
     range, from: r.from, to: r.to, today, slot: R.slot,
     days: r.days.map((d) => ({ date: d.date, readings: d.readings, covered: d.covered, room: d.room, roomRH: d.roomRH, outside: d.outside, hours: d.hours, startedOn: d.startedOn, onOff: d.onOff,
-      starts: Object.fromEntries(Object.entries(d.runs).map(([k, v]) => [k, v.length])), ...(range === "day" ? { runs: d.runs } : {}) })),
+      starts: Object.fromEntries(Object.entries(d.runs).map(([k, v]) => [k, v.length])),
+      longest: Object.fromEntries(Object.entries(d.runs).map(([k, v]) => [k, v.reduce((m, [a, b]) => Math.max(m, (b == null ? Math.min(now, time.localToUtc(addDays(d.date, 1), 0)) : b) - a), 0)])), ...(range === "day" ? { runs: d.runs } : {}) })),
     rows: r.rows.map((x) => [x.t, x.room, x.roomRH, x.outside, x.outsideRH, x.status, x.c1.speed, x.c2.speed, x.cool, x.heat]),
   };
 }
