@@ -652,12 +652,13 @@ test("Stats (Settings, History): a week of cards, a day hour by hour, 30 days; c
     await page.waitForSelector("#stR");
     // the week: 4 cards, 7 days of columns, totals in the legend
     let t = await page.locator("#main").innerText();
-    for (const x of ["Room temperature", "Humidity", "Running time", "Compressors", "a day on average", "Cooling", "Drying", "Fan only", "Compressor 1", "Between the set points, 65° to 73°"]) assert.ok(t.includes(x), x);
-    assert.match(t, /\d+\.\d°F\s*average · \d+\.\d to \d+\.\d/);
+    for (const x of ["Room temperature", "Humidity", "Running time by day", "Compressor hours by day", "a day on average", "Cooling", "Drying", "Fan only", "Compressor 1", "Between the set points, 65° to 73°"]) assert.ok(t.includes(x), x);
     assert.equal(await page.locator("#stR .hit").count(), 7);
     assert.equal(await page.locator("#stC .hit").count(), 7);
     // the same tiles and on and off times as a day, over the week; each day listed, and a tap opens it
-    for (const x of ["Ran", "a day on average", "Humidity", "Heating", "On and off times"]) assert.ok(t.includes(x), x);
+    for (const x of ["Ran", "a day on average", "Humidity", "Heating", "On and off times", "average speed", "under 5 minutes", "than last week"]) assert.ok(t.includes(x), x);
+    assert.match(t, /Ran\s*[\dhm ]+\s*[\dhm ]+ a day on average\s*([\dhm ]+ (more|less) than last week|Same as last week)/);
+    assert.equal(await page.locator(".stc .hd").count(), 0, "no big numbers on the graphs: the tiles have them");
     assert.match(t, /Compressor 1\s*Started \d+ times, about \d+ a day, longest [\dhm ]+/);
     await page.locator("details.strun", { hasText: "Compressor 1" }).locator("summary").click();
     assert.equal(await page.locator("details.strun[open] .stday").count(), 7);
@@ -678,10 +679,16 @@ test("Stats (Settings, History): a week of cards, a day hour by hour, 30 days; c
     const day = await page.locator("#stR .hit").nth(5).getAttribute("data-day");
     await page.locator("#stR .hit").nth(5).click();
     await page.waitForSelector("#stT .hit");
+    if (n === "pc") {   // the speed graph has numbers when you point at it
+      await page.locator("#stS").scrollIntoViewIfNeeded();
+      const b = await page.locator("#stS").boundingBox(); await page.mouse.move(b.x + b.width * 0.85, b.y + b.height * 0.5);
+      await page.waitForSelector(".sttip", { state: "visible" });
+      assert.match(await page.locator(".sttip").innerText(), /Compressor 1 (\d+%|Off)\s*Compressor 2 (\d+%|Off)/);
+    }
     t = await page.locator("#main").innerText();
     const long = new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
     assert.ok(t.includes(long), "the day's name: " + long);
-    for (const x of ["Ran", "What it was doing", "Compressor 1 speed", "Compressor 2 speed", "Set points", "Off", "Humidity", "Heating", "On and off times", "Didn't heat"]) assert.ok(t.includes(x), x);
+    for (const x of ["Ran", "What it was doing", "Compressor speed", "0% is off, 100% is full speed", "Supply air (out of the unit)", "Set points", "Off", "Humidity", "Heating", "On and off times", "Didn't heat", "average speed"]) assert.ok(t.includes(x), x);
     // each part: total, starts, longest; tap for every run
     assert.match(t, /Compressor 1\s*Started \d+ times, longest [\dhm ]+\s*[\dhm ]+/);
     await page.locator("details.strun", { hasText: "Compressor 1" }).locator("summary").click();

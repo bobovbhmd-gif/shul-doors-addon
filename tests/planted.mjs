@@ -118,6 +118,8 @@ const BUGS = [
   ["lib/ahureport.js", "if (date > today) date = today;", "", "Stats lets a day after today be picked"],
   ["lib/ahureport.js", "else if (!on && st != null) { out.push([st, r.t]); st = null; }", "else if (!on && st != null) { out.push([st, r.t]); }", "Stats counts one long run instead of each start"],
   ["public/hvac.html", "const t0=dayStart(D.from),t1=dayStart(addDays(D.to,1));", "const t0=dayStart(D.from),t1=dayStart(D.to);", "Stats squeezes the graphs, losing the last day"],
+  ["lib/ahulog.js", "const ZIP_AFTER = 35", "const ZIP_AFTER = 400", "The readings log never compresses old days"],
+  ["lib/ahureport.js", "prev: range === \"day\"", "prev: true", "Stats compares a day with last week"],
   ["public/hvac.html", "clockLine(NOW)+(HV.sched?clockTools(NOW):\"\")", "clockLine(NOW)+clockTools(NOW)", "contractors get the clock buttons"],
   ["lib/cfaccess.js", "if (!auds.includes(tag)) throw", "if (false) throw", "a sign-in for another Cloudflare page lets the contractor in"],
   ["lib/cfaccess.js", "if (!ok) throw new Error(\"Not signed in.\");", "", "a sign-in with a forged signature lets someone in"],

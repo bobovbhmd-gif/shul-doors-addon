@@ -5,6 +5,7 @@
 // Plus the readings every 15 minutes with plain names, and the changes made to the settings.
 const fs = require("fs");
 const path = require("path");
+const zlib = require("zlib");
 const time = require("./time");
 const { _t: { temp, pct, signed, clockOff, STATUS }, CIRCUIT, CIRCUIT_BASE } = require("./ahu");
 
@@ -12,6 +13,7 @@ const STEP = 5 * 60e3;        // a reading counts for at most 5 minutes (the log
 const SLOT = 15 * 60e3;       // the readings table: every 15 minutes
 const FRESH = 10 * 60e3;      // a 15 minute row needs a reading from the 10 minutes before it
 const MAX_DAYS = 31;
+const SHORT_RUN = 5 * 60e3;   // a compressor run shorter than this is a short run
 
 const addDays = (d, n) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const circ = (h, n, key) => { const x = CIRCUIT.find((c) => c.key === key), w = h[CIRCUIT_BASE[n] + x.at]; return w == null ? null : x.f === "t" ? temp(w) : Math.round(signed(w)) / 10; };
@@ -30,7 +32,9 @@ function readingOf(h, t) {
 
 // one day's readings, in order, from its log file
 function dayReadings(dir, date) {
-  let text = ""; try { text = fs.readFileSync(path.join(dir, `${date}.jsonl`), "utf8"); } catch { return []; }
+  let text = "";
+  try { text = fs.readFileSync(path.join(dir, `${date}.jsonl`), "utf8"); }
+  catch { try { text = zlib.gunzipSync(fs.readFileSync(path.join(dir, `${date}.jsonl.gz`))).toString("utf8"); } catch { return []; } }   // older days are compressed
   const h = {}, out = [];
   for (const line of text.split("\n")) {
     if (!line) continue; let e; try { e = JSON.parse(line); } catch { continue; }
@@ -70,8 +74,11 @@ function buildReport({ dir, from, to, changes = [], now = Date.now(), slot = SLO
     const runsOf = (f) => { const out = []; let st = null; for (const r of rs) { const on = f(r); if (on == null) continue; if (on && st == null) st = r.t; else if (!on && st != null) { out.push([st, r.t]); st = null; } } if (st != null) out.push([st, null]); return out; };
     const runs = { cool: runsOf((r) => (r.status == null ? null : r.status === 3)), heat: runsOf((r) => (r.status == null ? null : r.status === 2)),
       c1: runsOf((r) => (r.c1.speed == null ? null : r.c1.speed > 0)), c2: runsOf((r) => (r.c2.speed == null ? null : r.c2.speed > 0)) };
+    // each compressor's average speed while it ran, and its runs shorter than 5 minutes (hard on a compressor)
+    const spd = (k) => { let a = 0, w = 0; for (const x of timed) { const v = x.r[k].speed; if (v > 0) { a += v * x.dt; w += x.dt; } } return w ? Math.round(a / w) : null; };
+    const short = (list) => list.filter(([a, b]) => b != null && b - a < SHORT_RUN).length;
     days.push({
-      date: d, readings: rs.length, covered: hrs(() => true),
+      date: d, readings: rs.length, covered: hrs(() => true), speed: { c1: spd("c1"), c2: spd("c2") }, short: { c1: short(runs.c1), c2: short(runs.c2) },
       room: stats(timed, "room"), roomRH: stats(timed, "roomRH"), outside: stats(timed, "outside"), outsideRH: stats(timed, "outsideRH"), supply: stats(timed, "supply"),
       hours: { on: hrs((r) => r.fan > 0), cooling: hrs((r) => r.status === 3), heating: hrs((r) => r.status === 2), drying: hrs((r) => r.status === 4), fanOnly: hrs((r) => r.status === 1),
         c1: hrs((r) => r.c1.speed > 0), c2: hrs((r) => r.c2.speed > 0) },
@@ -113,6 +120,13 @@ function reportCsv(r) {
 // the Stats page: a day (every 5 minutes), a week (every 15) or 30 days (every hour), with each day's
 // hours and ranges. Rows are short lists to keep it small:
 // [time, room, room humidity, outside, outside humidity, status, compressor 1 speed, compressor 2 speed, cool set point, heat set point]
+// the days before, to compare with: totals and averages (null when too few days have readings)
+function summary(days) {
+  const have = days.filter((d) => d.readings > 0); if (have.length < Math.ceil(days.length / 2)) return null;
+  const sum = (f) => have.reduce((a, d) => a + (f(d) || 0), 0), wavg = (k) => { let a = 0, w = 0; for (const d of have) if (d[k] && d[k].avg != null) { a += d[k].avg * (d.covered || 1); w += d.covered || 1; } return w ? round1(a / w) : null; };
+  return { days: have.length, on: round1(sum((d) => d.hours.on)), heating: round1(sum((d) => d.hours.heating)), room: wavg("room"), roomRH: wavg("roomRH"),
+    starts: Object.fromEntries(["cool", "heat", "c1", "c2"].map((k) => [k, sum((d) => d.runs[k].length)])) };
+}
 const RANGES = { day: { days: 1, slot: 5 * 60e3 }, week: { days: 7, slot: SLOT }, month: { days: 30, slot: 60 * 60e3 } };
 function buildStats({ dir, range = "week", date, now = Date.now() }) {
   const R = RANGES[range]; if (!R) throw new Error("Pick day, week or month.");
@@ -125,9 +139,11 @@ function buildStats({ dir, range = "week", date, now = Date.now() }) {
   return {
     range, from: r.from, to: r.to, today, slot: R.slot,
     days: r.days.map((d) => ({ date: d.date, readings: d.readings, covered: d.covered, room: d.room, roomRH: d.roomRH, outside: d.outside, hours: d.hours, startedOn: d.startedOn, onOff: d.onOff,
+      speed: d.speed, short: d.short, supply: d.supply,
       starts: Object.fromEntries(Object.entries(d.runs).map(([k, v]) => [k, v.length])),
       longest: Object.fromEntries(Object.entries(d.runs).map(([k, v]) => [k, v.reduce((m, [a, b]) => Math.max(m, (b == null ? Math.min(now, time.localToUtc(addDays(d.date, 1), 0)) : b) - a), 0)])), ...(range === "day" ? { runs: d.runs } : {}) })),
-    rows: r.rows.map((x) => [x.t, x.room, x.roomRH, x.outside, x.outsideRH, x.status, x.c1.speed, x.c2.speed, x.cool, x.heat]),
+    rows: r.rows.map((x) => [x.t, x.room, x.roomRH, x.outside, x.outsideRH, x.status, x.c1.speed, x.c2.speed, x.cool, x.heat, x.supply]),
+    prev: range === "day" ? null : summary(buildReport({ dir, from: addDays(r.from, -R.days), to: addDays(r.from, -1), now, slot: 864e5 }).days),
   };
 }
 

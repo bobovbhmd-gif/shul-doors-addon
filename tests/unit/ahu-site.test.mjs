@@ -239,7 +239,7 @@ test("Stats: a day every 5 minutes, a week every 15, 30 days every hour, each da
   assert.equal(day.days.length, 1);
   assert.ok(day.rows.length >= 230 && day.rows.length <= 241, "a row every 5 minutes up to 8 PM: " + day.rows.length);
   // [time, room, room humidity, outside, outside humidity, status, compressor 1, compressor 2, cool set point, heat set point]
-  for (const r of day.rows) { assert.equal(r.length, 10); assert.ok(r[0] < now); assert.equal(r[8], 73); assert.equal(r[9], 65); }
+  for (const r of day.rows) { assert.equal(r.length, 11); assert.ok(r[0] < now); assert.equal(r[8], 73); assert.equal(r[9], 65); }
   const wk = buildStats({ dir: d, range: "week", now });
   assert.deepEqual([wk.from, wk.to, wk.days.length, wk.slot], ["2026-12-07", "2026-12-13", 7, 15 * 60e3]);
   const rep = buildReport({ dir: d, from: "2026-12-07", to: "2026-12-13", now });
@@ -258,6 +258,15 @@ test("Stats: a day every 5 minutes, a week every 15, 30 days every hour, each da
   const mins = d10.runs.c1.reduce((s, [a, b]) => s + (b - a), 0) / 36e5;
   assert.ok(Math.abs(mins - d10.hours.c1) <= 0.2 + d10.starts.c1 * 0.09, `runs add up to the hours: ${mins} vs ${d10.hours.c1}`);
   assert.equal(wk.days[0].runs, undefined); assert.equal(typeof wk.days[0].starts.c1, "number");
+  // each compressor's average speed while running, and its runs under 5 minutes
+  for (const k of ["c1", "c2"]) {
+    assert.equal(d10.short[k], d10.runs[k].filter(([a, b]) => b && b - a < 5 * 60e3).length, k);
+    if (d10.hours[k]) assert.ok(d10.speed[k] > 0 && d10.speed[k] <= 100, k); else assert.equal(d10.speed[k], null);
+  }
+  // compared with the 7 days before; 30 days has nothing before it yet
+  assert.equal(wk.prev.days, 7); assert.ok(wk.prev.on > 0 && wk.prev.room > 60 && wk.prev.starts.c1 > 0);
+  assert.equal(day.prev, null); assert.equal(buildStats({ dir: d, range: "month", now }).prev, null);
+  assert.equal(wk.rows[0].length, 11, "supply air too");
   // the longest run, in every range
   assert.equal(d10.longest.c1, Math.max(...d10.runs.c1.map(([a, b]) => b - a)));
   assert.equal(wk.days.find((x) => x.date === "2026-12-10").longest.c1, d10.longest.c1);
@@ -269,4 +278,24 @@ test("Stats: a day every 5 minutes, a week every 15, 30 days every hour, each da
   // no readings: the days are there with nothing in them
   const empty = buildStats({ dir: tmp(), range: "week", now });
   assert.equal(empty.days.length, 7); assert.equal(empty.rows.length, 0); assert.ok(empty.days.every((x) => x.readings === 0));
+});
+
+test("the readings log keeps a year: days older than 35 are compressed and still read; older than a year are removed", async () => {
+  const { createAhuLog } = req("./lib/ahulog.js");
+  const zlib = await import("node:zlib");
+  const d = tmp(), now = Date.now(), day = (n) => time.localDate(now - n * 864e5);
+  const line = (n) => JSON.stringify({ t: now - n * 864e5, full: true, h: { 417: 720, 481: 3 } }) + "\n";
+  for (const n of [10, 40, 200, 400]) fs.writeFileSync(path.join(d, day(n) + ".jsonl"), line(n));
+  const ahu = { configured: () => true, scanAll: async () => ({ t: now, h: { 417: 721 }, i: {}, c: {}, d: {} }) };
+  const log = createAhuLog({ ahu, dir: d });
+  await log.tick();
+  const names = fs.readdirSync(d).filter((n) => /^\d{4}/.test(n)).sort();
+  assert.ok(names.includes(day(10) + ".jsonl"), "a recent day stays as it is");
+  assert.ok(names.includes(day(40) + ".jsonl.gz") && !names.includes(day(40) + ".jsonl"), "older than 35 days: compressed");
+  assert.ok(names.includes(day(200) + ".jsonl.gz"));
+  assert.ok(!names.some((n) => n.startsWith(day(400))), "older than a year: removed");
+  assert.equal(zlib.gunzipSync(fs.readFileSync(path.join(d, day(40) + ".jsonl.gz"))).toString(), line(40));
+  // the report and Stats read compressed days
+  const r = buildReport({ dir: d, from: day(40), to: day(40), now });
+  assert.equal(r.days[0].readings, 1); assert.equal(r.days[0].room.avg, 72);
 });

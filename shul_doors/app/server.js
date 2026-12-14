@@ -563,7 +563,7 @@ const hvac = createHvac({ pelican, saveState: () => { try { backup(); version++;
 const LT_MODE = ["read", "pilot", "live"].includes(opts.light_mode) ? opts.light_mode : "read";
 // the mikva air handler (Siemens Climatix, Modbus TCP on the shul LAN). Read only for now.
 const ahu = createAhu({ host: opts.ahu_host, port: opts.ahu_port, unitId: opts.ahu_unit, log });
-// every value it shares, read every 2 minutes and kept 30 days, to find out what each one is (read only)
+// every value it shares, read every 2 minutes and kept a year, to find out what each one is (read only)
 const ahuLog = createAhuLog({ ahu, dir: file("ahulog"), log, labels: () => (state && state.ahuLabels) || {} });
 // the unit's clock: its on/off times run by it. Checked on every log read; more than 5 minutes off
 // texts the alert contacts, and once the "Set unit clock now" test worked the admin can let
