@@ -27,7 +27,7 @@ const { createLights } = require("./lib/lights");
 const { createAhu, _t: ahuT } = require("./lib/ahu");
 const { createAhuLog } = require("./lib/ahulog");
 const { createAhuChanges } = require("./lib/ahuchg");
-const { buildReport, buildStats, reportCsv } = require("./lib/ahureport");
+const { buildReport, buildStats, reportCsv, slotFor, daysBetween, YEAR } = require("./lib/ahureport");
 const { createCfAccess } = require("./lib/cfaccess");
 const { SETTINGS: AHU_SETTINGS, schedText } = require("./lib/ahu");
 const ahuPlanLib = require("./lib/ahuplan");
@@ -836,12 +836,14 @@ async function ahuShared(req, res, p, u, who) {
   }
   if (req.method === "GET" && p === "/api/ahu/warmup") return send(res, 200, ahuWarm.list(Math.min(400, Math.max(1, +u.searchParams.get("n") || 30))));
   if (req.method === "GET" && p === "/api/ahu/stats") {
-    try { return send(res, 200, buildStats({ dir: ahuLog.dir, range: u.searchParams.get("range") || "week", date: u.searchParams.get("date") || "", cmp: u.searchParams.get("cmp") || "" })); }
+    try { return send(res, 200, buildStats({ dir: ahuLog.dir, range: u.searchParams.get("range") || "week", date: u.searchParams.get("date") || "", from: u.searchParams.get("from") || "", cmp: u.searchParams.get("cmp") || "" })); }
     catch (e) { return send(res, 400, { error: e.message }); }
   }
   if (req.method === "GET" && p === "/api/ahu/changes") return send(res, 200, { list: ahuChg.list(Math.min(400, Math.max(1, +u.searchParams.get("days") || 30))) });
   if (req.method === "GET" && (p === "/api/ahu/report" || p === "/api/ahu/report.csv")) {
-    let r; try { r = buildReport({ dir: ahuLog.dir, from: u.searchParams.get("from"), to: u.searchParams.get("to"), changes: ahuChg.list(400) }); }
+    // up to a year: readings every 15 minutes for a month or less, every hour when longer
+    let r; try { const f = u.searchParams.get("from"), t = u.searchParams.get("to"), n = /^\d{4}-\d{2}-\d{2}$/.test(f) && /^\d{4}-\d{2}-\d{2}$/.test(t) ? daysBetween(f, t) : 1;
+      r = buildReport({ dir: ahuLog.dir, from: f, to: t, changes: ahuChg.list(400), max: YEAR, slot: n > 31 ? 60 * 60e3 : slotFor(1) }); r.slot = n > 31 ? 60 * 60e3 : slotFor(1); }
     catch (e) { return send(res, 400, { error: e.message }); }
     if (p.endsWith(".csv")) { r.settings = ahuSettingsNow(); res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="air-handler-report-${r.from}-to-${r.to}.csv"` }); return res.end(reportCsv(r)); }
     return send(res, 200, r);
@@ -1855,7 +1857,7 @@ function contractorOf(email) {
 const HVAC_NO = (title, text) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mikva HVAC</title><body style="font:17px -apple-system,Segoe UI,Roboto,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f5f7;color:#1d1d1f"><div style="max-width:420px;padding:32px;text-align:center"><div style="font-size:44px">🔒</div><h1 style="font-size:24px;margin:12px 0 8px">${title}</h1><p style="color:#6e6e73;line-height:1.5">${text}</p></div></body>`;
 function hvacPage(who, outside) {
   const html = fs.readFileSync(path.join(__dirname, "public", "hvac.html"), "utf8");
-  const boot = `<script>window.__HV=${JSON.stringify({ name: who.name, write: !!who.write, sched: !!who.sched, outside: !!outside, unit: { name: ((state.ahuNames || {}).ahu) || "Mikva air handler", tag: "AHU-2B", model: opts.ahu_model || "", serial: opts.ahu_serial || "" }, unit2: { name: ((state.ahuNames || {}).rtu) || "Gas unit", tag: "RTU-C1" }, version: ADDON_VER }).replace(/</g, "\\u003c")};</script>`;
+  const boot = `<script>window.__HV=${JSON.stringify({ name: who.name, write: !!who.write, sched: !!who.sched, outside: !!outside, unit: { name: ((state.ahuNames || {}).ahu) || "Mikva air handler", tag: "AHU-2B", model: opts.ahu_model || "", serial: opts.ahu_serial || "" }, unit2: { name: ((state.ahuNames || {}).rtu) || "Gas unit", tag: "RTU-C1" }, company: String(opts.contractor_company || "").trim(), version: ADDON_VER }).replace(/</g, "\\u003c")};</script>`;
   return html.replace("<script>", boot + "<script>");
 }
 async function contractorSite(req, res, p, u) {

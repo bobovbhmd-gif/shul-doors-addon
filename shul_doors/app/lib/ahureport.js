@@ -133,14 +133,25 @@ function summary(days) {
   return { days: have.length, on: round1(sum((d) => d.hours.on)), heating: round1(sum((d) => d.hours.heating)), room: wavg("room"), roomRH: wavg("roomRH"),
     starts: Object.fromEntries(["cool", "heat", "c1", "c2"].map((k) => [k, sum((d) => d.runs[k].length)])) };
 }
-const RANGES = { day: { days: 1, slot: 5 * 60e3 }, week: { days: 7, slot: SLOT }, month: { days: 30, slot: 60 * 60e3 }, quarter: { days: 90, slot: 3 * 60 * 60e3 } };
-// date: the last day shown (today when empty). cmp: the last day of the days to compare with (the days just before when empty)
-function buildStats({ dir, range = "week", date, cmp, now = Date.now() }) {
-  const R = RANGES[range]; if (!R) throw new Error("Pick day, week, 30 days or 90 days.");
+const RANGES = { day: { days: 1, slot: 5 * 60e3 }, week: { days: 7, slot: SLOT }, month: { days: 30, slot: 60 * 60e3 }, custom: {} };
+const YEAR = 366;
+// a longer time gets fewer points, so the page stays quick: a week every 15 minutes, a year every 6 hours
+const slotFor = (n) => (n <= 7 ? SLOT : n <= 31 ? 60 * 60e3 : n <= 120 ? 3 * 60 * 60e3 : 6 * 60 * 60e3);
+const daysBetween = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5) + 1;
+// date: the last day shown (today when empty). from: the first day, for custom. cmp: the last day of the days to compare with (the days just before when empty)
+function buildStats({ dir, range = "week", date, from: cFrom, cmp, now = Date.now() }) {
+  let R = RANGES[range]; if (!R) throw new Error("Pick day, week, 30 days or custom.");
   const today = time.localDate(now);
   if (!date) date = today;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw new Error("Pick a day.");
   if (date > today) date = today;
+  if (range === "custom") {
+    if (!cFrom) cFrom = addDays(date, -89);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(cFrom))) throw new Error("Pick the first day.");
+    if (cFrom > date) throw new Error("The first day is after the last day.");
+    const n = daysBetween(cFrom, date); if (n > YEAR) throw new Error("Pick at most a year.");
+    R = { days: n, slot: slotFor(n) };
+  }
   const from = addDays(date, -(R.days - 1));
   const r = buildReport({ dir, from, to: date, now, slot: R.slot, max: R.days });
   if (cmp && !/^\d{4}-\d{2}-\d{2}$/.test(String(cmp))) throw new Error("Pick a day to compare with.");
@@ -157,4 +168,4 @@ function buildStats({ dir, range = "week", date, cmp, now = Date.now() }) {
   };
 }
 
-module.exports = { buildReport, buildStats, reportCsv, dayReadings, readingOf, _t: { addDays, STEP, SLOT, FRESH, MAX_DAYS } };
+module.exports = { buildReport, buildStats, reportCsv, dayReadings, readingOf, slotFor, daysBetween, YEAR, _t: { addDays, STEP, SLOT, FRESH, MAX_DAYS } };

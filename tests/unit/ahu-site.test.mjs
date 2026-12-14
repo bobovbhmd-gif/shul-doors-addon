@@ -273,10 +273,17 @@ test("Stats: a day every 5 minutes, a week every 15, 30 days every hour, each da
   assert.equal(pk.prev.to, addDays(wk.from, -8)); assert.equal(pk.prev.from, addDays(wk.from, -14)); assert.equal(pk.prev.picked, true);
   assert.equal(buildStats({ dir: d, range: "week", cmp: "2020-01-01", now }).prev, null, "no readings then");
   assert.throws(() => buildStats({ dir: d, range: "week", cmp: "soon", now }));
-  // 90 days, every 3 hours; a finished day is kept, so asking again gives the same
-  const q = buildStats({ dir: d, range: "quarter", now }), q2 = buildStats({ dir: d, range: "quarter", now });
+  // custom: 90 days to start, every 3 hours; a finished day is kept, so asking again gives the same
+  const q = buildStats({ dir: d, range: "custom", now }), q2 = buildStats({ dir: d, range: "custom", now });
   assert.equal(q.days.length, 90); assert.equal(q.slot, 3 * 3600e3); assert.deepEqual(q2, q);
   assert.ok(q.days.filter((x) => x.readings).length >= 30); assert.ok(q.rows.length > 200 && q.rows.length <= 90 * 8);
+  // any days within a year: fewer points the longer it is; the days before are the same length
+  const c10 = buildStats({ dir: d, range: "custom", from: addDays(wk.to, -9), date: wk.to, now });
+  assert.equal(c10.days.length, 10); assert.equal(c10.slot, 60 * 60e3); assert.equal(c10.prev.to, addDays(wk.to, -10)); assert.equal(c10.prev.from, addDays(wk.to, -19));
+  const yr = buildStats({ dir: d, range: "custom", from: addDays(wk.to, -365), date: wk.to, now });
+  assert.equal(yr.days.length, 366); assert.equal(yr.slot, 6 * 3600e3);
+  assert.throws(() => buildStats({ dir: d, range: "custom", from: addDays(wk.to, -366), date: wk.to, now }), /at most a year/);
+  assert.throws(() => buildStats({ dir: d, range: "custom", from: addDays(wk.to, 1), date: wk.to, now }), /after the last day/);
   assert.equal(wk.rows[0].length, 11, "supply air too");
   // the longest run, in every range
   assert.equal(d10.longest.c1, Math.max(...d10.runs.c1.map(([a, b]) => b - a)));
@@ -284,7 +291,7 @@ test("Stats: a day every 5 minutes, a week every 15, 30 days every hour, each da
   // another day; a day after today is today; nothing else
   assert.equal(buildStats({ dir: d, range: "day", date: "2026-12-10", now }).rows.length, 288);
   assert.equal(buildStats({ dir: d, range: "day", date: "2027-01-01", now }).to, "2026-12-13");
-  assert.throws(() => buildStats({ dir: d, range: "year", now }), /day, week, 30 days or 90 days/);
+  assert.throws(() => buildStats({ dir: d, range: "year", now }), /day, week, 30 days or custom/);
   assert.throws(() => buildStats({ dir: d, range: "day", date: "soon", now }), /Pick a day/);
   // no readings: the days are there with nothing in them
   const empty = buildStats({ dir: tmp(), range: "week", now });

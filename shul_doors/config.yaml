@@ -78,6 +78,7 @@ schema:
   contractor_access_team: str?
   contractor_access_aud: str?
   contractor_url: str?
+  contractor_company: str?
   smtp2go_api_key: password?
   email_from: str?
   email_bcc: str?
