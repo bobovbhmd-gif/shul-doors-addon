@@ -53,7 +53,7 @@ before(async () => {
     { name: "Sam Viewer", role: "Restricted", textOnly: "hvac", login: false, email: "sam@example.com", perm: {}, sched: "none", can: { ahuWrite: false } }];
   fs.writeFileSync(path.join(data, "state.json"), JSON.stringify(st));
   fs.writeFileSync(path.join(data, "options.json"), JSON.stringify({ mode: "practice", ahu_host: "127.0.0.1", ahu_port: unitPort, contractor_access_team: "shul", contractor_access_aud: "AUD1",
-    smtp2go_api_key: "x", email_from: "Shul <office@example.org>", email_bcc: "records@example.org", contractor_url: "https://hvac.example.org" }));
+    smtp2go_api_key: "x", email_from: "Shul <office@example.org>", email_bcc: "records@example.org", contractor_url: "https://hvac.example.org", contractor_company: "Cool Co" }));
   // a made up readings log for the report (yesterday and today, the unit on 6:00 to 9:00)
   fs.mkdirSync(path.join(data, "ahulog"), { recursive: true });
   const time = createRequire(path.join(APP, "server.js"))("./lib/time.js");
@@ -85,7 +85,7 @@ test("the contractor's address lets in only HVAC contractors and super admins, a
   assert.equal(r.status, 403); assert.match(await r.text(), /You're not added/);
   r = await outside("/", { email: "joe@example.com" });
   assert.equal(r.status, 200); const html = await r.text();
-  assert.match(html, /<title>Mikva HVAC<\/title>/); assert.match(html, /"name":"Joe Contractor","write":true,"sched":false,"outside":true/);
+  assert.match(html, /<title>Mikva HVAC<\/title>/); assert.match(html, /"name":"Joe Contractor","write":true,"sched":false,"outside":true/); assert.match(html, /"company":"Cool Co"/);
   assert.equal((await outside("/", { email: "TESTER@example.com" })).status, 200);   // a super admin may look too
   assert.equal((await outside("/", { email: "gabbai@example.com" })).status, 403);   // other Shul Manager users may not
   // nothing else in Shul Manager, signed in or not
@@ -116,6 +116,11 @@ test("the contractor reads everything and changes a setting; a view only contrac
   assert.deepEqual(c.list.map((x) => [x.name, x.fromText, x.toText, x.by, x.where]), [["Supply fan speed", "90%", "85%", "Joe Contractor", "Contractor page"]]);
   const csv = await (await outside(`/api/ahu/report.csv?from=2026-12-01&to=2026-12-01`, { email: "joe@example.com" })).text();
   assert.match(csv, /^Time,Room °F/);
+  // the report takes any days within a year (every hour when longer than a month), not more
+  const yr = await (await outside(`/api/ahu/report?from=${new Date(Date.now() - 300 * 864e5).toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`, { email: "joe@example.com" })).json();
+  assert.ok(yr.days.length >= 300, JSON.stringify(yr).slice(0, 200)); assert.equal(yr.slot, 3600e3);
+  const tooLong = await outside(`/api/ahu/report?from=2024-01-01&to=2025-12-31`, { email: "joe@example.com" });
+  assert.equal(tooLong.status, 400); assert.match((await tooLong.json()).error, /at most 366 days/);
   assert.match(csv, /\nSettings now \(read [^)]+\)\nSetting,Value,Name on the unit's screen\n/);
   assert.match(csv, /\nHeat or cool,(Heat only|Cool only|Auto),HeatCoolSwitch\n/);
 });
@@ -143,6 +148,7 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   await page.goto(`http://127.0.0.1:${outPort}/`);
   await page.waitForSelector(".hero2");
   assert.equal(await page.locator("#back").isVisible(), false, "no way back into Shul Manager from the contractor's page");
+  assert.equal(await page.locator("#powered").innerText(), "Powered by Cool Co", "the contractor's company, from Configuration");
   // the air diagram: running, so the air moves; the room, outside, the coil, the fan and the supply air
   assert.equal(await page.locator(".flow.run").count(), 1);
   // the same places and labels as the unit's own main screen
@@ -642,7 +648,7 @@ test("Stats (Settings, History): a week of cards, a day hour by hour, 30 days; c
     const asked = [];
     await page.route(`http://127.0.0.1:${port}/**`, async (rt) => {
       const u = new URL(rt.request().url());
-      if (u.pathname.endsWith("/api/ahu/stats")) { asked.push(u.search); return rt.fulfill({ json: buildStats({ dir: hist, range: u.searchParams.get("range"), date: u.searchParams.get("date") || "" }) }); }
+      if (u.pathname.endsWith("/api/ahu/stats")) { asked.push(u.search); return rt.fulfill({ json: buildStats({ dir: hist, range: u.searchParams.get("range"), date: u.searchParams.get("date") || "", from: u.searchParams.get("from") || "", cmp: u.searchParams.get("cmp") || "" }) }); }
       return rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } });
     });
     await page.goto(`http://127.0.0.1:${port}/hvac`);
@@ -652,12 +658,21 @@ test("Stats (Settings, History): a week of cards, a day hour by hour, 30 days; c
     await page.waitForSelector("#stR");
     // the week: 4 cards, 7 days of columns, totals in the legend
     let t = await page.locator("#main").innerText();
-    for (const x of ["Room temperature", "Humidity", "Running time", "Compressors", "a day on average", "Cooling", "Drying", "Fan only", "Compressor 1", "Between the set points, 65° to 73°"]) assert.ok(t.includes(x), x);
-    assert.match(t, /\d+\.\d°F\s*average · \d+\.\d to \d+\.\d/);
+    for (const x of ["Room temperature", "Humidity", "Running time by day", "Compressor hours by day", "a day on average", "Cooling", "Drying", "Fan only", "Compressor 1", "Between the set points, 65° to 73°"]) assert.ok(t.includes(x), x);
     assert.equal(await page.locator("#stR .hit").count(), 7);
     assert.equal(await page.locator("#stC .hit").count(), 7);
+    // the same tiles and on and off times as a day, over the week; each day listed, and a tap opens it
+    for (const x of ["Ran", "a day on average", "Humidity", "Heating", "On and off times", "average speed", "under 5 minutes", "than the week before", "Compare with"]) assert.ok(t.includes(x), x);
+    assert.match(t, /Ran\s*[\dhm ]+\s*[\dhm ]+ a day on average\s*([\dhm ]+ (more|less) than the week before|Same as the week before)/);
+    assert.equal(await page.locator(".stc .hd").count(), 0, "no big numbers on the graphs: the tiles have them");
+    assert.match(t, /Compressor 1\s*Started \d+ times, about \d+ a day, longest [\dhm ]+/);
+    await page.locator("details.strun", { hasText: "Compressor 1" }).locator("summary").click();
+    assert.equal(await page.locator("details.strun[open] .stday").count(), 7);
+    await page.locator("details.strun").first().evaluate((e) => { e.open = false; });
+    await page.locator("details.strun[open]").evaluate((e) => { e.open = false; });
     // pointing at a graph shows the time and the numbers
     if (n === "pc") {
+      await page.locator("#stT").scrollIntoViewIfNeeded();
       const b = await page.locator("#stT").boundingBox(); await page.mouse.move(b.x + b.width * 0.6, b.y + b.height * 0.4);
       await page.waitForSelector(".sttip", { state: "visible" });
       assert.match(await page.locator(".sttip").innerText(), /Room \d+\.\d°F · Outside \d+\.\d°F/);
@@ -670,10 +685,21 @@ test("Stats (Settings, History): a week of cards, a day hour by hour, 30 days; c
     const day = await page.locator("#stR .hit").nth(5).getAttribute("data-day");
     await page.locator("#stR .hit").nth(5).click();
     await page.waitForSelector("#stT .hit");
+    if (n === "pc") {   // the speed graph has numbers when you point at it
+      await page.locator("#stS").scrollIntoViewIfNeeded();
+      const b = await page.locator("#stS").boundingBox(); await page.mouse.move(b.x + b.width * 0.85, b.y + b.height * 0.5);
+      await page.waitForSelector(".sttip", { state: "visible" });
+      assert.match(await page.locator(".sttip").innerText(), /Compressor 1 (\d+%|Off)\s*Compressor 2 (\d+%|Off)/);
+    }
     t = await page.locator("#main").innerText();
     const long = new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
     assert.ok(t.includes(long), "the day's name: " + long);
-    for (const x of ["Ran", "What it was doing", "Compressor 1 speed", "Compressor 2 speed", "Set points", "Off"]) assert.ok(t.includes(x), x);
+    for (const x of ["Ran", "What it was doing", "Compressor speed", "0% is off, 100% is full speed", "Supply air (out of the unit)", "Set points", "Off", "Humidity", "Heating", "On and off times", "Didn't heat", "average speed"]) assert.ok(t.includes(x), x);
+    // each part: total, starts, longest; tap for every run
+    assert.match(t, /Compressor 1\s*Started \d+ times, longest [\dhm ]+\s*[\dhm ]+/);
+    await page.locator("details.strun", { hasText: "Compressor 1" }).locator("summary").click();
+    const runs = await page.locator("details.strun[open] .stlist div").allInnerTexts();
+    assert.ok(runs.length > 1 && runs.every((x) => /^\d{1,2}:\d\d [AP]M to \d{1,2}:\d\d [AP]M\s+[\dhm ]+$/.test(x.trim())), runs.join(" | "));
     assert.equal(await page.locator('[data-strange="day"].on').count(), 1);
     await page.screenshot({ path: path.join(SHOTS, `hvac-stats-day-${n}.png`), fullPage: true });
     // the day before, and no going past today
@@ -683,6 +709,33 @@ test("Stats (Settings, History): a week of cards, a day hour by hour, 30 days; c
     await page.click('[data-strange="month"]'); await page.waitForSelector("#stR");
     assert.equal(await page.locator("#stR .hit").count(), 30);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), w);
+    // custom: 90 days to start, ‹ moves back the same length, From and To pick any days
+    await page.click('[data-strange="custom"]'); await page.waitForSelector("#stR");
+    assert.equal(await page.locator("#stR .hit").count(), 90);
+    assert.ok(asked.at(-1).includes("range=custom"), asked.at(-1));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), w);
+    const f10 = new Date(Date.parse(day + "T12:00:00Z") - 9 * 864e5).toISOString().slice(0, 10);
+    await page.fill("#stfrom", f10); await page.locator("#stfrom").dispatchEvent("change"); await page.waitForSelector("#stR");
+    await page.fill("#stto", day); await page.locator("#stto").dispatchEvent("change"); await page.waitForSelector("#stR");
+    assert.ok(asked.at(-1).includes(`range=custom&date=${day}&from=${f10}`), asked.at(-1));
+    assert.equal(await page.locator("#stR .hit").count(), 10);
+    assert.match(await page.locator("#main").innerText(), /than the 10 days before|Same as the 10 days before/);
+    await page.click('[data-stday="-1"]'); await page.waitForFunction(() => /No readings for these days|Ran/.test(document.querySelector("#main").innerText) && !/Loading/.test(document.querySelector("#main").innerText));
+    const back = new URL("http://x/" + asked.at(-1)).searchParams.get("date");
+    assert.equal((Date.parse(day) - Date.parse(back)) / 864e5, 10, asked.at(-1));
+    assert.ok(asked.at(-1).includes("&from=" + new Date(Date.parse(back + "T12:00:00Z") - 9 * 864e5).toISOString().slice(0, 10)), asked.at(-1));
+    assert.match(await page.locator("#main").innerText(), /No readings for these days|Ran/);
+    await page.click('[data-strange="week"]'); await page.waitForSelector("#stdate");
+    await page.fill("#stdate", day); await page.locator("#stdate").dispatchEvent("change"); await page.waitForSelector("#stR");
+    assert.ok(asked.at(-1).includes("range=week&date=" + day), asked.at(-1));
+    await page.selectOption("#stcmpsel", "pick"); await page.waitForSelector("#stcmp");
+    const before = new Date(Date.parse(day + "T12:00:00Z") - 7 * 864e5).toISOString().slice(0, 10);
+    await page.fill("#stcmp", before); await page.locator("#stcmp").dispatchEvent("change"); await page.waitForSelector("#stR");
+    assert.ok(asked.at(-1).includes("&cmp=" + before), asked.at(-1));
+    const pd = (x) => new Date(x + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    assert.ok((await page.locator("#main").innerText()).includes(`${pd(new Date(Date.parse(before + "T12:00:00Z") - 6 * 864e5).toISOString().slice(0, 10))} to ${pd(before)}`));
+    await page.fill("#stcmp", "2025-12-20"); await page.locator("#stcmp").dispatchEvent("change"); await page.waitForSelector("#stR");
+    assert.match(await page.locator("#main").innerText(), /No readings to compare with for those days/);
     assert.deepEqual(errors, []);
     await page.close();
   }

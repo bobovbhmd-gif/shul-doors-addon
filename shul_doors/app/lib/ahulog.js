@@ -1,10 +1,12 @@
 "use strict";
 // The air handler readings log (read only). Every few minutes Shul Manager reads every value the
-// unit shares and keeps what changed, one file per day, 30 days. The log, the ranges and
+// unit shares and keeps what changed, one file per day, a year (days older than 35 are compressed). The log, the ranges and
 // "mark now, change one thing on the unit's own screen, see what moved" are how each value gets
 // its name. Nothing here ever writes to the unit.
 const fs = require("fs");
 const path = require("path");
+const zlib = require("zlib");
+const ZIP_AFTER = 35;   // days: older day files are kept compressed (.jsonl.gz), about a tenth of the size
 
 // names confirmed against the unit's own screens (see the handover notes)
 const KNOWN = {
@@ -31,7 +33,7 @@ for (let i = 0; i < 16; i++) { KNOWN["h" + (216 + i * 3)] = `On/off time ${i + 1
 
 const nyDay = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
 
-function createAhuLog({ ahu, dir, keepDays = 30, log = () => {}, labels = () => ({}) }) {
+function createAhuLog({ ahu, dir, keepDays = 366, log = () => {}, labels = () => ({}) }) {
   fs.mkdirSync(dir, { recursive: true });
   const f = (n) => path.join(dir, n);
   const rd = (n, d) => { try { return JSON.parse(fs.readFileSync(f(n), "utf8")); } catch { return d; } };
@@ -63,9 +65,13 @@ function createAhuLog({ ahu, dir, keepDays = 30, log = () => {}, labels = () => 
       else if (any) fs.appendFileSync(f(file), JSON.stringify({ t, ...ch }) + "\n");
       if (fresh) fullDay = day;
       last = snap; wr("last.json", last); wr("stats.json", stats); lastErr = "";
-      // keep 30 days
-      const cut = nyDay(t - keepDays * 864e5);
-      for (const n of fs.readdirSync(dir)) if (/^\d{4}-\d{2}-\d{2}\.jsonl$/.test(n) && n.slice(0, 10) < cut) fs.unlinkSync(f(n));
+      // keep a year; compress the days older than 35
+      const cut = nyDay(t - keepDays * 864e5), zcut = nyDay(t - ZIP_AFTER * 864e5);
+      for (const n of fs.readdirSync(dir)) {
+        if (!/^\d{4}-\d{2}-\d{2}\.jsonl(\.gz)?$/.test(n)) continue;
+        if (n.slice(0, 10) < cut) { fs.unlinkSync(f(n)); continue; }
+        if (n.endsWith(".jsonl") && n.slice(0, 10) < zcut) { fs.writeFileSync(f(n + ".gz"), zlib.gzipSync(fs.readFileSync(f(n)))); fs.unlinkSync(f(n)); }
+      }
       return snap;
     } catch (e) { lastErr = e.message; log("warn", "air handler log: " + e.message); return null; }
     finally { busy = false; }

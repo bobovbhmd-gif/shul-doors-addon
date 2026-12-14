@@ -22,6 +22,7 @@ header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg
 .back{color:var(--accent);text-decoration:none;font-weight:500;white-space:nowrap;padding:2px 0 6px;display:inline-flex;align-items:center}
 .back[hidden]{display:none}
 .trow h1{font-size:22px;margin:0;flex:1;letter-spacing:-.01em;white-space:nowrap}
+.powered{font-size:12px;color:var(--muted);margin:1px 0 0;letter-spacing:.01em}.powered b{font-weight:600;color:var(--fg)}
 .who{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
 .units{display:flex;gap:8px;margin-top:8px;overflow-x:auto;scrollbar-width:none}
 .units::-webkit-scrollbar{display:none}
@@ -260,6 +261,12 @@ html.embed main{order:2;max-width:none;width:100%;margin:0;padding:12px 0 8px}
 .stpg{display:flex;align-items:center;justify-content:space-between;margin:2px 0 8px;font-weight:600;font-size:15px}
 .stpg button{border:0;background:none;color:var(--accent);font-size:26px;line-height:1;padding:4px 12px;min-height:40px;cursor:pointer}
 .stpg button:disabled{opacity:.25;cursor:default}
+.stpg label{position:relative;cursor:pointer;text-align:center;padding:4px 8px;border-radius:8px}.stpg label small{display:block;font-weight:500;font-size:12px;color:var(--accent)}
+.stpg label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0}
+.strng{display:flex;gap:8px;flex:1;justify-content:center}.stpg .strng label{display:flex;flex-direction:column;font-size:12px;font-weight:500;color:var(--muted);padding:0;cursor:default;text-align:left}
+.stpg .strng input{position:static;opacity:1;width:auto;height:auto;font:inherit;font-size:14px;font-weight:600;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 6px;min-height:34px;cursor:pointer}
+.stcmpbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 4px 10px;font-size:14px;color:var(--muted)}
+.stcmpbar select,.stcmpbar input{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:36px}
 .stc{padding:16px;margin-bottom:12px}
 .stc .lab{font-size:13px;color:var(--muted);font-weight:500}
 .stc .hd{font-size:28px;font-weight:650;letter-spacing:-.01em;line-height:1.2;margin-bottom:6px}
@@ -273,13 +280,22 @@ html.embed main{order:2;max-width:none;width:100%;margin:0;padding:12px 0 8px}
 .stlane{font-size:12.5px;color:var(--muted);margin:10px 0 4px}
 .sttiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
 .sttiles .tile .d{font-size:12.5px;color:var(--muted);margin-top:2px}
+.stdot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:0}
+.stc .strun{margin:0 -16px}.stc .strun:last-child{margin-bottom:-16px}
+details.strun>summary{list-style:none;cursor:pointer}details.strun>summary::-webkit-details-marker{display:none}
+details.strun[open]>summary .chev{transform:rotate(45deg)}
+.stlist{padding:0 16px 8px 34px;font-size:14px;font-variant-numeric:tabular-nums}
+.stlist div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line);color:var(--muted)}
+.stlist div span:first-child{flex:none;white-space:nowrap}.stlist div span:last-child{text-align:right}
+.stlist div span:first-child{color:var(--fg)}.stlist .stday{cursor:pointer}
+.stwarn{color:var(--warn);font-weight:600}.stcmp{margin-top:4px}.stsub{font-size:13px;color:var(--muted);margin:2px 0 8px}
 .sttip{position:fixed;pointer-events:none;background:var(--fg);color:var(--bg);font-size:12px;line-height:1.4;border-radius:8px;padding:6px 8px;display:none;z-index:40;white-space:nowrap}
 </style>
 </head>
 <body>
 <header class="top">
   <a class="back" id="back" href="./" hidden>‹ Shul Manager</a>
-  <div class="trow"><h1>Mikva HVAC</h1><span class="who" id="who"></span></div>
+  <div class="trow"><h1>Mikva HVAC</h1><span class="who" id="who"></span></div><div class="powered" id="powered" hidden></div>
   <div class="units" id="units"></div>
 </header>
 <main id="main"><div class="sk">Loading…</div></main>
@@ -329,7 +345,7 @@ const TABS=[["now","Now"],["sch","Schedule"],["set","Settings"]];
 let TAB="now";try{const t=sessionStorage.getItem("hvtab");if(TABS.some(x=>x[0]===t))TAB=t}catch{}
 function frame(){
   $("#back").hidden=!!HV.outside;
-  $("#who").textContent=HV.name||"";
+  $("#who").textContent=HV.name||"";if(HV.company){const pw=$("#powered");pw.innerHTML=`Powered by <b>${esc(HV.company)}</b>`;pw.hidden=false}
   $("#units").innerHTML=`<button class="unit on" type="button" aria-pressed="true">${esc(HV.unit.name)}${HV.unit.tag?" · "+esc(HV.unit.tag):""}</button><button class="unit" type="button" disabled title="Not on the network yet">${esc(HV.unit2?HV.unit2.name:"Gas unit")} · ${esc(HV.unit2?HV.unit2.tag:"RTU-C1")} (not connected yet)</button>`;
   $("#tabs").innerHTML=TABS.map(([k,l])=>`<button type="button" data-tab="${k}" class="${k===TAB?"on":""}" aria-current="${k===TAB?"page":"false"}">${ICONS[k]}<span>${l}</span></button>`).join("");
 }
@@ -735,7 +751,8 @@ function chgHtml(){
 // ---------- Stats: graphs from the readings (Settings, History, Stats) ----------
 // Week and 30 days: cards (room temperature, humidity, running time, compressors). Day: one day on a
 // timeline (temperature with the set points, what the unit was doing, each compressor's speed).
-let ST={range:"week",date:null,data:null,busy:false};
+let ST={range:"week",date:null,from:null,cmp:null,data:null,busy:false};const STDAYS={day:1,week:7,month:30};
+const stSpan=()=>ST.range==="custom"?(ST.from&&ST.date?Math.round((Date.parse(ST.date)-Date.parse(ST.from))/864e5)+1:90):STDAYS[ST.range];
 const SK=["cool","heat","dry","fan"],SCOL={cool:"var(--c-cool)",heat:"var(--c-heat)",dry:"var(--c-dry)",fan:"var(--c-fan)"},SNAME={cool:"Cooling",heat:"Heating",dry:"Drying",fan:"Fan only"};
 const HKEY={cool:"cooling",heat:"heating",dry:"drying",fan:"fanOnly"};
 const stOf=s=>s===3?"cool":s===2?"heat":s===4?"dry":s===1?"fan":null;
@@ -748,7 +765,7 @@ const SW=640,SL=36,SR=10;
 let STHOV={};
 function sAxisY(y0,y1,ticks,unit,T,ph){const Y=v=>T+(1-(v-y0)/(y1-y0))*ph;return [Y,ticks.map(v=>`<line x1="${SL}" x2="${SW-SR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--c-grid)"/><text x="${SL-6}" y="${Y(v)+4}" text-anchor="end">${v}${unit}</text>`).join("")]}
 // a line chart over time; series: [{i (column in rows), color, w, end}], gaps where a reading is missing
-function sLine({id,t0,t1,series,y0,y1,ticks,unit,h=170,band,refs=[],xt}){
+function sLine({id,t0,t1,series,y0,y1,ticks,unit,h=170,band,refs=[],xt,tip}){
   const T=8,B=22,pw=SW-SL-SR,ph=h-T-B,X=t=>SL+(t-t0)/(t1-t0)*pw,rows=ST.data.rows;
   const [Y,grid]=sAxisY(y0,y1,ticks,unit,T,ph),cy=v=>Math.max(T,Math.min(T+ph,Y(v)));
   let s=`<svg viewBox="0 0 ${SW} ${h}" id="${id}" role="img">`+grid;
@@ -760,7 +777,7 @@ function sLine({id,t0,t1,series,y0,y1,ticks,unit,h=170,band,refs=[],xt}){
   for(const se of series){const d=path(se.i);if(!d)continue;s+=`<path d="${d}" fill="none" stroke="${se.color}" stroke-width="${se.w||2}" stroke-linejoin="round" stroke-linecap="round"/>`;
     if(se.end){const last=[...rows].reverse().find(r=>r[se.i]!=null);if(last)s+=`<circle cx="${X(last[0])}" cy="${cy(last[se.i])}" r="4" fill="${se.color}" stroke="var(--surface)" stroke-width="2"/>`}}
   s+=`<line class="xh" y1="${T}" y2="${T+ph}" stroke="var(--muted)" style="display:none"/><rect class="hit" x="${SL}" y="0" width="${pw}" height="${h}" fill="transparent"/></svg>`;
-  STHOV[id]={kind:"line",t0,t1,pw,series,unit};
+  STHOV[id]={kind:"line",t0,t1,pw,series,unit,tip};
   return s;
 }
 // columns, one per day: stacked (running time) or side by side (compressors)
@@ -775,7 +792,7 @@ function sCols({id,days,keys,colors,stack,h=170,ymax,ticks}){
         s+=j===vis.length-1&&bw>=8?`<path d="${top(cx-bw/2,y,bw,base)}" fill="${SCOL[k]}"/>`:`<rect x="${cx-bw/2}" y="${y}" width="${bw}" height="${base-y}" fill="${SCOL[k]}"/>`});
       if(acc>0&&!many)s+=`<text x="${cx}" y="${Yc(acc)-5}" text-anchor="middle" style="fill:var(--fg);font-weight:600">${acc.toFixed(1)}</text>`}
     else keys.forEach((k,j)=>{const v=hr[k]||0,x=cx+(j-keys.length/2)*(bw+2)+1,y=Yc(v);if(v>0.02)s+=`<path d="${top(x,y,bw,Y(0))}" fill="${colors[j]}"/>`});
-    const lab=many?(i%5===(n-1)%5?dShort(d.date):""):dWk(d.date);
+    const lab=many?(i%(n>120?30:n>40?15:5)===(n-1)%(n>120?30:n>40?15:5)?dShort(d.date):""):dWk(d.date);
     if(lab)s+=`<text x="${cx}" y="${h-5}" text-anchor="middle">${lab}</text>`;
     s+=`<rect class="hit" data-day="${d.date}" x="${cx-slot/2}" y="${T}" width="${slot}" height="${ph}" fill="transparent" style="cursor:pointer"/>`});
   STHOV[id]={kind:"cols",stack,keys};
@@ -786,71 +803,122 @@ const sLeg=items=>`<div class="stleg">${items.map(([c,n,cls])=>`<span><i class="
 function sStrip(t0,t1){const rows=ST.data.rows,w=SW-SL-SR,X=t=>(t-t0)/(t1-t0)*w;let s=`<svg viewBox="0 0 ${w} 16" preserveAspectRatio="none" style="height:16px"><rect width="${w}" height="16" rx="4" fill="var(--c-off)"/>`;
   let i=0;while(i<rows.length){const k=stOf(rows[i][5]);let j=i;while(j<rows.length&&stOf(rows[j][5])===k)j++;if(k){const x=X(rows[i][0]),x2=X(j<rows.length?rows[j][0]:Math.min(t1,rows[j-1][0]+ST.data.slot));s+=`<rect x="${x.toFixed(1)}" width="${Math.max(1,x2-x).toFixed(1)}" height="16" fill="${SCOL[k]}"/>`}i=j}
   return s+`</svg>`}
-function sSpeed(t0,t1,i){const rows=ST.data.rows,w=SW-SL-SR,X=t=>(t-t0)/(t1-t0)*w;let s=`<svg viewBox="0 0 ${w} 28" preserveAspectRatio="none" style="height:28px"><rect width="${w}" height="28" rx="4" fill="var(--c-off)"/>`,d="";
-  for(const r of rows){const v=r[i];d+=`L${X(r[0]).toFixed(1)} ${(28-Math.max(0,Math.min(100,v||0))/100*28).toFixed(1)}`}
-  if(rows.length)s+=`<path d="M${X(rows[0][0]).toFixed(1)} 28${d}L${X(rows[rows.length-1][0]).toFixed(1)} 28Z" fill="var(--c-cool)"/>`;
-  return s+`</svg>`}
 function statsHtml(){
   const D=ST.data,today=nyDate(),day=ST.range==="day";
-  let out=`<h2 style="margin-top:4px">Stats</h2><div class="stseg" role="tablist">${[["day","Day"],["week","Week"],["month","30 days"]].map(([k,l])=>`<button type="button" data-strange="${k}" class="${ST.range===k?"on":""}" aria-selected="${ST.range===k}">${l}</button>`).join("")}</div>`;
-  const date=ST.date||today,oldest=addDays(today,-29);
-  out+=day?`<div class="stpg"><button type="button" data-stday="-1" aria-label="Day before"${date<=oldest?" disabled":""}>‹</button><span>${esc(dLong(date).replace(/, \d{4}$/,""))}</span><button type="button" data-stday="1" aria-label="Day after"${date>=today?" disabled":""}>›</button></div>`
-    :`<div class="note" style="margin:0 4px 10px">${D&&D.days?esc(dShort(D.from)+" to "+dShort(D.to)):""}</div>`;
+  let out=`<h2 style="margin-top:4px">Stats</h2><div class="stseg" role="tablist">${[["day","Day"],["week","Week"],["month","30 days"],["custom","Custom"]].map(([k,l])=>`<button type="button" data-strange="${k}" class="${ST.range===k?"on":""}" aria-selected="${ST.range===k}">${l}</button>`).join("")}</div>`;
+  const date=ST.date||today,oldest=addDays(today,-365);
+  // ‹ and › move a whole day, week, 30 days or the custom length; tap the dates to pick any day (the last day shown)
+  const span=stSpan(),from=ST.range==="custom"?(ST.from||addDays(date,-(span-1))):addDays(date,-(span-1)),what=day?"Day":span===7?"Week":span+" days";
+  out+=ST.range==="custom"?`<div class="stpg"><button type="button" data-stday="-1" aria-label="${what} before"${addDays(from,-span)<oldest?" disabled":""}>‹</button>
+    <span class="strng"><label>From<input type="date" id="stfrom" value="${from}" min="${oldest}" max="${date}"></label><label>To<input type="date" id="stto" value="${date}" min="${from}" max="${today}"></label></span>
+    <button type="button" data-stday="1" aria-label="${what} after"${date>=today?" disabled":""}>›</button></div>`
+    :`<div class="stpg"><button type="button" data-stday="-1" aria-label="${what} before"${addDays(date,-span)<oldest?" disabled":""}>‹</button>
+    <label>${esc(day?dLong(date).replace(/, \d{4}$/,""):dShort(from)+" to "+dShort(date))}<small>Pick a date</small><input type="date" id="stdate" value="${date}" min="${oldest}" max="${today}" aria-label="Pick a date"></label>
+    <button type="button" data-stday="1" aria-label="${what} after"${date>=today?" disabled":""}>›</button></div>`;
+  // compare with the days just before, or with days you pick
+  if(!day){const before=span===7?"The week before":`The ${span} days before`;
+    out+=`<div class="stcmpbar">Compare with <select id="stcmpsel"><option value=""${ST.cmp?"":" selected"}>${before}</option><option value="pick"${ST.cmp?" selected":""}>Days I pick</option></select>${ST.cmp?`<label>ending <input type="date" id="stcmp" value="${ST.cmp}" min="${oldest}" max="${today}"></label>`:""}</div>`}
   if(!D||ST.busy)return out+`<div class="sk">Loading…</div>`;
   if(D.error)return out+`<div class="err">${esc(D.error)}</div>`;
   const have=D.days.filter(d=>d.readings>0);
-  if(!have.length)return out+`<div class="card"><div class="row"><span class="k"><b>No readings for ${day?"this day":"these days"}</b><span>Readings are kept 30 days. They start once the unit is read.</span></span></div></div>`;
+  if(!have.length)return out+`<div class="card"><div class="row"><span class="k"><b>No readings for ${day?"this day":"these days"}</b><span>Readings are kept a year. They start once the unit is read.</span></span></div></div>`;
   STHOV={};
   const t0=dayStart(D.from),t1=dayStart(addDays(D.to,1));
-  const sum=k=>have.reduce((s,d)=>s+((d.hours||{})[k]||0),0),cov=have.reduce((s,d)=>s+(d.covered||0),0);
+  const sum=k=>have.reduce((s,d)=>s+((d.hours||{})[k]||0),0);
   const wavg=key=>{let s=0,w=0;for(const d of have){const x=d[key];if(x&&x.avg!=null){s+=x.avg*(d.covered||1);w+=d.covered||1}}return w?s/w:null};
   const lo=Math.min(...have.map(d=>d.room&&d.room.min).filter(x=>x!=null)),hi=Math.max(...have.map(d=>d.room&&d.room.max).filter(x=>x!=null));
-  const [ty0,ty1]=sRange(D.rows,[1,3,8,9],10),tticks=sTicks(ty0,ty1,10);
+  const rhs=have.map(d=>d.roomRH||{}),rlo=Math.min(...rhs.map(x=>x.min).filter(x=>x!=null)),rhi=Math.max(...rhs.map(x=>x.max).filter(x=>x!=null));
+  const [ty0,ty1]=sRange(D.rows,day?[1,3,8,9,10]:[1,3,8,9],10),tticks=sTicks(ty0,ty1,10);
+  const tile=(l,n,d,c)=>`<div class="tile"><div class="l">${l}</div><div class="n">${n}</div><div class="d">${d}</div>${c?`<div class="d stcmp">${c}</div>`:""}</div>`;
+  const PARTS=[["cool","Cooling","cooling","var(--c-cool)"],["heat","Heating","heating","var(--c-heat)"],["c1","Compressor 1","c1","var(--c-cool)"],["c2","Compressor 2","c2","var(--c-heat)"]];
+  const rhAvg=wavg("roomRH"),heat=sum("heating");
   if(day){
-    const d=have[0],h=d.hours,on=h.on;
+    const d=have[0],h=d.hours,on=h.on,st=d.starts||{},rn=d.runs||{};
     const runs=[];let from=d.startedOn?"12 AM":null;for(const x of d.onOff){if(x.on)from=fmtT(x.t);else{runs.push(`${from||"12 AM"} to ${fmtT(x.t)}`);from=null}}if(from)runs.push(`${from} to ${d.date===today?"now":"12 AM"}`);
     const xt=[0,6,12,18].map(H=>[t0+H*36e5,hClock(H)]);
-    out+=`<div class="sttiles"><div class="tile"><div class="l">Ran</div><div class="n">${hm(on)}</div><div class="d">${esc(runs.join(", ")||"Off all day")}</div></div>
-      <div class="tile"><div class="l">Room</div><div class="n">${f1(d.room.avg)}°F</div><div class="d">${f1(d.room.min)} to ${f1(d.room.max)}</div></div></div>
+    out+=`<div class="sttiles">${tile("Ran",hm(on),esc(runs.join(", ")||"Off all day"))}${tile("Room",f1(d.room.avg)+"°F",`${f1(d.room.min)} to ${f1(d.room.max)}`)}
+      ${tile("Humidity",rhAvg==null?"·":Math.round(rhAvg)+"%",rlo===Infinity?"No reading":`${Math.round(rlo)}% to ${Math.round(rhi)}%`)}${tile("Heating",h.heating>0?hm(h.heating):"Off",h.heating>0?times(st.heat):"Didn't heat")}</div>
+    <div class="card stc"><div class="lab">On and off times</div>
+      ${PARTS.map(([k,l,hk,c])=>runsHtml(l,h[hk],rn[k]||[],c,d.date===today,partExtra(k,d.speed,d.short))).join("")}</div>
     <div class="card stc"><div class="lab">Temperature</div>
-      ${sLine({id:"stT",t0,t1,series:[{i:3,color:"var(--c-out)",w:1.5},{i:1,color:"var(--c-room)",end:true}],refs:[{i:8,name:"Cools above"},{i:9,name:"Heats below",below:true}],y0:ty0,y1:ty1,ticks:tticks,unit:"°",h:190,xt})}
-      <div class="stleg"><span><i class="ln" style="background:var(--c-room)"></i>Room</span><span><i class="ln" style="background:var(--c-out)"></i>Outside</span><span><i class="dash"></i>Set points</span></div>
-      <div style="margin:4px ${SR/SW*100}% 0 ${SL/SW*100}%">
-        <div class="stlane">What it was doing</div>${sStrip(t0,t1)}
-        <div class="stlane">Compressor 1 speed</div>${sSpeed(t0,t1,6)}
-        <div class="stlane">Compressor 2 speed</div>${sSpeed(t0,t1,7)}</div>
+      ${sLine({id:"stT",t0,t1,series:[{i:3,color:"var(--c-out)",w:1.5},{i:10,color:"var(--c-cool)",w:1.5},{i:1,color:"var(--c-room)",end:true}],refs:[{i:8,name:"Cools above"},{i:9,name:"Heats below",below:true}],y0:ty0,y1:ty1,ticks:tticks,unit:"°",h:200,xt,
+        tip:r=>`Room ${f1(r[1])}°F · Supply air ${f1(r[10])}°F<br>Outside ${f1(r[3])}°F`})}
+      <div class="stleg"><span><i class="ln" style="background:var(--c-room)"></i>Room</span><span><i class="ln" style="background:var(--c-cool)"></i>Supply air (out of the unit)</span><span><i class="ln" style="background:var(--c-out)"></i>Outside</span><span><i class="dash"></i>Set points</span></div>
+      <div style="margin:4px ${SR/SW*100}% 0 ${SL/SW*100}%"><div class="stlane">What it was doing</div>${sStrip(t0,t1)}</div>
       ${sLeg(SK.map(k=>[SCOL[k],SNAME[k]+" "+hm(h[HKEY[k]])]).concat([["var(--c-off)","Off"]]))}</div>
+    <div class="card stc"><div class="lab">Compressor speed</div><div class="stsub">How hard each compressor ran: 0% is off, 100% is full speed</div>
+      ${sLine({id:"stS",t0,t1,series:[{i:6,color:"var(--c-cool)"},{i:7,color:"var(--c-heat)"}],y0:0,y1:100,ticks:[0,50,100],unit:"%",h:140,xt,
+        tip:r=>`Compressor 1 ${r[6]>0?Math.round(r[6])+"%":"Off"}<br>Compressor 2 ${r[7]>0?Math.round(r[7])+"%":"Off"}`})}
+      ${sLeg([["var(--c-cool)","Compressor 1","ln"],["var(--c-heat)","Compressor 2","ln"]])}</div>
     <div class="card stc"><div class="lab">Humidity</div>
       ${sLine({id:"stH",t0,t1,series:[{i:4,color:"var(--c-out)",w:1.5},{i:2,color:"var(--c-dry)",end:true}],y0:0,y1:100,ticks:[0,25,50,75,100],unit:"%",h:140,xt})}
       ${sLeg([["var(--c-dry)","Room","ln"],["var(--c-out)","Outside","ln"]])}</div>`;
   }else{
-    const n=D.days.length,xt=D.days.map((d,i)=>[dayStart(d.date)+12*36e5,n>10?(i%5===(n-1)%5?dShort(d.date):""):dWk(d.date)]).filter(x=>x[1]);
+    const n=D.days.length,xt=D.days.map((d,i)=>[dayStart(d.date)+12*36e5,n>10?(i%(n>120?30:n>40?15:5)===(n-1)%(n>120?30:n>40?15:5)?dShort(d.date):""):dWk(d.date)]).filter(x=>x[1]);
     const on=sum("on"),ymax=Math.max(4,Math.ceil(Math.max(...D.days.map(d=>SK.reduce((s,k)=>s+((d.hours||{})[HKEY[k]]||0),0)))/4)*4);
     const cmax=Math.max(4,Math.ceil(Math.max(...D.days.map(d=>Math.max((d.hours||{}).c1||0,(d.hours||{}).c2||0)))/4)*4);
-    const tk=m=>[0,m/2,m];
-    out+=`<div class="card stc"><div class="lab">Room temperature</div><div class="hd">${f1(wavg("room"))}°F<small>average · ${f1(lo)} to ${f1(hi)}</small></div>
+    const tk=m=>[0,m/2,m],nd=have.length,P=D.prev,than=P&&P.picked?`than ${dShort(P.from)} to ${dShort(P.to)}`:n===7?"than the week before":`than the ${n} days before`;
+    // compared with the days before: hours, degrees and humidity, in words
+    const cmpH=(a,b)=>{if(b==null)return "";const x=a-b;return Math.abs(x)<0.05?`Same as ${than.replace("than ","")}`:`${hm(Math.abs(x))} ${x>0?"more":"less"} ${than}`};
+    const cmpN=(a,b,u,up,dn)=>{if(a==null||b==null)return "";const x=Math.round((a-b)*10)/10;return Math.abs(x)<(u==="%"?1:0.1)?`Same as ${than.replace("than ","")}`:`${u==="%"?Math.round(Math.abs(x)):Math.abs(x).toFixed(1)}${u} ${x>0?up:dn} ${than}`};
+    const wspd=k=>{let a=0,w=0;for(const d of have){const s=(d.speed||{})[k],hh=(d.hours||{})[k]||0;if(s!=null&&hh){a+=s*hh;w+=hh}}return w?Math.round(a/w):null};
+    const shorts=k=>have.reduce((s,d)=>s+((d.short||{})[k]||0),0);
+    out+=`<div class="sttiles">${tile("Ran",hm(on),`${hm(on/Math.max(1,nd))} a day on average`,P?cmpH(on,P.on):"")}
+      ${tile("Room",f1(wavg("room"))+"°F",`${f1(lo)} to ${f1(hi)}`,P?cmpN(wavg("room"),P.room,"°","warmer","cooler"):"")}
+      ${tile("Humidity",rhAvg==null?"·":Math.round(rhAvg)+"%",rlo===Infinity?"No reading":`${Math.round(rlo)}% to ${Math.round(rhi)}%`,P?cmpN(rhAvg,P.roomRH,"%","higher","lower"):"")}
+      ${tile("Heating",heat>0?hm(heat):"Off",heat>0?times(have.reduce((s,d)=>s+((d.starts||{}).heat||0),0)):"Didn't heat",P&&(heat>0||P.heating>0)?cmpH(heat,P.heating):"")}</div>
+    ${!P&&ST.cmp?`<p class="note" style="margin:0 4px 10px">No readings to compare with for those days.</p>`:""}
+    <div class="card stc"><div class="lab">On and off times</div>${PARTS.map(([k,l,hk,c])=>sumRunsHtml(l,k,hk,c,D.days,partExtra(k,{[k]:wspd(k)},{[k]:shorts(k)}))).join("")}</div>
+    <div class="card stc"><div class="lab">Room temperature</div>
       ${sLine({id:"stT",t0,t1,series:[{i:3,color:"var(--c-out)",w:1.5},{i:1,color:"var(--c-room)",end:true}],y0:ty0,y1:ty1,ticks:tticks,unit:"°",band:sBand(D.rows),xt})}
       <div class="stleg"><span><i class="ln" style="background:var(--c-room)"></i>Room</span><span><i class="ln" style="background:var(--c-out)"></i>Outside</span>${sBand(D.rows)?`<span><i style="background:var(--c-band);outline:1px solid var(--line)"></i>Between the set points, ${sBand(D.rows).map(Math.round).join("° to ")}°</span>`:""}</div></div>
-    <div class="card stc"><div class="lab">Humidity</div><div class="hd">${wavg("roomRH")==null?"·":Math.round(wavg("roomRH"))+"%"}<small>room average</small></div>
+    <div class="card stc"><div class="lab">Humidity</div>
       ${sLine({id:"stH",t0,t1,series:[{i:4,color:"var(--c-out)",w:1.5},{i:2,color:"var(--c-dry)",end:true}],y0:0,y1:100,ticks:[0,25,50,75,100],unit:"%",h:140,xt})}
       ${sLeg([["var(--c-dry)","Room","ln"],["var(--c-out)","Outside","ln"]])}</div>
-    <div class="card stc"><div class="lab">Running time</div><div class="hd">${hm(on/Math.max(1,have.length))}<small>a day on average</small></div>
+    <div class="card stc"><div class="lab">Running time by day</div>
       ${sCols({id:"stR",days:D.days,keys:SK,stack:true,ymax,ticks:tk(ymax)})}
       ${sLeg(SK.map(k=>[SCOL[k],SNAME[k]+" "+hm(sum(HKEY[k]))]))}</div>
-    <div class="card stc"><div class="lab">Compressors</div><div class="hd">${hm(sum("c1")+sum("c2"))}<small>both together</small></div>
+    <div class="card stc"><div class="lab">Compressor hours by day</div>
       ${sCols({id:"stC",days:D.days,keys:["c1","c2"],colors:["var(--c-cool)","var(--c-heat)"],ymax:cmax,ticks:tk(cmax)})}
       ${sLeg([["var(--c-cool)","Compressor 1 "+hm(sum("c1"))],["var(--c-heat)","Compressor 2 "+hm(sum("c2"))]])}</div>
-    <p class="note">Tap a day to see it hour by hour. Readings are kept 30 days.</p>`;
+    <p class="note">Tap a day to see it hour by hour. Readings are kept a year.</p>`;
   }
   return out;
 }
+// a compressor's average speed while it ran, and its short runs (orange: hard on a compressor)
+function partExtra(k,speed,short){
+  if(k!=="c1"&&k!=="c2")return "";
+  const s=(speed||{})[k],n=(short||{})[k]||0;
+  return (s!=null?`, average speed ${s}%`:"")+(n?`<br><span class="stwarn">${n} ${n===1?"run":"runs"} under 5 minutes</span>`:"");
+}
 // midnight in the shul's time zone, for a day
 const tzOff=t=>{const p=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:TZ,hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(t).map(x=>[x.type,x.value]));return Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute,+p.second)-t};
+const times=n=>n?(n===1?"Started once":`Started ${n} times`):"";
+// one line per part of the unit: total time on, how many times it started, the longest run; tap for every run
+function runsHtml(name,tot,list,color,isToday,extra=""){
+  const mins=x=>Math.max(1,Math.round(((x[1]||Date.now())-x[0])/6e4)),long=list.length?Math.max(...list.map(mins)):0;
+  const head=`<span class="k"><b><i class="stdot" style="background:${color}"></i>${name}</b><span>${list.length?`${times(list.length)}, longest ${hm(long/60)}${extra}`:"Didn't run"}</span></span><span class="v">${list.length?hm(tot):""}</span>`;
+  if(!list.length)return `<div class="row strun">${head}</div>`;
+  return `<details class="strun"><summary class="row">${head}<span class="chev"></span></summary><div class="stlist">${list.map(x=>`<div><span>${fmtT(x[0])} to ${x[1]?fmtT(x[1]):isToday?"now":"midnight"}</span><span>${hm(mins(x)/60)}</span></div>`).join("")}</div></details>`;
+}
+// over several days: total time on, starts (and a day on average), the longest run; tap for each day, tap a day to open it
+function sumRunsHtml(name,k,hk,color,days,extra=""){
+  const have=days.filter(d=>d.readings>0),tot=have.reduce((s,d)=>s+((d.hours||{})[hk]||0),0),n=have.reduce((s,d)=>s+((d.starts||{})[k]||0),0);
+  const long=Math.max(0,...have.map(d=>(d.longest||{})[k]||0))/36e5;
+  const head=`<span class="k"><b><i class="stdot" style="background:${color}"></i>${name}</b><span>${n?`${times(n)}${n/Math.max(1,have.length)>=1.5?`, about ${Math.round(n/Math.max(1,have.length))} a day`:""}, longest ${hm(long)}${extra}`:"Didn't run"}</span></span><span class="v">${n?hm(tot):""}</span>`;
+  if(!n)return `<div class="row strun">${head}</div>`;
+  // over 40 days: a line a week, over 120 a line a month (tap one to open it); otherwise a line a day
+  if(days.length>40){const wk=[];if(days.length>120){const m={};for(const d of have)(m[d.date.slice(0,7)]=m[d.date.slice(0,7)]||[]).push(d);wk.push(...Object.values(m))}else for(let i=0;i<have.length;i+=7)wk.push(have.slice(i,i+7));
+    return `<details class="strun"><summary class="row">${head}<span class="chev"></span></summary><div class="stlist">${wk.map(g=>{const c=g.reduce((s,d)=>s+((d.starts||{})[k]||0),0),h=g.reduce((s,d)=>s+((d.hours||{})[hk]||0),0),lg=Math.max(0,...g.map(d=>(d.longest||{})[k]||0))/36e5,last=g[g.length-1].date;
+      return `<div class="stday" data-wk="${last}" data-from="${g[0].date}"${days.length>120?" data-month":""} role="button" tabindex="0"><span>${esc(dShort(g[0].date))} to ${esc(dShort(last))}</span><span>${c?`${hm(h)} · ${c===1?"once":c+" times"}<br><small>longest ${hm(lg)}</small>`:"Didn't run"}</span></div>`}).join("")}</div></details>`}
+  return `<details class="strun"><summary class="row">${head}<span class="chev"></span></summary><div class="stlist">${have.map(d=>{const c=(d.starts||{})[k]||0;
+    return `<div class="stday" data-day="${d.date}" role="button" tabindex="0"><span>${esc(dWk(d.date))}, ${esc(dShort(d.date))}</span><span>${c?`${hm((d.hours||{})[hk])} · ${c===1?"once":c+" times"}<br><small>longest ${hm(((d.longest||{})[k]||0)/36e5)}</small>`:"Didn't run"}</span></div>`}).join("")}</div></details>`;
+}
 const dayStart=d=>{const g=Date.parse(d+"T00:00:00Z");return g-tzOff(g+12*36e5)};
 function sRange(rows,cols,step){let lo=Infinity,hi=-Infinity;for(const r of rows)for(const c of cols){const v=r[c];if(v==null)continue;if(v<lo)lo=v;if(v>hi)hi=v}if(lo===Infinity)return [40,80];return [Math.floor((lo-1)/step)*step,Math.ceil((hi+1)/step)*step]}
 function sTicks(a,b,step){const t=[];const st=(b-a)/step>6?step*2:step;for(let v=a;v<=b+1e-9;v+=st)t.push(v);return t}
 function sBand(rows){const last=[...rows].reverse().find(r=>r[8]!=null&&r[9]!=null);return last?[last[9],last[8]]:null}
-async function loadStats(){ST.busy=!ST.data;const q=`api/ahu/stats?range=${ST.range}${ST.date?"&date="+ST.date:""}`;const r=await api(q);if(!r.days&&!r.error)r.error="Couldn't load the stats.";ST.data=r;ST.busy=false}
+async function loadStats(){ST.busy=!ST.data;const q=`api/ahu/stats?range=${ST.range}${ST.date?"&date="+ST.date:""}${ST.range==="custom"&&ST.from?"&from="+ST.from:""}${ST.cmp&&ST.range!=="day"?"&cmp="+ST.cmp:""}`;const r=await api(q);if(!r.days&&!r.error)r.error="Couldn't load the stats.";ST.data=r;ST.busy=false}
 // hover: the time and the values under the pointer
 const stTip=()=>{let el=$(".sttip");if(!el){el=document.createElement("div");el.className="sttip";document.body.appendChild(el)}return el};
 document.addEventListener("pointermove",ev=>{
@@ -861,9 +929,9 @@ document.addEventListener("pointermove",ev=>{
   if(H.kind==="line"){const t=H.t0+(sx-SL)/H.pw*(H.t1-H.t0),rows=ST.data.rows;let best=null;for(const r of rows)if(!best||Math.abs(r[0]-t)<Math.abs(best[0]-t))best=r;
     if(!best||Math.abs(best[0]-t)>ST.data.slot*2){tip.style.display="none";return}
     const xh=svg.querySelector(".xh"),x=SL+(best[0]-H.t0)/(H.t1-H.t0)*H.pw;xh.setAttribute("x1",x);xh.setAttribute("x2",x);xh.style.display="";
-    const k=stOf(best[5]);html=`${ST.range==="day"?"":esc(dWk(nyDate(best[0])))+" "}${fmtT(best[0])}<br>`+(H.unit==="%"?`Room ${best[2]==null?"·":Math.round(best[2])+"%"} · Outside ${best[4]==null?"·":Math.round(best[4])+"%"}`:`Room ${f1(best[1])}°F · Outside ${f1(best[3])}°F`)+`<br>${k?SNAME[k]:"Off"}`}
+    const k=stOf(best[5]);html=`${ST.range==="day"?"":esc(dWk(nyDate(best[0])))+" "}${fmtT(best[0])}<br>`+(H.tip?H.tip(best):H.unit==="%"?`Room ${best[2]==null?"·":Math.round(best[2])+"%"} · Outside ${best[4]==null?"·":Math.round(best[4])+"%"}`:`Room ${f1(best[1])}°F · Outside ${f1(best[3])}°F`)+`<br>${k?SNAME[k]:"Off"}`}
   else{const d=ST.data.days.find(x=>x.date===ev.target.dataset.day);if(!d){tip.style.display="none";return}const h=d.hours||{};
-    html=`${esc(dLong(d.date).replace(/, \d{4}$/,""))}<br>`+(H.stack?SK.map(k=>`${SNAME[k]} ${hm(h[HKEY[k]])}`).join("<br>"):`Compressor 1 ${hm(h.c1)}<br>Compressor 2 ${hm(h.c2)}`)}
+    html=`${esc(dLong(d.date).replace(/, \d{4}$/,""))}<br>`+(H.stack?SK.map(k=>`${SNAME[k]} ${hm(h[HKEY[k]])}`).join("<br>"):`Compressor 1 ${hm(h.c1)}${(d.starts||{}).c1?", "+times(d.starts.c1).toLowerCase():""}<br>Compressor 2 ${hm(h.c2)}${(d.starts||{}).c2?", "+times(d.starts.c2).toLowerCase():""}`)}
   tip.innerHTML=html;tip.style.display="block";tip.style.left=Math.max(8,Math.min(ev.clientX+12,innerWidth-tip.offsetWidth-8))+"px";tip.style.top=Math.max(8,ev.clientY-tip.offsetHeight-12)+"px";
 });
 document.addEventListener("pointerleave",()=>{const t=$(".sttip");if(t)t.style.display="none"},true);
@@ -871,11 +939,11 @@ document.addEventListener("pointerleave",()=>{const t=$(".sttip");if(t)t.style.d
 let RF=addDays(nyDate(),-6),RT=nyDate(),REP=null,REPBUSY=false;
 function repHtml(){
   const head=`<h2 class="noprint">Air handler report</h2><div class="card noprint">
-    <div class="dates"><label>From<input type="date" id="rf" value="${RF}" max="${nyDate()}"></label><label>To<input type="date" id="rt" value="${RT}" max="${nyDate()}"></label></div>
-    <div class="quick">${[["Today",0],["Last 7 days",6],["Last 30 days",29]].map(([l,n])=>`<button type="button" data-q="${n}">${l}</button>`).join("")}</div>
+    <div class="dates"><label>From<input type="date" id="rf" value="${RF}" min="${addDays(nyDate(),-365)}" max="${nyDate()}"></label><label>To<input type="date" id="rt" value="${RT}" max="${nyDate()}"></label></div>
+    <div class="quick">${[["Today",0],["Last 7 days",6],["Last 30 days",29],["Last 90 days",89],["Last year",364]].map(([l,n])=>`<button type="button" data-q="${n}">${l}</button>`).join("")}</div>
     <div class="rbtns"><button class="btn pri" type="button" data-mkrep${REPBUSY?" disabled":""}>${REPBUSY?"Making the report…":"Show the report"}</button>
     <a class="btn" style="text-align:center;text-decoration:none;color:inherit" href="api/ahu/report.csv?from=${RF}&to=${RT}" download>Download as a spreadsheet</a></div></div>
-    <p class="note noprint">Readings are kept 30 days. The spreadsheet has a row every 15 minutes, the compressors, and the changes.</p>`;
+    <p class="note noprint">Readings are kept a year. Pick any days in it. The spreadsheet has a row every 15 minutes (every hour for more than 31 days), the compressors, and the changes.</p>`;
   return head+(REP?`<div id="rep">${REP.error?`<div class="err">${esc(REP.error)}</div>`:reportHtml(REP)}</div>`:"");
 }
 function hrs(h){if(h==null)return "·";const m=Math.round(h*60);return m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+m%60+" min":"")}
@@ -911,7 +979,7 @@ function reportHtml(r){
     <div class="noprint" style="margin-top:12px"><button class="btn" type="button" data-print>Print or save as PDF</button></div></div>
     <h2 style="margin:6px 14px 4px">Each day</h2>${sum||`<div class="dsum">No readings in these days.</div>`}</div>
     ${chg}
-    <div class="card rsec" style="margin-top:14px"><div class="rhead"><h3 style="font-size:17px">Readings every 15 minutes</h3><div class="m">Temperatures in °F, pressures in psi. Tap a day to open it.</div></div>${rows||`<div class="dsum">No readings.</div>`}</div>`;
+    <div class="card rsec" style="margin-top:14px"><div class="rhead"><h3 style="font-size:17px">Readings every ${r.slot>=36e5?"hour":"15 minutes"}</h3><div class="m">Temperatures in °F, pressures in psi. Tap a day to open it.</div></div>${rows||`<div class="dsum">No readings.</div>`}</div>`;
 }
 // ---------- Week plan: the coming 7 days by the Jewish calendar and candle lighting ----------
 // The shul sets every time; nothing is built in. Off: not used. Show only: shows what it would write.
@@ -1160,9 +1228,10 @@ document.addEventListener("click",async ev=>{
   if(t.closest("[data-refresh]")){NOW=null;render();refresh();return}
   const sb=t.closest("[data-sub]");if(sb){VIEW=sb.dataset.sub;if(VIEW==="values")VALS=null;render();refresh();window.scrollTo(0,0);return}
   if(t.closest("[data-back]")){VIEW=VIEW==="rep"?"hist":"";render();refresh();window.scrollTo(0,0);return}
-  const sr=t.closest("[data-strange]");if(sr){ST.range=sr.dataset.strange;if(ST.range!=="day")ST.date=null;ST.data=null;render();await loadStats();render();return}
-  const sd=t.closest("[data-stday]");if(sd){const today=nyDate();ST.date=addDays(ST.date||today,+sd.dataset.stday);if(ST.date>today)ST.date=today;ST.data=null;render();await loadStats();render();return}
-  const sday=t.closest(".stc .hit[data-day]");if(sday){ST.range="day";ST.date=sday.dataset.day;ST.data=null;const tp=$(".sttip");if(tp)tp.style.display="none";render();window.scrollTo(0,0);await loadStats();render();return}
+  const sr=t.closest("[data-strange]");if(sr){ST.range=sr.dataset.strange;ST.cmp=null;ST.data=null;render();await loadStats();render();return}
+  const sd=t.closest("[data-stday]");if(sd){const today=nyDate(),n=stSpan();if(ST.range==="custom"&&!ST.from){ST.date=ST.date||today;ST.from=addDays(ST.date,-(n-1))}ST.date=addDays(ST.date||today,+sd.dataset.stday*n);if(ST.from)ST.from=addDays(ST.from,+sd.dataset.stday*n);if(ST.date>today){if(ST.from)ST.from=addDays(today,-(n-1));ST.date=today}ST.data=null;render();await loadStats();render();return}
+  const swk=t.closest(".stc .stday[data-wk]");if(swk){const f=swk.dataset.from;if(f&&swk.dataset.month){ST.range="custom";ST.from=f}else ST.range="week";ST.date=swk.dataset.wk;ST.cmp=null;ST.data=null;render();window.scrollTo(0,0);await loadStats();render();return}
+  const sday=t.closest(".stc .hit[data-day], .stc .stday[data-day]");if(sday){ST.range="day";ST.date=sday.dataset.day;ST.data=null;const tp=$(".sttip");if(tp)tp.style.display="none";render();window.scrollTo(0,0);await loadStats();render();return}
   if(t.closest("[data-ckset]")){if(CKBUSY)return;if(!confirm("Set the air handler's clock to the real time now? Watch the unit's own screen to see the clock change."))return;
     CKBUSY=true;render();const r=await api("api/ahu/clock",{});CKBUSY=false;toast(r.ok?"The unit's clock is set. Check its own screen too.":(r.error||"Couldn't set the clock."));await loadNow();render();return}
   if(t.closest("[data-vmark]")){const r=await api("api/ahu/mark",{});if(!r.ok){toast(r.error||"Couldn't mark.");return}VALS=await api("api/ahu/values");VF="mark";render();toast("Marked. Now change one thing on the unit's own screen.");return}
@@ -1201,7 +1270,14 @@ document.addEventListener("input",ev=>{
   if(t.id==="rt"){RT=t.value;return}
 });
 document.addEventListener("change",async ev=>{const t=ev.target;
-  if(t.matches("[data-ckauto]")){const on=t.checked,r=await api("api/ahu/clockauto",{on});if(!r.ok){t.checked=!on;toast(r.error||"Didn't save.");return}toast(on?"The unit's clock will be set right by itself.":"The automatic clock fix is off.");await loadNow();render();return}if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render();if(t.matches("[data-vf]")){VF=t.value;render()}if(t.matches("[data-bza]")&&BED){BED.za=t.value;bsheet()}if(t.matches("[data-bzba]")&&BED){BED.zo=Math.abs(BED.zo)*(+t.value)}});
+  if(t.id==="stdate"||t.id==="stcmp"||t.id==="stcmpsel"||t.id==="stfrom"||t.id==="stto"){const today=nyDate();
+    if(t.id==="stdate"){if(!t.value)return;ST.date=t.value>today?today:t.value}
+    else if(t.id==="stfrom"||t.id==="stto"){const f=$("#stfrom").value,to=$("#stto").value;if(!f||!to)return;
+      let a=f,b=to>today?today:to;if(a>b)[a,b]=[b,a];if((Date.parse(b)-Date.parse(a))/864e5>365)a=addDays(b,-365);ST.from=a;ST.date=b}
+    else if(t.id==="stcmp"){if(!t.value)return;ST.cmp=t.value}
+    else ST.cmp=t.value==="pick"?addDays(addDays(ST.date||today,-(stSpan()-1)),-1):null;
+    ST.data=null;render();await loadStats();render();return}
+  if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render();if(t.matches("[data-vf]")){VF=t.value;render()}if(t.matches("[data-bza]")&&BED){BED.za=t.value;bsheet()}if(t.matches("[data-bzba]")&&BED){BED.zo=Math.abs(BED.zo)*(+t.value)}});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ED){ED=null;sheet()}if(ev.key==="Escape"&&BED){BED=null;bsheet()}});
 frame();render();refresh();
 setInterval(()=>{if(onScreen()&&(TAB==="now"||(TAB==="set"&&VIEW==="comp"))&&!ED)refresh()},30000);
