@@ -116,6 +116,7 @@ const BUGS = [
   ["lib/ahureport.js", "if (r && r.t <= s && s - r.t <= FRESH)", "if (r && r.t <= s)", "the report fills 15 minute rows from old readings"],
   ["lib/ahureport.js", "const RANGES = { day: { days: 1, slot: 5 * 60e3 }", "const RANGES = { day: { days: 1, slot: 15 * 60e3 }", "Stats shows a day in 15 minute steps"],
   ["lib/ahureport.js", "if (date > today) date = today;", "", "Stats lets a day after today be picked"],
+  ["lib/ahureport.js", "else if (!on && st != null) { out.push([st, r.t]); st = null; }", "else if (!on && st != null) { out.push([st, r.t]); }", "Stats counts one long run instead of each start"],
   ["public/hvac.html", "const t0=dayStart(D.from),t1=dayStart(addDays(D.to,1));", "const t0=dayStart(D.from),t1=dayStart(D.to);", "Stats squeezes the graphs, losing the last day"],
   ["public/hvac.html", "clockLine(NOW)+(HV.sched?clockTools(NOW):\"\")", "clockLine(NOW)+clockTools(NOW)", "contractors get the clock buttons"],
   ["lib/cfaccess.js", "if (!auds.includes(tag)) throw", "if (false) throw", "a sign-in for another Cloudflare page lets the contractor in"],

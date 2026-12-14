@@ -673,7 +673,12 @@ test("Stats (Settings, History): a week of cards, a day hour by hour, 30 days; c
     t = await page.locator("#main").innerText();
     const long = new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
     assert.ok(t.includes(long), "the day's name: " + long);
-    for (const x of ["Ran", "What it was doing", "Compressor 1 speed", "Compressor 2 speed", "Set points", "Off"]) assert.ok(t.includes(x), x);
+    for (const x of ["Ran", "What it was doing", "Compressor 1 speed", "Compressor 2 speed", "Set points", "Off", "Humidity", "Heating", "On and off times", "Didn't heat"]) assert.ok(t.includes(x), x);
+    // each part: total, starts, longest; tap for every run
+    assert.match(t, /Compressor 1\s*Started \d+ times, longest [\dhm ]+\s*[\dhm ]+/);
+    await page.locator("details.strun", { hasText: "Compressor 1" }).locator("summary").click();
+    const runs = await page.locator("details.strun[open] .stlist div").allInnerTexts();
+    assert.ok(runs.length > 1 && runs.every((x) => /^\d{1,2}:\d\d [AP]M to \d{1,2}:\d\d [AP]M\s+[\dhm ]+$/.test(x.trim())), runs.join(" | "));
     assert.equal(await page.locator('[data-strange="day"].on').count(), 1);
     await page.screenshot({ path: path.join(SHOTS, `hvac-stats-day-${n}.png`), fullPage: true });
     // the day before, and no going past today

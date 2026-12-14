@@ -248,6 +248,16 @@ test("Stats: a day every 5 minutes, a week every 15, 30 days every hour, each da
   const mo = buildStats({ dir: d, range: "month", now });
   assert.deepEqual([mo.from, mo.days.length, mo.slot], ["2026-11-14", 30, 60 * 60e3]);
   assert.ok(mo.rows.length < 30 * 24 + 1);
+  // each run of the compressors, cooling and heating: start and stop, counted; only a day carries the list
+  const d10 = buildStats({ dir: d, range: "day", date: "2026-12-10", now }).days[0];
+  for (const k of ["cool", "heat", "c1", "c2"]) {
+    assert.equal(d10.starts[k], d10.runs[k].length, k);
+    for (const [a, b] of d10.runs[k]) assert.ok(b === null || b > a, k);
+  }
+  assert.ok(d10.starts.c1 > 1, "compressor 1 starts more than once a day");
+  const mins = d10.runs.c1.reduce((s, [a, b]) => s + (b - a), 0) / 36e5;
+  assert.ok(Math.abs(mins - d10.hours.c1) <= 0.2 + d10.starts.c1 * 0.09, `runs add up to the hours: ${mins} vs ${d10.hours.c1}`);
+  assert.equal(wk.days[0].runs, undefined); assert.equal(typeof wk.days[0].starts.c1, "number");
   // another day; a day after today is today; nothing else
   assert.equal(buildStats({ dir: d, range: "day", date: "2026-12-10", now }).rows.length, 288);
   assert.equal(buildStats({ dir: d, range: "day", date: "2027-01-01", now }).to, "2026-12-13");

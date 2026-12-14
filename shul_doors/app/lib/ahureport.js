@@ -66,12 +66,16 @@ function buildReport({ dir, from, to, changes = [], now = Date.now(), slot = SLO
     // the unit clock: when it went more than 5 minutes off, and when it was right again
     const clock = []; let off = false;
     for (const r of rs) { const bad = r.clockOff != null && Math.abs(r.clockOff) > 5; if (bad !== off) clock.push({ t: r.t, off: bad ? r.clockOff : 0 }); off = bad; }
+    // each run: when it started and stopped (stop null: still on at the end of the readings)
+    const runsOf = (f) => { const out = []; let st = null; for (const r of rs) { const on = f(r); if (on == null) continue; if (on && st == null) st = r.t; else if (!on && st != null) { out.push([st, r.t]); st = null; } } if (st != null) out.push([st, null]); return out; };
+    const runs = { cool: runsOf((r) => (r.status == null ? null : r.status === 3)), heat: runsOf((r) => (r.status == null ? null : r.status === 2)),
+      c1: runsOf((r) => (r.c1.speed == null ? null : r.c1.speed > 0)), c2: runsOf((r) => (r.c2.speed == null ? null : r.c2.speed > 0)) };
     days.push({
       date: d, readings: rs.length, covered: hrs(() => true),
       room: stats(timed, "room"), roomRH: stats(timed, "roomRH"), outside: stats(timed, "outside"), outsideRH: stats(timed, "outsideRH"), supply: stats(timed, "supply"),
       hours: { on: hrs((r) => r.fan > 0), cooling: hrs((r) => r.status === 3), heating: hrs((r) => r.status === 2), drying: hrs((r) => r.status === 4), fanOnly: hrs((r) => r.status === 1),
         c1: hrs((r) => r.c1.speed > 0), c2: hrs((r) => r.c2.speed > 0) },
-      startedOn: rs.length ? rs[0].fan > 0 : null, onOff, clock,
+      startedOn: rs.length ? rs[0].fan > 0 : null, onOff, clock, runs,
       setpoints: rs.length ? { cool: rs[rs.length - 1].cool, heat: rs[rs.length - 1].heat } : null,
     });
     let i = 0;
@@ -120,7 +124,8 @@ function buildStats({ dir, range = "week", date, now = Date.now() }) {
   const r = buildReport({ dir, from, to: date, now, slot: R.slot });
   return {
     range, from: r.from, to: r.to, today, slot: R.slot,
-    days: r.days.map((d) => ({ date: d.date, readings: d.readings, covered: d.covered, room: d.room, roomRH: d.roomRH, outside: d.outside, hours: d.hours, startedOn: d.startedOn, onOff: d.onOff })),
+    days: r.days.map((d) => ({ date: d.date, readings: d.readings, covered: d.covered, room: d.room, roomRH: d.roomRH, outside: d.outside, hours: d.hours, startedOn: d.startedOn, onOff: d.onOff,
+      starts: Object.fromEntries(Object.entries(d.runs).map(([k, v]) => [k, v.length])), ...(range === "day" ? { runs: d.runs } : {}) })),
     rows: r.rows.map((x) => [x.t, x.room, x.roomRH, x.outside, x.outsideRH, x.status, x.c1.speed, x.c2.speed, x.cool, x.heat]),
   };
 }
