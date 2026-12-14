@@ -655,7 +655,7 @@ test("Stats (Settings, History): a week of cards, a day hour by hour, 30 days; c
     await page.click('[data-tab="set"]');
     assert.match(await page.locator('[data-sub="stats"]').innerText(), /Stats/);
     await page.click('[data-sub="stats"]');
-    await page.waitForSelector("#stR");
+    await page.waitForSelector("#main:not(.stwait) #stR");
     // the week: 4 cards, 7 days of columns, totals in the legend
     let t = await page.locator("#main").innerText();
     for (const x of ["Room temperature", "Humidity", "Running time by day", "Compressor hours by day", "a day on average", "Cooling", "Drying", "Fan only", "Compressor 1", "Between the set points, 65° to 73°"]) assert.ok(t.includes(x), x);
@@ -703,20 +703,24 @@ test("Stats (Settings, History): a week of cards, a day hour by hour, 30 days; c
     assert.equal(await page.locator('[data-strange="day"].on').count(), 1);
     await page.screenshot({ path: path.join(SHOTS, `hvac-stats-day-${n}.png`), fullPage: true });
     // the day before, and no going past today
-    await page.click('[data-stday="-1"]'); await page.waitForSelector("#stT");
+    await page.click('[data-stday="-1"]'); await page.waitForSelector("#main:not(.stwait) #stT");
     assert.ok(asked.at(-1).includes("date=" + new Date(Date.parse(day + "T12:00:00Z") - 864e5).toISOString().slice(0, 10)), asked.at(-1));
     // 30 days
-    await page.click('[data-strange="month"]'); await page.waitForSelector("#stR");
+    // switching keeps the page where it was (no jump to the top)
+    await page.evaluate(() => scrollTo(0, 150)); const y0 = await page.evaluate(() => scrollY);
+    assert.ok(y0 > 100);
+    await page.locator('[data-strange="month"]').dispatchEvent("click"); await page.waitForSelector("#main:not(.stwait) #stR");
+    assert.ok(Math.abs((await page.evaluate(() => scrollY)) - y0) < 3, "stays where it was");
     assert.equal(await page.locator("#stR .hit").count(), 30);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), w);
     // custom: 90 days to start, ‹ moves back the same length, From and To pick any days
-    await page.click('[data-strange="custom"]'); await page.waitForSelector("#stR");
+    await page.click('[data-strange="custom"]'); await page.waitForSelector("#main:not(.stwait) #stR");
     assert.equal(await page.locator("#stR .hit").count(), 90);
     assert.ok(asked.at(-1).includes("range=custom"), asked.at(-1));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), w);
     const f10 = new Date(Date.parse(day + "T12:00:00Z") - 9 * 864e5).toISOString().slice(0, 10);
-    await page.fill("#stfrom", f10); await page.locator("#stfrom").dispatchEvent("change"); await page.waitForSelector("#stR");
-    await page.fill("#stto", day); await page.locator("#stto").dispatchEvent("change"); await page.waitForSelector("#stR");
+    await page.fill("#stfrom", f10); await page.locator("#stfrom").dispatchEvent("change"); await page.waitForSelector("#main:not(.stwait) #stR");
+    await page.fill("#stto", day); await page.locator("#stto").dispatchEvent("change"); await page.waitForSelector("#main:not(.stwait) #stR");
     assert.ok(asked.at(-1).includes(`range=custom&date=${day}&from=${f10}`), asked.at(-1));
     assert.equal(await page.locator("#stR .hit").count(), 10);
     assert.match(await page.locator("#main").innerText(), /than the 10 days before|Same as the 10 days before/);
@@ -725,16 +729,16 @@ test("Stats (Settings, History): a week of cards, a day hour by hour, 30 days; c
     assert.equal((Date.parse(day) - Date.parse(back)) / 864e5, 10, asked.at(-1));
     assert.ok(asked.at(-1).includes("&from=" + new Date(Date.parse(back + "T12:00:00Z") - 9 * 864e5).toISOString().slice(0, 10)), asked.at(-1));
     assert.match(await page.locator("#main").innerText(), /No readings for these days|Ran/);
-    await page.click('[data-strange="week"]'); await page.waitForSelector("#stdate");
-    await page.fill("#stdate", day); await page.locator("#stdate").dispatchEvent("change"); await page.waitForSelector("#stR");
+    await page.click('[data-strange="week"]'); await page.waitForSelector("#main:not(.stwait) #stdate");
+    await page.fill("#stdate", day); await page.locator("#stdate").dispatchEvent("change"); await page.waitForSelector("#main:not(.stwait) #stR");
     assert.ok(asked.at(-1).includes("range=week&date=" + day), asked.at(-1));
-    await page.selectOption("#stcmpsel", "pick"); await page.waitForSelector("#stcmp");
+    await page.selectOption("#stcmpsel", "pick"); await page.waitForSelector("#main:not(.stwait) #stcmp");
     const before = new Date(Date.parse(day + "T12:00:00Z") - 7 * 864e5).toISOString().slice(0, 10);
-    await page.fill("#stcmp", before); await page.locator("#stcmp").dispatchEvent("change"); await page.waitForSelector("#stR");
+    await page.fill("#stcmp", before); await page.locator("#stcmp").dispatchEvent("change"); await page.waitForSelector("#main:not(.stwait) #stR");
     assert.ok(asked.at(-1).includes("&cmp=" + before), asked.at(-1));
     const pd = (x) => new Date(x + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
     assert.ok((await page.locator("#main").innerText()).includes(`${pd(new Date(Date.parse(before + "T12:00:00Z") - 6 * 864e5).toISOString().slice(0, 10))} to ${pd(before)}`));
-    await page.fill("#stcmp", "2025-12-20"); await page.locator("#stcmp").dispatchEvent("change"); await page.waitForSelector("#stR");
+    await page.fill("#stcmp", "2025-12-20"); await page.locator("#stcmp").dispatchEvent("change"); await page.waitForSelector("#main:not(.stwait) #stR");
     assert.match(await page.locator("#main").innerText(), /No readings to compare with for those days/);
     assert.deepEqual(errors, []);
     await page.close();

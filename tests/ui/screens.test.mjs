@@ -316,3 +316,16 @@ test("Mikva, Air handler for a super admin: the full air handler page inside Shu
     await page.close();
   }
 });
+
+test("the i next to each page title explains that page, not Home's doors", async () => {
+  const page = await newPage(390, 844);
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.waitForFunction(() => typeof showTab === "function"); await page.waitForTimeout(500);
+  const wrong = [];
+  for (const t of TABS) {
+    const r = await page.evaluate((t) => { showTab(t); showHelp(); const o = { tab: CUR_TAB, title: document.querySelector("#mHpT").textContent, body: document.querySelector("#hpBody").innerText }; closeModal("mHelp"); return o; }, t);
+    if (r.tab !== "home" && (r.title === "Home" || /what is open now/.test(r.body))) wrong.push(`${t} (${r.tab}) shows Home's help`);
+  }
+  assert.deepEqual(wrong, []);
+  await page.close();
+});

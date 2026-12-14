@@ -8232,7 +8232,15 @@ const HELP={
  live:["Live","Every card and PIN at every door, as it happens."],
  reports:["Reports","How the doors are used: busiest doors, times and people.","Download to Excel or CSV."],
  people:["People","Everyone with a card or PIN in Protector.Net.","Tap a person to turn them off, give a PIN or change their access groups."],
- setup:["Settings","Doors, groups, situations, users and the system itself.","Most people never need to change anything here."]};
+ setup:["Settings","Doors, groups, situations, users and the system itself.","Most people never need to change anything here."],
+ open:["Open a door","Tap a door, then buzz it or open it for a few minutes.","Its schedule doesn't change. The door goes back to it by itself."],
+ lockdown:["Lockdown","For an emergency: every door locks and no one gets in, not even with a card or PIN.","It lasts until you end it here."],
+ parking:["Parking lot","The two parking lot entrances: who can get in, and when.","Opening the lot from here stays off until a super admin turns it on under Settings, Controllers."],
+ mikvah:["Mikva magnet","The magnet that holds the mikva door open, and its schedule.","It runs on its own, even if this box is off. Changes stay off until a super admin turns them on under Settings, Controllers."],
+ mtemp:["Mikva temperature","The water temperature in each pool, read from its thermometer.","If a pool is heating but warming up much slower than usual, Shul Manager raises an alert."],
+ mair:["Air handler","The unit that heats, cools and dries the mikva air.","Now shows the room temperature, the humidity, what the unit is doing and each compressor. Schedule shows when it runs.","Settings has the set points, every value the unit shares, Stats (graphs of past days, compared with the days before) and reports. Every change is listed, with who made it."],
+ climate:["HVAC","Heat and cooling for the shul, by area.","Schedules set when each area heats or cools. Special days change them for holidays, events and when the Rav is away."],
+ lights:["Lighting","The lights and their schedules, by area."]};
 const HOW_RULES='<p><b>The schedule</b> is every rule for weekdays, holidays, dates and the rabbi. Two of these may never run on the same door at the same time. When you save one that overlaps another, the system asks which one the door should follow. The one you pick <b>wins</b>, only on the doors they share and only on the days it runs. Tap "Shares doors with…" under a rule to see it: "Wins over …" on the one that wins and "Gives way to …" on the other.</p>       <p><b>Events</b> (wedding, kiddush, sheva brachos) take over from the schedule during their hours, then the schedule continues. <b>Situations</b> that are switched on take over the same way; one marked "beats everything" also beats events. <b>Open or lock now</b> by hand beats everything. Outside every rule, a door is on its default.</p>';
 function showHelp(){const h=HELP[CUR_TAB]||HELP.board;$("#mHpT").textContent=h[0];
   $("#hpBody").innerHTML=`<div class="glist">${h.slice(1).map(x=>`<div class="row"><div class="rt"><span style="font-size:15px;line-height:1.5;color:var(--text)">${esc(x)}</span></div></div>`).join("")}</div>

@@ -288,7 +288,8 @@ details.strun[open]>summary .chev{transform:rotate(45deg)}
 .stlist div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--line);color:var(--muted)}
 .stlist div span:first-child{flex:none;white-space:nowrap}.stlist div span:last-child{text-align:right}
 .stlist div span:first-child{color:var(--fg)}.stlist .stday{cursor:pointer}
-.stwarn{color:var(--warn);font-weight:600}.stcmp{margin-top:4px}.stsub{font-size:13px;color:var(--muted);margin:2px 0 8px}
+.stwarn{color:var(--warn);font-weight:600}
+#main.stwait .stc,#main.stwait .sttiles,#main.stwait .stcmpbar{opacity:.45;transition:opacity .15s}#main.stwait{pointer-events:none}.stcmp{margin-top:4px}.stsub{font-size:13px;color:var(--muted);margin:2px 0 8px}
 .sttip{position:fixed;pointer-events:none;background:var(--fg);color:var(--bg);font-size:12px;line-height:1.4;border-radius:8px;padding:6px 8px;display:none;z-index:40;white-space:nowrap}
 </style>
 </head>
@@ -918,6 +919,10 @@ const dayStart=d=>{const g=Date.parse(d+"T00:00:00Z");return g-tzOff(g+12*36e5)}
 function sRange(rows,cols,step){let lo=Infinity,hi=-Infinity;for(const r of rows)for(const c of cols){const v=r[c];if(v==null)continue;if(v<lo)lo=v;if(v>hi)hi=v}if(lo===Infinity)return [40,80];return [Math.floor((lo-1)/step)*step,Math.ceil((hi+1)/step)*step]}
 function sTicks(a,b,step){const t=[];const st=(b-a)/step>6?step*2:step;for(let v=a;v<=b+1e-9;v+=st)t.push(v);return t}
 function sBand(rows){const last=[...rows].reverse().find(r=>r[8]!=null&&r[9]!=null);return last?[last[9],last[8]]:null}
+// switching day, week, 30 days or dates: keep what is on screen (dimmed) until the new numbers come, so the page doesn't jump to the top
+async function stGo(){const m=$("#main");if(!ST.data||ST.data.error){ST.data=null;render();await loadStats();render();return}
+  document.querySelectorAll("[data-strange]").forEach(b=>{b.classList.toggle("on",b.dataset.strange===ST.range);b.setAttribute("aria-selected",b.dataset.strange===ST.range)});
+  m.classList.add("stwait");try{await loadStats()}finally{m.classList.remove("stwait")}const y=scrollY;render();if(Math.abs(scrollY-y)>2)scrollTo(0,y)}
 async function loadStats(){ST.busy=!ST.data;const q=`api/ahu/stats?range=${ST.range}${ST.date?"&date="+ST.date:""}${ST.range==="custom"&&ST.from?"&from="+ST.from:""}${ST.cmp&&ST.range!=="day"?"&cmp="+ST.cmp:""}`;const r=await api(q);if(!r.days&&!r.error)r.error="Couldn't load the stats.";ST.data=r;ST.busy=false}
 // hover: the time and the values under the pointer
 const stTip=()=>{let el=$(".sttip");if(!el){el=document.createElement("div");el.className="sttip";document.body.appendChild(el)}return el};
@@ -1228,8 +1233,8 @@ document.addEventListener("click",async ev=>{
   if(t.closest("[data-refresh]")){NOW=null;render();refresh();return}
   const sb=t.closest("[data-sub]");if(sb){VIEW=sb.dataset.sub;if(VIEW==="values")VALS=null;render();refresh();window.scrollTo(0,0);return}
   if(t.closest("[data-back]")){VIEW=VIEW==="rep"?"hist":"";render();refresh();window.scrollTo(0,0);return}
-  const sr=t.closest("[data-strange]");if(sr){ST.range=sr.dataset.strange;ST.cmp=null;ST.data=null;render();await loadStats();render();return}
-  const sd=t.closest("[data-stday]");if(sd){const today=nyDate(),n=stSpan();if(ST.range==="custom"&&!ST.from){ST.date=ST.date||today;ST.from=addDays(ST.date,-(n-1))}ST.date=addDays(ST.date||today,+sd.dataset.stday*n);if(ST.from)ST.from=addDays(ST.from,+sd.dataset.stday*n);if(ST.date>today){if(ST.from)ST.from=addDays(today,-(n-1));ST.date=today}ST.data=null;render();await loadStats();render();return}
+  const sr=t.closest("[data-strange]");if(sr){if(sr.dataset.strange===ST.range)return;ST.range=sr.dataset.strange;ST.cmp=null;await stGo();return}
+  const sd=t.closest("[data-stday]");if(sd){const today=nyDate(),n=stSpan();if(ST.range==="custom"&&!ST.from){ST.date=ST.date||today;ST.from=addDays(ST.date,-(n-1))}ST.date=addDays(ST.date||today,+sd.dataset.stday*n);if(ST.from)ST.from=addDays(ST.from,+sd.dataset.stday*n);if(ST.date>today){if(ST.from)ST.from=addDays(today,-(n-1));ST.date=today}await stGo();return}
   const swk=t.closest(".stc .stday[data-wk]");if(swk){const f=swk.dataset.from;if(f&&swk.dataset.month){ST.range="custom";ST.from=f}else ST.range="week";ST.date=swk.dataset.wk;ST.cmp=null;ST.data=null;render();window.scrollTo(0,0);await loadStats();render();return}
   const sday=t.closest(".stc .hit[data-day], .stc .stday[data-day]");if(sday){ST.range="day";ST.date=sday.dataset.day;ST.data=null;const tp=$(".sttip");if(tp)tp.style.display="none";render();window.scrollTo(0,0);await loadStats();render();return}
   if(t.closest("[data-ckset]")){if(CKBUSY)return;if(!confirm("Set the air handler's clock to the real time now? Watch the unit's own screen to see the clock change."))return;
@@ -1276,7 +1281,7 @@ document.addEventListener("change",async ev=>{const t=ev.target;
       let a=f,b=to>today?today:to;if(a>b)[a,b]=[b,a];if((Date.parse(b)-Date.parse(a))/864e5>365)a=addDays(b,-365);ST.from=a;ST.date=b}
     else if(t.id==="stcmp"){if(!t.value)return;ST.cmp=t.value}
     else ST.cmp=t.value==="pick"?addDays(addDays(ST.date||today,-(stSpan()-1)),-1):null;
-    ST.data=null;render();await loadStats();render();return}
+    await stGo();return}
   if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render();if(t.matches("[data-vf]")){VF=t.value;render()}if(t.matches("[data-bza]")&&BED){BED.za=t.value;bsheet()}if(t.matches("[data-bzba]")&&BED){BED.zo=Math.abs(BED.zo)*(+t.value)}});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ED){ED=null;sheet()}if(ev.key==="Escape"&&BED){BED=null;bsheet()}});
 frame();render();refresh();
