@@ -642,7 +642,7 @@ test("Stats (Settings, History): a week of cards, a day hour by hour, 30 days; c
     const asked = [];
     await page.route(`http://127.0.0.1:${port}/**`, async (rt) => {
       const u = new URL(rt.request().url());
-      if (u.pathname.endsWith("/api/ahu/stats")) { asked.push(u.search); return rt.fulfill({ json: buildStats({ dir: hist, range: u.searchParams.get("range"), date: u.searchParams.get("date") || "" }) }); }
+      if (u.pathname.endsWith("/api/ahu/stats")) { asked.push(u.search); return rt.fulfill({ json: buildStats({ dir: hist, range: u.searchParams.get("range"), date: u.searchParams.get("date") || "", cmp: u.searchParams.get("cmp") || "" }) }); }
       return rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } });
     });
     await page.goto(`http://127.0.0.1:${port}/hvac`);
@@ -656,8 +656,8 @@ test("Stats (Settings, History): a week of cards, a day hour by hour, 30 days; c
     assert.equal(await page.locator("#stR .hit").count(), 7);
     assert.equal(await page.locator("#stC .hit").count(), 7);
     // the same tiles and on and off times as a day, over the week; each day listed, and a tap opens it
-    for (const x of ["Ran", "a day on average", "Humidity", "Heating", "On and off times", "average speed", "under 5 minutes", "than last week"]) assert.ok(t.includes(x), x);
-    assert.match(t, /Ran\s*[\dhm ]+\s*[\dhm ]+ a day on average\s*([\dhm ]+ (more|less) than last week|Same as last week)/);
+    for (const x of ["Ran", "a day on average", "Humidity", "Heating", "On and off times", "average speed", "under 5 minutes", "than the week before", "Compare with"]) assert.ok(t.includes(x), x);
+    assert.match(t, /Ran\s*[\dhm ]+\s*[\dhm ]+ a day on average\s*([\dhm ]+ (more|less) than the week before|Same as the week before)/);
     assert.equal(await page.locator(".stc .hd").count(), 0, "no big numbers on the graphs: the tiles have them");
     assert.match(t, /Compressor 1\s*Started \d+ times, about \d+ a day, longest [\dhm ]+/);
     await page.locator("details.strun", { hasText: "Compressor 1" }).locator("summary").click();
@@ -703,6 +703,26 @@ test("Stats (Settings, History): a week of cards, a day hour by hour, 30 days; c
     await page.click('[data-strange="month"]'); await page.waitForSelector("#stR");
     assert.equal(await page.locator("#stR .hit").count(), 30);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), w);
+    // 90 days, ‹ moves back 90 days, a picked date, and comparing with days you pick
+    await page.click('[data-strange="quarter"]'); await page.waitForSelector("#stR");
+    assert.equal(await page.locator("#stR .hit").count(), 90);
+    assert.ok(asked.at(-1).includes("range=quarter"), asked.at(-1));
+    const end = new URL("http://x/" + asked.at(-1)).searchParams.get("date") || new Date().toISOString().slice(0, 10);
+    await page.click('[data-stday="-1"]'); await page.waitForFunction(() => /No readings for these days|Ran/.test(document.querySelector("#main").innerText) && !/Loading/.test(document.querySelector("#main").innerText));
+    const back = new URL("http://x/" + asked.at(-1)).searchParams.get("date");
+    assert.equal((Date.parse(end) - Date.parse(back)) / 864e5, 90, asked.at(-1));
+    assert.match(await page.locator("#main").innerText(), /No readings for these days/);
+    await page.click('[data-strange="week"]'); await page.waitForSelector("#stdate");
+    await page.fill("#stdate", day); await page.locator("#stdate").dispatchEvent("change"); await page.waitForSelector("#stR");
+    assert.ok(asked.at(-1).includes("range=week&date=" + day), asked.at(-1));
+    await page.selectOption("#stcmpsel", "pick"); await page.waitForSelector("#stcmp");
+    const before = new Date(Date.parse(day + "T12:00:00Z") - 7 * 864e5).toISOString().slice(0, 10);
+    await page.fill("#stcmp", before); await page.locator("#stcmp").dispatchEvent("change"); await page.waitForSelector("#stR");
+    assert.ok(asked.at(-1).includes("&cmp=" + before), asked.at(-1));
+    const pd = (x) => new Date(x + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    assert.ok((await page.locator("#main").innerText()).includes(`${pd(new Date(Date.parse(before + "T12:00:00Z") - 6 * 864e5).toISOString().slice(0, 10))} to ${pd(before)}`));
+    await page.fill("#stcmp", "2025-12-20"); await page.locator("#stcmp").dispatchEvent("change"); await page.waitForSelector("#stR");
+    assert.match(await page.locator("#main").innerText(), /No readings to compare with for those days/);
     assert.deepEqual(errors, []);
     await page.close();
   }

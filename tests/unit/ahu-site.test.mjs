@@ -266,6 +266,17 @@ test("Stats: a day every 5 minutes, a week every 15, 30 days every hour, each da
   // compared with the 7 days before; 30 days has nothing before it yet
   assert.equal(wk.prev.days, 7); assert.ok(wk.prev.on > 0 && wk.prev.room > 60 && wk.prev.starts.c1 > 0);
   assert.equal(day.prev, null); assert.equal(buildStats({ dir: d, range: "month", now }).prev, null);
+  const { addDays } = req("./lib/ahureport.js")._t;
+  assert.equal(wk.prev.from, addDays(wk.from, -7)); assert.equal(wk.prev.to, addDays(wk.from, -1)); assert.equal(wk.prev.picked, false);
+  // compare with days you pick: the week ending that day
+  const pk = buildStats({ dir: d, range: "week", cmp: addDays(wk.from, -8), now });
+  assert.equal(pk.prev.to, addDays(wk.from, -8)); assert.equal(pk.prev.from, addDays(wk.from, -14)); assert.equal(pk.prev.picked, true);
+  assert.equal(buildStats({ dir: d, range: "week", cmp: "2020-01-01", now }).prev, null, "no readings then");
+  assert.throws(() => buildStats({ dir: d, range: "week", cmp: "soon", now }));
+  // 90 days, every 3 hours; a finished day is kept, so asking again gives the same
+  const q = buildStats({ dir: d, range: "quarter", now }), q2 = buildStats({ dir: d, range: "quarter", now });
+  assert.equal(q.days.length, 90); assert.equal(q.slot, 3 * 3600e3); assert.deepEqual(q2, q);
+  assert.ok(q.days.filter((x) => x.readings).length >= 30); assert.ok(q.rows.length > 200 && q.rows.length <= 90 * 8);
   assert.equal(wk.rows[0].length, 11, "supply air too");
   // the longest run, in every range
   assert.equal(d10.longest.c1, Math.max(...d10.runs.c1.map(([a, b]) => b - a)));
@@ -273,7 +284,7 @@ test("Stats: a day every 5 minutes, a week every 15, 30 days every hour, each da
   // another day; a day after today is today; nothing else
   assert.equal(buildStats({ dir: d, range: "day", date: "2026-12-10", now }).rows.length, 288);
   assert.equal(buildStats({ dir: d, range: "day", date: "2027-01-01", now }).to, "2026-12-13");
-  assert.throws(() => buildStats({ dir: d, range: "year", now }), /day, week or month/);
+  assert.throws(() => buildStats({ dir: d, range: "year", now }), /day, week, 30 days or 90 days/);
   assert.throws(() => buildStats({ dir: d, range: "day", date: "soon", now }), /Pick a day/);
   // no readings: the days are there with nothing in them
   const empty = buildStats({ dir: tmp(), range: "week", now });

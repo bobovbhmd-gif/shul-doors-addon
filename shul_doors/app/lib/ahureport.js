@@ -13,6 +13,7 @@ const STEP = 5 * 60e3;        // a reading counts for at most 5 minutes (the log
 const SLOT = 15 * 60e3;       // the readings table: every 15 minutes
 const FRESH = 10 * 60e3;      // a 15 minute row needs a reading from the 10 minutes before it
 const MAX_DAYS = 31;
+const CACHE = new Map(), CACHE_MAX = 500;   // finished days, by folder, date and step
 const SHORT_RUN = 5 * 60e3;   // a compressor run shorter than this is a short run
 
 const addDays = (d, n) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -52,15 +53,19 @@ function stats(list, key) {
   return { min, max, avg: w ? round1(sum / w) : null };
 }
 
-function buildReport({ dir, from, to, changes = [], now = Date.now(), slot = SLOT }) {
+function buildReport({ dir, from, to, changes = [], now = Date.now(), slot = SLOT, max = MAX_DAYS }) {
   const today = time.localDate(now);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(from)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(to))) throw new Error("Pick the dates for the report.");
   if (to > today) to = today;
   if (from > to) throw new Error("The first day is after the last day.");
-  let n = 0; for (let d = from; d <= to; d = addDays(d, 1)) if (++n > MAX_DAYS) throw new Error(`Pick at most ${MAX_DAYS} days.`);
+  let n = 0; for (let d = from; d <= to; d = addDays(d, 1)) if (++n > max) throw new Error(`Pick at most ${max} days.`);
   const days = [], rows = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const start = time.localToUtc(d, 0), end = Math.min(time.localToUtc(addDays(d, 1), 0), now);
+    // a finished day never changes: keep it, so 90 days and its comparison stay quick
+    const key = `${dir}|${d}|${slot}`, done = end < now, hit = done && CACHE.get(key);
+    if (hit) { days.push(hit.day); for (const r of hit.rows) rows.push(r); continue; }
+    const rowsAt = rows.length;
     const rs = dayReadings(dir, d).filter((r) => r.t >= start && r.t < end);
     const timed = rs.map((r, i) => ({ r, dt: Math.max(0, Math.min((i + 1 < rs.length ? rs[i + 1].t : end) - r.t, STEP)) }));
     const hrs = (f) => round1(timed.reduce((s, x) => s + (f(x.r) ? x.dt : 0), 0) / 3600e3);
@@ -91,6 +96,7 @@ function buildReport({ dir, from, to, changes = [], now = Date.now(), slot = SLO
       const r = rs[i];
       if (r && r.t <= s && s - r.t <= FRESH) rows.push({ ...r, t: s });
     }
+    if (done) { CACHE.set(key, { day: days[days.length - 1], rows: rows.slice(rowsAt) }); if (CACHE.size > CACHE_MAX) CACHE.delete(CACHE.keys().next().value); }
   }
   const lo = time.localToUtc(from, 0), hi = time.localToUtc(addDays(to, 1), 0);
   return { from, to, made: now, days, rows, changes: changes.filter((c) => c.at >= lo && c.at < hi).sort((a, b) => a.at - b.at) };
@@ -127,15 +133,19 @@ function summary(days) {
   return { days: have.length, on: round1(sum((d) => d.hours.on)), heating: round1(sum((d) => d.hours.heating)), room: wavg("room"), roomRH: wavg("roomRH"),
     starts: Object.fromEntries(["cool", "heat", "c1", "c2"].map((k) => [k, sum((d) => d.runs[k].length)])) };
 }
-const RANGES = { day: { days: 1, slot: 5 * 60e3 }, week: { days: 7, slot: SLOT }, month: { days: 30, slot: 60 * 60e3 } };
-function buildStats({ dir, range = "week", date, now = Date.now() }) {
-  const R = RANGES[range]; if (!R) throw new Error("Pick day, week or month.");
+const RANGES = { day: { days: 1, slot: 5 * 60e3 }, week: { days: 7, slot: SLOT }, month: { days: 30, slot: 60 * 60e3 }, quarter: { days: 90, slot: 3 * 60 * 60e3 } };
+// date: the last day shown (today when empty). cmp: the last day of the days to compare with (the days just before when empty)
+function buildStats({ dir, range = "week", date, cmp, now = Date.now() }) {
+  const R = RANGES[range]; if (!R) throw new Error("Pick day, week, 30 days or 90 days.");
   const today = time.localDate(now);
   if (!date) date = today;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw new Error("Pick a day.");
   if (date > today) date = today;
   const from = addDays(date, -(R.days - 1));
-  const r = buildReport({ dir, from, to: date, now, slot: R.slot });
+  const r = buildReport({ dir, from, to: date, now, slot: R.slot, max: R.days });
+  if (cmp && !/^\d{4}-\d{2}-\d{2}$/.test(String(cmp))) throw new Error("Pick a day to compare with.");
+  if (cmp > today) cmp = today;
+  const pTo = cmp || addDays(r.from, -1), pFrom = addDays(pTo, -(R.days - 1));
   return {
     range, from: r.from, to: r.to, today, slot: R.slot,
     days: r.days.map((d) => ({ date: d.date, readings: d.readings, covered: d.covered, room: d.room, roomRH: d.roomRH, outside: d.outside, hours: d.hours, startedOn: d.startedOn, onOff: d.onOff,
@@ -143,7 +153,7 @@ function buildStats({ dir, range = "week", date, now = Date.now() }) {
       starts: Object.fromEntries(Object.entries(d.runs).map(([k, v]) => [k, v.length])),
       longest: Object.fromEntries(Object.entries(d.runs).map(([k, v]) => [k, v.reduce((m, [a, b]) => Math.max(m, (b == null ? Math.min(now, time.localToUtc(addDays(d.date, 1), 0)) : b) - a), 0)])), ...(range === "day" ? { runs: d.runs } : {}) })),
     rows: r.rows.map((x) => [x.t, x.room, x.roomRH, x.outside, x.outsideRH, x.status, x.c1.speed, x.c2.speed, x.cool, x.heat, x.supply]),
-    prev: range === "day" ? null : summary(buildReport({ dir, from: addDays(r.from, -R.days), to: addDays(r.from, -1), now, slot: 864e5 }).days),
+    prev: range === "day" ? null : (() => { const p = summary(buildReport({ dir, from: pFrom, to: pTo, now, slot: 864e5, max: R.days }).days); return p && { ...p, from: pFrom, to: pTo, picked: !!cmp }; })(),
   };
 }
 

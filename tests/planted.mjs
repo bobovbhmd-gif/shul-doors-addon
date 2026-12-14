@@ -120,6 +120,8 @@ const BUGS = [
   ["public/hvac.html", "const t0=dayStart(D.from),t1=dayStart(addDays(D.to,1));", "const t0=dayStart(D.from),t1=dayStart(D.to);", "Stats squeezes the graphs, losing the last day"],
   ["lib/ahulog.js", "const ZIP_AFTER = 35", "const ZIP_AFTER = 400", "The readings log never compresses old days"],
   ["lib/ahureport.js", "prev: range === \"day\"", "prev: true", "Stats compares a day with last week"],
+  ["lib/ahureport.js", "const pTo = cmp || addDays(r.from, -1)", "const pTo = addDays(r.from, -1)", "Stats ignores the days picked to compare with"],
+  ["public/hvac.html", "ST.date=addDays(ST.date||today,+sd.dataset.stday*STDAYS[ST.range]);", "ST.date=addDays(ST.date||today,+sd.dataset.stday);", "Stats ‹ moves 90 days back by one day"],
   ["public/hvac.html", "clockLine(NOW)+(HV.sched?clockTools(NOW):\"\")", "clockLine(NOW)+clockTools(NOW)", "contractors get the clock buttons"],
   ["lib/cfaccess.js", "if (!auds.includes(tag)) throw", "if (false) throw", "a sign-in for another Cloudflare page lets the contractor in"],
   ["lib/cfaccess.js", "if (!ok) throw new Error(\"Not signed in.\");", "", "a sign-in with a forged signature lets someone in"],

@@ -260,6 +260,10 @@ html.embed main{order:2;max-width:none;width:100%;margin:0;padding:12px 0 8px}
 .stpg{display:flex;align-items:center;justify-content:space-between;margin:2px 0 8px;font-weight:600;font-size:15px}
 .stpg button{border:0;background:none;color:var(--accent);font-size:26px;line-height:1;padding:4px 12px;min-height:40px;cursor:pointer}
 .stpg button:disabled{opacity:.25;cursor:default}
+.stpg label{position:relative;cursor:pointer;text-align:center;padding:4px 8px;border-radius:8px}.stpg label small{display:block;font-weight:500;font-size:12px;color:var(--accent)}
+.stpg label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0}
+.stcmpbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 4px 10px;font-size:14px;color:var(--muted)}
+.stcmpbar select,.stcmpbar input{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:36px}
 .stc{padding:16px;margin-bottom:12px}
 .stc .lab{font-size:13px;color:var(--muted);font-weight:500}
 .stc .hd{font-size:28px;font-weight:650;letter-spacing:-.01em;line-height:1.2;margin-bottom:6px}
@@ -744,7 +748,7 @@ function chgHtml(){
 // ---------- Stats: graphs from the readings (Settings, History, Stats) ----------
 // Week and 30 days: cards (room temperature, humidity, running time, compressors). Day: one day on a
 // timeline (temperature with the set points, what the unit was doing, each compressor's speed).
-let ST={range:"week",date:null,data:null,busy:false};
+let ST={range:"week",date:null,cmp:null,data:null,busy:false};const STDAYS={day:1,week:7,month:30,quarter:90};
 const SK=["cool","heat","dry","fan"],SCOL={cool:"var(--c-cool)",heat:"var(--c-heat)",dry:"var(--c-dry)",fan:"var(--c-fan)"},SNAME={cool:"Cooling",heat:"Heating",dry:"Drying",fan:"Fan only"};
 const HKEY={cool:"cooling",heat:"heating",dry:"drying",fan:"fanOnly"};
 const stOf=s=>s===3?"cool":s===2?"heat":s===4?"dry":s===1?"fan":null;
@@ -784,7 +788,7 @@ function sCols({id,days,keys,colors,stack,h=170,ymax,ticks}){
         s+=j===vis.length-1&&bw>=8?`<path d="${top(cx-bw/2,y,bw,base)}" fill="${SCOL[k]}"/>`:`<rect x="${cx-bw/2}" y="${y}" width="${bw}" height="${base-y}" fill="${SCOL[k]}"/>`});
       if(acc>0&&!many)s+=`<text x="${cx}" y="${Yc(acc)-5}" text-anchor="middle" style="fill:var(--fg);font-weight:600">${acc.toFixed(1)}</text>`}
     else keys.forEach((k,j)=>{const v=hr[k]||0,x=cx+(j-keys.length/2)*(bw+2)+1,y=Yc(v);if(v>0.02)s+=`<path d="${top(x,y,bw,Y(0))}" fill="${colors[j]}"/>`});
-    const lab=many?(i%5===(n-1)%5?dShort(d.date):""):dWk(d.date);
+    const lab=many?(i%(n>40?15:5)===(n-1)%(n>40?15:5)?dShort(d.date):""):dWk(d.date);
     if(lab)s+=`<text x="${cx}" y="${h-5}" text-anchor="middle">${lab}</text>`;
     s+=`<rect class="hit" data-day="${d.date}" x="${cx-slot/2}" y="${T}" width="${slot}" height="${ph}" fill="transparent" style="cursor:pointer"/>`});
   STHOV[id]={kind:"cols",stack,keys};
@@ -797,10 +801,16 @@ function sStrip(t0,t1){const rows=ST.data.rows,w=SW-SL-SR,X=t=>(t-t0)/(t1-t0)*w;
   return s+`</svg>`}
 function statsHtml(){
   const D=ST.data,today=nyDate(),day=ST.range==="day";
-  let out=`<h2 style="margin-top:4px">Stats</h2><div class="stseg" role="tablist">${[["day","Day"],["week","Week"],["month","30 days"]].map(([k,l])=>`<button type="button" data-strange="${k}" class="${ST.range===k?"on":""}" aria-selected="${ST.range===k}">${l}</button>`).join("")}</div>`;
+  let out=`<h2 style="margin-top:4px">Stats</h2><div class="stseg" role="tablist">${[["day","Day"],["week","Week"],["month","30 days"],["quarter","90 days"]].map(([k,l])=>`<button type="button" data-strange="${k}" class="${ST.range===k?"on":""}" aria-selected="${ST.range===k}">${l}</button>`).join("")}</div>`;
   const date=ST.date||today,oldest=addDays(today,-365);
-  out+=day?`<div class="stpg"><button type="button" data-stday="-1" aria-label="Day before"${date<=oldest?" disabled":""}>‹</button><span>${esc(dLong(date).replace(/, \d{4}$/,""))}</span><button type="button" data-stday="1" aria-label="Day after"${date>=today?" disabled":""}>›</button></div>`
-    :`<div class="note" style="margin:0 4px 10px">${D&&D.days?esc(dShort(D.from)+" to "+dShort(D.to)):""}</div>`;
+  // ‹ and › move a whole day, week, 30 or 90 days; tap the dates to pick any day (the last day shown)
+  const span=STDAYS[ST.range],from=addDays(date,-(span-1)),what=day?"Day":span===7?"Week":span+" days";
+  out+=`<div class="stpg"><button type="button" data-stday="-1" aria-label="${what} before"${addDays(date,-span)<oldest?" disabled":""}>‹</button>
+    <label>${esc(day?dLong(date).replace(/, \d{4}$/,""):dShort(from)+" to "+dShort(date))}<small>Pick a date</small><input type="date" id="stdate" value="${date}" min="${oldest}" max="${today}" aria-label="Pick a date"></label>
+    <button type="button" data-stday="1" aria-label="${what} after"${date>=today?" disabled":""}>›</button></div>`;
+  // compare with the days just before, or with days you pick
+  if(!day){const before=span===7?"The week before":`The ${span} days before`;
+    out+=`<div class="stcmpbar">Compare with <select id="stcmpsel"><option value=""${ST.cmp?"":" selected"}>${before}</option><option value="pick"${ST.cmp?" selected":""}>Days I pick</option></select>${ST.cmp?`<label>ending <input type="date" id="stcmp" value="${ST.cmp}" min="${oldest}" max="${today}"></label>`:""}</div>`}
   if(!D||ST.busy)return out+`<div class="sk">Loading…</div>`;
   if(D.error)return out+`<div class="err">${esc(D.error)}</div>`;
   const have=D.days.filter(d=>d.readings>0);
@@ -837,10 +847,10 @@ function statsHtml(){
       ${sLine({id:"stH",t0,t1,series:[{i:4,color:"var(--c-out)",w:1.5},{i:2,color:"var(--c-dry)",end:true}],y0:0,y1:100,ticks:[0,25,50,75,100],unit:"%",h:140,xt})}
       ${sLeg([["var(--c-dry)","Room","ln"],["var(--c-out)","Outside","ln"]])}</div>`;
   }else{
-    const n=D.days.length,xt=D.days.map((d,i)=>[dayStart(d.date)+12*36e5,n>10?(i%5===(n-1)%5?dShort(d.date):""):dWk(d.date)]).filter(x=>x[1]);
+    const n=D.days.length,xt=D.days.map((d,i)=>[dayStart(d.date)+12*36e5,n>10?(i%(n>40?15:5)===(n-1)%(n>40?15:5)?dShort(d.date):""):dWk(d.date)]).filter(x=>x[1]);
     const on=sum("on"),ymax=Math.max(4,Math.ceil(Math.max(...D.days.map(d=>SK.reduce((s,k)=>s+((d.hours||{})[HKEY[k]]||0),0)))/4)*4);
     const cmax=Math.max(4,Math.ceil(Math.max(...D.days.map(d=>Math.max((d.hours||{}).c1||0,(d.hours||{}).c2||0)))/4)*4);
-    const tk=m=>[0,m/2,m],nd=have.length,P=D.prev,than=ST.range==="week"?"than last week":"than the 30 days before";
+    const tk=m=>[0,m/2,m],nd=have.length,P=D.prev,than=P&&P.picked?`than ${dShort(P.from)} to ${dShort(P.to)}`:n===7?"than the week before":`than the ${n} days before`;
     // compared with the days before: hours, degrees and humidity, in words
     const cmpH=(a,b)=>{if(b==null)return "";const x=a-b;return Math.abs(x)<0.05?`Same as ${than.replace("than ","")}`:`${hm(Math.abs(x))} ${x>0?"more":"less"} ${than}`};
     const cmpN=(a,b,u,up,dn)=>{if(a==null||b==null)return "";const x=Math.round((a-b)*10)/10;return Math.abs(x)<(u==="%"?1:0.1)?`Same as ${than.replace("than ","")}`:`${u==="%"?Math.round(Math.abs(x)):Math.abs(x).toFixed(1)}${u} ${x>0?up:dn} ${than}`};
@@ -850,6 +860,7 @@ function statsHtml(){
       ${tile("Room",f1(wavg("room"))+"°F",`${f1(lo)} to ${f1(hi)}`,P?cmpN(wavg("room"),P.room,"°","warmer","cooler"):"")}
       ${tile("Humidity",rhAvg==null?"·":Math.round(rhAvg)+"%",rlo===Infinity?"No reading":`${Math.round(rlo)}% to ${Math.round(rhi)}%`,P?cmpN(rhAvg,P.roomRH,"%","higher","lower"):"")}
       ${tile("Heating",heat>0?hm(heat):"Off",heat>0?times(have.reduce((s,d)=>s+((d.starts||{}).heat||0),0)):"Didn't heat",P&&(heat>0||P.heating>0)?cmpH(heat,P.heating):"")}</div>
+    ${!P&&ST.cmp?`<p class="note" style="margin:0 4px 10px">No readings to compare with for those days.</p>`:""}
     <div class="card stc"><div class="lab">On and off times</div>${PARTS.map(([k,l,hk,c])=>sumRunsHtml(l,k,hk,c,D.days,partExtra(k,{[k]:wspd(k)},{[k]:shorts(k)}))).join("")}</div>
     <div class="card stc"><div class="lab">Room temperature</div>
       ${sLine({id:"stT",t0,t1,series:[{i:3,color:"var(--c-out)",w:1.5},{i:1,color:"var(--c-room)",end:true}],y0:ty0,y1:ty1,ticks:tticks,unit:"°",band:sBand(D.rows),xt})}
@@ -889,6 +900,10 @@ function sumRunsHtml(name,k,hk,color,days,extra=""){
   const long=Math.max(0,...have.map(d=>(d.longest||{})[k]||0))/36e5;
   const head=`<span class="k"><b><i class="stdot" style="background:${color}"></i>${name}</b><span>${n?`${times(n)}${n/Math.max(1,have.length)>=1.5?`, about ${Math.round(n/Math.max(1,have.length))} a day`:""}, longest ${hm(long)}${extra}`:"Didn't run"}</span></span><span class="v">${n?hm(tot):""}</span>`;
   if(!n)return `<div class="row strun">${head}</div>`;
+  // over 90 days: a line a week (tap one to open that week); otherwise a line a day
+  if(days.length>40){const wk=[];for(let i=0;i<have.length;i+=7)wk.push(have.slice(i,i+7));
+    return `<details class="strun"><summary class="row">${head}<span class="chev"></span></summary><div class="stlist">${wk.map(g=>{const c=g.reduce((s,d)=>s+((d.starts||{})[k]||0),0),h=g.reduce((s,d)=>s+((d.hours||{})[hk]||0),0),lg=Math.max(0,...g.map(d=>(d.longest||{})[k]||0))/36e5,last=g[g.length-1].date;
+      return `<div class="stday" data-wk="${last}" role="button" tabindex="0"><span>${esc(dShort(g[0].date))} to ${esc(dShort(last))}</span><span>${c?`${hm(h)} · ${c===1?"once":c+" times"}<br><small>longest ${hm(lg)}</small>`:"Didn't run"}</span></div>`}).join("")}</div></details>`}
   return `<details class="strun"><summary class="row">${head}<span class="chev"></span></summary><div class="stlist">${have.map(d=>{const c=(d.starts||{})[k]||0;
     return `<div class="stday" data-day="${d.date}" role="button" tabindex="0"><span>${esc(dWk(d.date))}, ${esc(dShort(d.date))}</span><span>${c?`${hm((d.hours||{})[hk])} · ${c===1?"once":c+" times"}<br><small>longest ${hm(((d.longest||{})[k]||0)/36e5)}</small>`:"Didn't run"}</span></div>`}).join("")}</div></details>`;
 }
@@ -896,7 +911,7 @@ const dayStart=d=>{const g=Date.parse(d+"T00:00:00Z");return g-tzOff(g+12*36e5)}
 function sRange(rows,cols,step){let lo=Infinity,hi=-Infinity;for(const r of rows)for(const c of cols){const v=r[c];if(v==null)continue;if(v<lo)lo=v;if(v>hi)hi=v}if(lo===Infinity)return [40,80];return [Math.floor((lo-1)/step)*step,Math.ceil((hi+1)/step)*step]}
 function sTicks(a,b,step){const t=[];const st=(b-a)/step>6?step*2:step;for(let v=a;v<=b+1e-9;v+=st)t.push(v);return t}
 function sBand(rows){const last=[...rows].reverse().find(r=>r[8]!=null&&r[9]!=null);return last?[last[9],last[8]]:null}
-async function loadStats(){ST.busy=!ST.data;const q=`api/ahu/stats?range=${ST.range}${ST.date?"&date="+ST.date:""}`;const r=await api(q);if(!r.days&&!r.error)r.error="Couldn't load the stats.";ST.data=r;ST.busy=false}
+async function loadStats(){ST.busy=!ST.data;const q=`api/ahu/stats?range=${ST.range}${ST.date?"&date="+ST.date:""}${ST.cmp&&ST.range!=="day"?"&cmp="+ST.cmp:""}`;const r=await api(q);if(!r.days&&!r.error)r.error="Couldn't load the stats.";ST.data=r;ST.busy=false}
 // hover: the time and the values under the pointer
 const stTip=()=>{let el=$(".sttip");if(!el){el=document.createElement("div");el.className="sttip";document.body.appendChild(el)}return el};
 document.addEventListener("pointermove",ev=>{
@@ -1206,8 +1221,9 @@ document.addEventListener("click",async ev=>{
   if(t.closest("[data-refresh]")){NOW=null;render();refresh();return}
   const sb=t.closest("[data-sub]");if(sb){VIEW=sb.dataset.sub;if(VIEW==="values")VALS=null;render();refresh();window.scrollTo(0,0);return}
   if(t.closest("[data-back]")){VIEW=VIEW==="rep"?"hist":"";render();refresh();window.scrollTo(0,0);return}
-  const sr=t.closest("[data-strange]");if(sr){ST.range=sr.dataset.strange;if(ST.range!=="day")ST.date=null;ST.data=null;render();await loadStats();render();return}
-  const sd=t.closest("[data-stday]");if(sd){const today=nyDate();ST.date=addDays(ST.date||today,+sd.dataset.stday);if(ST.date>today)ST.date=today;ST.data=null;render();await loadStats();render();return}
+  const sr=t.closest("[data-strange]");if(sr){ST.range=sr.dataset.strange;ST.cmp=null;ST.data=null;render();await loadStats();render();return}
+  const sd=t.closest("[data-stday]");if(sd){const today=nyDate();ST.date=addDays(ST.date||today,+sd.dataset.stday*STDAYS[ST.range]);if(ST.date>today)ST.date=today;ST.data=null;render();await loadStats();render();return}
+  const swk=t.closest(".stc .stday[data-wk]");if(swk){ST.range="week";ST.date=swk.dataset.wk;ST.cmp=null;ST.data=null;render();window.scrollTo(0,0);await loadStats();render();return}
   const sday=t.closest(".stc .hit[data-day], .stc .stday[data-day]");if(sday){ST.range="day";ST.date=sday.dataset.day;ST.data=null;const tp=$(".sttip");if(tp)tp.style.display="none";render();window.scrollTo(0,0);await loadStats();render();return}
   if(t.closest("[data-ckset]")){if(CKBUSY)return;if(!confirm("Set the air handler's clock to the real time now? Watch the unit's own screen to see the clock change."))return;
     CKBUSY=true;render();const r=await api("api/ahu/clock",{});CKBUSY=false;toast(r.ok?"The unit's clock is set. Check its own screen too.":(r.error||"Couldn't set the clock."));await loadNow();render();return}
@@ -1247,7 +1263,12 @@ document.addEventListener("input",ev=>{
   if(t.id==="rt"){RT=t.value;return}
 });
 document.addEventListener("change",async ev=>{const t=ev.target;
-  if(t.matches("[data-ckauto]")){const on=t.checked,r=await api("api/ahu/clockauto",{on});if(!r.ok){t.checked=!on;toast(r.error||"Didn't save.");return}toast(on?"The unit's clock will be set right by itself.":"The automatic clock fix is off.");await loadNow();render();return}if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render();if(t.matches("[data-vf]")){VF=t.value;render()}if(t.matches("[data-bza]")&&BED){BED.za=t.value;bsheet()}if(t.matches("[data-bzba]")&&BED){BED.zo=Math.abs(BED.zo)*(+t.value)}});
+  if(t.id==="stdate"||t.id==="stcmp"||t.id==="stcmpsel"){const today=nyDate();
+    if(t.id==="stdate"){if(!t.value)return;ST.date=t.value>today?today:t.value}
+    else if(t.id==="stcmp"){if(!t.value)return;ST.cmp=t.value}
+    else ST.cmp=t.value==="pick"?addDays(addDays(ST.date||today,-(STDAYS[ST.range]-1)),-1):null;
+    ST.data=null;render();await loadStats();render();return}
+  if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render();if(t.matches("[data-vf]")){VF=t.value;render()}if(t.matches("[data-bza]")&&BED){BED.za=t.value;bsheet()}if(t.matches("[data-bzba]")&&BED){BED.zo=Math.abs(BED.zo)*(+t.value)}});
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ED){ED=null;sheet()}if(ev.key==="Escape"&&BED){BED=null;bsheet()}});
 frame();render();refresh();
 setInterval(()=>{if(onScreen()&&(TAB==="now"||(TAB==="set"&&VIEW==="comp"))&&!ED)refresh()},30000);

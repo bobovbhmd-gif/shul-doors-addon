@@ -836,7 +836,7 @@ async function ahuShared(req, res, p, u, who) {
   }
   if (req.method === "GET" && p === "/api/ahu/warmup") return send(res, 200, ahuWarm.list(Math.min(400, Math.max(1, +u.searchParams.get("n") || 30))));
   if (req.method === "GET" && p === "/api/ahu/stats") {
-    try { return send(res, 200, buildStats({ dir: ahuLog.dir, range: u.searchParams.get("range") || "week", date: u.searchParams.get("date") || "" })); }
+    try { return send(res, 200, buildStats({ dir: ahuLog.dir, range: u.searchParams.get("range") || "week", date: u.searchParams.get("date") || "", cmp: u.searchParams.get("cmp") || "" })); }
     catch (e) { return send(res, 400, { error: e.message }); }
   }
   if (req.method === "GET" && p === "/api/ahu/changes") return send(res, 200, { list: ahuChg.list(Math.min(400, Math.max(1, +u.searchParams.get("days") || 30))) });
