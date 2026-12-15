@@ -485,7 +485,9 @@ function flowSvg(a){
   const f1=v=>v==null||isNaN(v)?"":Number(v).toFixed(1);
   const T=(x,y,t,c="v",anc="start")=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${anc}">${esc(t)}</text>`;
   // a temperature and humidity pair, centered over (or under) its sensor
-  const TV=(x,y,t,h)=>`<text x="${x}" y="${y}" text-anchor="middle"><tspan class="v">${esc(f1(t))}</tspan><tspan class="u" dx="6">°F</tspan><tspan class="v" dx="22">${esc(f1(h))}%</tspan><tspan class="u" dx="8">humidity</tspan></text>`;
+  // the room air: the temperature sits centered over its sensor, the humidity follows to its right (TV2: the pair centered, for the outside air below)
+  const TV2=(x,y,t,h)=>`<text x="${x}" y="${y}" text-anchor="middle"><tspan class="v">${esc(f1(t))}</tspan><tspan class="u" dx="6">°F</tspan><tspan class="v" dx="22">${esc(f1(h))}%</tspan><tspan class="u" dx="8">humidity</tspan></text>`;
+  const TV=(x,y,t,h)=>`<text x="${x}" y="${y}" text-anchor="middle" class="v">${esc(f1(t))}</text><text x="${x+40}" y="${y}"><tspan class="u">°F</tspan><tspan class="v" dx="22">${esc(f1(h))}%</tspan><tspan class="u" dx="8">humidity</tspan></text>`;
   // a damper: a frame with four round blades. Each blade turns with the damper: along the air when
   // fully open, across the air when shut, in between by the percent open (the air goes across a
   // standing damper, and up and down through a flat one)
@@ -522,7 +524,7 @@ function flowSvg(a){
     ${damper(565,303,123,30,true,a.raDamper||0)}${T(705,300,"Return air damper","lb")}${T(705,340,pc(a.raDamper),"vb")}
     ${T(30,326,"Outside air damper","lb")}
     ${damper(113,375,32,90,false,a.oaDamper||0)}${T(30,362,pc(a.oaDamper),"vb")}
-    ${probe(225,492,430)}${TV(225,534,a.outside,a.outsideRH)}${T(225,576,"Ambient","lb","middle")}
+    ${probe(225,492,430)}${TV2(225,534,a.outside,a.outsideRH)}${T(225,576,"Ambient","lb","middle")}
     ${probe(555,492,430)}${T(ex?596:535,534,ex?(a.wheelOut==null?"·":f1(a.wheelOut)):"0.0","v",ex?"end":"start")}${T(602,530,"°F","u")}
     <rect class="sec" x="725" y="372" width="36" height="96"/><rect class="sec" x="761" y="372" width="100" height="96"/><rect class="sec" x="861" y="372" width="40" height="96"/>
     ${probe(810,492,430)}${T(782,534,f1(a.afterCoil))}${T(870,530,"°F","u")}
