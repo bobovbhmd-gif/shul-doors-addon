@@ -670,7 +670,7 @@ function schHtml(){
   const live=liveBands();
   if(!live)return `<h2>On and off times</h2><div class="card"><div class="row"><span class="k"><b>${NOW&&!NOW.ok?esc(NOW.error||"The unit didn't answer."):"Loading…"}</b></span></div></div>`;
   const list=DRAFT||live,can=!!HV.sched&&live.every(b=>b.days),dirty=DRAFT&&!sameB(DRAFT,live);
-  return `<h2>On and off times</h2><div class="card">
+  return `<h2>On and off times</h2>${NOW&&NOW.schedEnabled===false?`<div class="warnbox schoff" style="margin-bottom:10px"><b>The schedule is turned off on the unit</b>, so it ignores these times and stays as it is. To fix it at the unit: Set, Scheduler, tap Schedule Enable (it turns green).</div>`:""}<div class="card">
     ${list.map((b,i)=>`<${can?"button":"div"} class="row"${can?` type="button" data-band="${i}"`:""}><span class="k"><b><span class="${b.on?"bon":"boff"}">${b.on?"On":"Off"}</span> at ${hmT(b.hour,b.min)}</b><span>${esc(daysText(b.days))}</span></span>${can?`<span class="chev"></span>`:""}</${can?"button":"div"}>`).join("")||`<div class="row"><span class="k"><b>No times set</b></span></div>`}
     ${can&&list.length<16?`<button class="row" type="button" data-addband><span class="k"><b style="color:var(--accent)">Add a time</b></span></button>`:""}
   </div>

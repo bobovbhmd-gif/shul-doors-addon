@@ -41,7 +41,7 @@ before(async () => {
   let unitPort, unit2Port, certPort; [port, outPort, unitPort, certPort, unit2Port] = await freePorts(5);
   unit = spawn(process.execPath, [fake, String(unitPort)]);
   await new Promise((r) => unit.stdout.once("data", r));
-  unit2 = spawn(process.execPath, [fake, String(unit2Port)]);   // the gas unit: the same kind of controller
+  unit2 = spawn(process.execPath, [fake, String(unit2Port), "schedoff"]);   // the gas unit: the same kind of controller, its Schedule Enable off (as found Dec 15)
   await new Promise((r) => unit2.stdout.once("data", r));
   // a pretend SMTP2GO: keeps what would be sent
   mailPort = (await freePorts(1))[0];
@@ -264,6 +264,7 @@ test("the unit's on and off times: a super admin changes them on a phone; the co
   await page.waitForSelector("text=On and off times");
   assert.match(await page.locator("#main").innerText(), /On at 3:00 AM\s+Every day[\s\S]*Off at 12:00 PM\s+Sun to Thu, Sat[\s\S]*Off at 7:00 PM\s+Fri/);
   assert.equal(await page.locator("[data-band]").count(), 0, "the contractor can't open a time");
+  assert.equal(await page.locator(".schoff").count(), 0, "the first unit's schedule is on: no warning");
   assert.equal(await page.locator("[data-addband]").count(), 0);
   // a super admin inside Shul Manager
   await page.unrouteAll(); await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
@@ -852,6 +853,7 @@ test("the second unit (gas unit): its own readings, read only, nothing can be wr
   assert.equal(await page.locator('.flow rect[fill="#3aa0e8"]').first().getAttribute("height"), "68", "the gas unit's coil fills too (checked on its Circuit screen Dec 15)");
   await page.click('[data-tab="sch"]'); await page.waitForSelector("text=On and off times");
   assert.equal(await page.locator("[data-band], [data-addband], [data-plan]").count(), 0, "its times are shown, not changed by hand");
+  assert.equal(await page.locator(".schoff").count(), 1, "the gas unit's Schedule Enable is off: the Schedule tab says so");
   assert.equal(await page.locator("[data-follow]").count(), 1, "the switch to follow the first unit");
   assert.equal(await page.locator("[data-ckset]").count(), 1, "a super admin can set its clock");
   await page.click('[data-tab="set"]'); await page.waitForSelector("text=You can see the settings but not change them");
