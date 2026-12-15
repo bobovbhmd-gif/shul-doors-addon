@@ -849,7 +849,7 @@ test("the second unit (gas unit): its own readings, read only, nothing can be wr
   await page.waitForSelector(".u2note"); await page.waitForSelector(".hero2");
   assert.equal(await page.locator("[data-run]").count(), 0, "no turn on for the gas unit");
   assert.equal(await page.locator(".flow .nax").count(), 0, "the gas unit has a roof exhaust: nothing grayed out");
-  assert.equal(await page.locator('.flow rect[fill="#3aa0e8"]').count(), 0, "the gas unit's coil fill waits until checked on its screen");
+  assert.equal(await page.locator('.flow rect[fill="#3aa0e8"]').first().getAttribute("height"), "68", "the gas unit's coil fills too (checked on its Circuit screen Dec 15)");
   await page.click('[data-tab="sch"]'); await page.waitForSelector("text=On and off times");
   assert.equal(await page.locator("[data-band], [data-addband], [data-plan]").count(), 0, "its times are shown, not changed by hand");
   assert.equal(await page.locator("[data-follow]").count(), 1, "the switch to follow the first unit");
