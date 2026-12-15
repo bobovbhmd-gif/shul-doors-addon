@@ -479,6 +479,12 @@ function flowSvg(a){
   // Parts this unit doesn't have (exhaust fan and damper, energy wheel, a sensor after the wheel,
   // supply pressure, airflow) read 0.0 or nothing there, as on the unit's screen.
   const run=(a.fan||0)>0;
+  // the cooling coil (blue) and the reheat coil (red) fill from the bottom like on the unit's screen:
+  // blue by how hard the compressors work (the higher Comp Demand), red by the Reheat Valve.
+  // First unit only for now; the gas unit's are added once checked on its own screen.
+  const most=k=>{const v=(a.circuits||[]).map(c=>+c[k]).filter(x=>isFinite(x));return v.length?Math.max(0,Math.min(100,Math.max(...v))):0};
+  const cool=most("demand"),heat=most("reheat");
+  const lvl=(x,p,col)=>{const w=x===725?36:40,h=Math.round(92*p/100);return `<rect x="${x+2}" y="${468-2-h}" width="${w-4}" height="${h}" fill="${col}" opacity=".85"/><rect x="${x+2}" y="374" width="${w-4}" height="92" fill="none" stroke="${col}" stroke-width="3"/>`};
   // The gas unit (unit 2) has a roof exhaust (damper, fan, exhaust air sensor), so its exhaust part
   // is not grayed out. It also has an energy wheel. Its values show "·" until their numbers on the unit are known.
   const ex=U===2;
@@ -526,7 +532,7 @@ function flowSvg(a){
     ${damper(113,375,32,90,false,a.oaDamper||0)}${T(30,362,pc(a.oaDamper),"vb")}
     ${probe(225,492,430)}${TV2(225,534,a.outside,a.outsideRH)}${T(225,576,"Ambient","lb","middle")}
     ${probe(555,492,430)}${T(ex?596:535,534,ex?(a.wheelOut==null?"·":f1(a.wheelOut)):"0.0","v",ex?"end":"start")}${T(602,530,"°F","u")}
-    <rect class="sec" x="725" y="372" width="36" height="96"/><rect class="sec" x="761" y="372" width="100" height="96"/><rect class="sec" x="861" y="372" width="40" height="96"/>
+    <rect class="sec" x="725" y="372" width="36" height="96"/><rect class="sec" x="761" y="372" width="100" height="96"/><rect class="sec" x="861" y="372" width="40" height="96"/>${ex?"":lvl(725,cool,"#3aa0e8")+lvl(861,heat,"#e5484d")}
     ${probe(810,492,430)}${T(782,534,f1(a.afterCoil))}${T(870,530,"°F","u")}
     ${T(962,352,f1(a.fan))}${T(1088,350,"0.0")}
     ${fan(985,420,52,true)}
