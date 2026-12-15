@@ -814,12 +814,28 @@ test("the second unit (gas unit): its own readings, read only, nothing can be wr
   assert.equal(r.ok, true); assert.equal(r.canRun, false); assert.equal(r.readOnly, true);
   const s = await (await inside("/api/ahu/settings?u=2", "Tester")).json();
   assert.equal(s.write, false); assert.ok(s.list.length);
-  for (const p of ["/api/ahu/setting", "/api/ahu/schedule", "/api/ahu/run", "/api/ahu/clock", "/api/ahu/setpoint", "/api/ahu/plan", "/api/ahu/mark", "/api/ahu/label"]) {
+  for (const p of ["/api/ahu/setting", "/api/ahu/schedule", "/api/ahu/run", "/api/ahu/setpoint", "/api/ahu/plan", "/api/ahu/mark", "/api/ahu/label"]) {
     const x = await inside(p + "?u=2", "Tester", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     assert.equal(x.status, 403, p);
   }
   const c = await outside("/api/ahu/setting?u=2", { email: "joe@example.com", method: "POST", body: { key: "raClg", value: 70 } });
   assert.equal(c.status, 403, "a contractor can't write to it either");
+  for (const p of ["/api/ahu/follow", "/api/ahu/clock"]) assert.equal((await outside(p + "?u=2", { email: "joe@example.com", method: "POST", body: { on: true } })).status, 403, p);
+  // same times as the first unit: off until turned on, then the first unit's times are copied (a turn on run is not)
+  assert.equal(r.follow, false);
+  const post = (p, body) => inside(p, "Tester", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((x) => x.json());
+  const days = [1, 1, 1, 1, 1, 0, 1].map(Boolean);
+  const w = await post("/api/ahu/schedule", { bands: [{ hour: 5, min: 30, on: true, days }, { hour: 21, min: 15, on: false, days }] });
+  assert.equal(w.ok, true, JSON.stringify(w));
+  const f = await post("/api/ahu/follow?u=2", { on: true });
+  assert.equal(f.ok, true, JSON.stringify(f)); assert.equal(f.follow, true);
+  const two = await (await inside("/api/ahu?u=2", "Tester")).json();
+  // the week plan's week when the plan runs the unit, else the first unit's own times
+  const pl = await (await inside("/api/ahu/plan", "Tester")).json();
+  const want = pl.plan.mode === "live" ? pl.week.bands.map((x) => [x.hour, x.min, x.on]) : [[5, 30, true], [21, 15, false]];
+  const key = (l) => l.map((x) => x.join(":")).sort();
+  assert.deepEqual(key(two.bands.map((x) => [x.hour, x.min, x.on])), key(want));
+  assert.equal((await post("/api/ahu/follow?u=2", { on: false })).follow, false);
   // the page: switch to it, a read only note, no controls that write, and back to the first unit
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
@@ -831,7 +847,9 @@ test("the second unit (gas unit): its own readings, read only, nothing can be wr
   await page.waitForSelector(".u2note"); await page.waitForSelector(".hero2");
   assert.equal(await page.locator("[data-run]").count(), 0, "no turn on for the gas unit");
   await page.click('[data-tab="sch"]'); await page.waitForSelector("text=On and off times");
-  assert.equal(await page.locator("[data-band], [data-addband], [data-ckset], [data-plan]").count(), 0, "its times and clock are shown, not changed");
+  assert.equal(await page.locator("[data-band], [data-addband], [data-plan]").count(), 0, "its times are shown, not changed by hand");
+  assert.equal(await page.locator("[data-follow]").count(), 1, "the switch to follow the first unit");
+  assert.equal(await page.locator("[data-ckset]").count(), 1, "a super admin can set its clock");
   await page.click('[data-tab="set"]'); await page.waitForSelector("text=You can see the settings but not change them");
   await page.click('[data-unit="1"]'); await page.waitForSelector("[data-plan], [data-uname]");
   assert.equal(await page.locator(".u2note").count(), 0);
