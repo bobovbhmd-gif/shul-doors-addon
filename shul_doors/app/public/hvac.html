@@ -479,6 +479,9 @@ function flowSvg(a){
   // Parts this unit doesn't have (exhaust fan and damper, energy wheel, a sensor after the wheel,
   // supply pressure, airflow) read 0.0 or nothing there, as on the unit's screen.
   const run=(a.fan||0)>0;
+  // The gas unit (unit 2) has a roof exhaust (damper, fan, exhaust air sensor), so its exhaust part
+  // is not grayed out. It also has an energy wheel. Its values show "·" until their numbers on the unit are known.
+  const ex=U===2;
   const f1=v=>v==null||isNaN(v)?"":Number(v).toFixed(1);
   const T=(x,y,t,c="v",anc="start")=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${anc}">${esc(t)}</text>`;
   // a temperature and humidity pair, centered over (or under) its sensor
@@ -505,14 +508,14 @@ function flowSvg(a){
     <rect class="duct" x="685" y="368" width="590" height="104" fill="url(#fdh)"/>
     <rect x="570" y="252" width="115" height="140" fill="url(#fdv)"/><rect x="686" y="369" width="22" height="102" fill="url(#fdh)"/>
     <line class="dedge" x1="570" y1="258" x2="570" y2="385"/><line class="dedge" x1="685" y1="258" x2="685" y2="368"/>
-    ${T(30,128,"Exhaust damper","lb")}${T(30,168,"0%","vb")}
-    ${damper(120,170,32,100,false,0)}
-    ${fan(225,228,50)}
-    ${probe(305,140,205)}${T(295,112,"0.0")}${T(360,108,"°F","u")}
+    ${T(30,128,"Exhaust damper","lb")}${T(30,168,ex?pc(a.exDamper):"0%","vb")}
+    ${damper(120,170,32,100,false,ex?a.exDamper||0:0)}
+    ${fan(225,228,50,ex&&(a.exFan||0)>0)}${ex?T(228,293,a.exFan==null?"·":f1(a.exFan),"v","middle"):""}
+    ${probe(305,140,205)}${T(295,112,ex?(a.exTemp==null?"·":f1(a.exTemp)):"0.0")}${T(360,108,"°F","u")}
     <rect class="wheel" x="372" y="175" width="80" height="270" rx="4"/>${[195,225,255,285,315,345,375,405,430].map(y=>`<line class="wl" x1="372" y1="${y}" x2="452" y2="${y}"/>`).join("")}
     <rect class="dfr" x="402" y="176" width="20" height="30" rx="2"/><rect class="dfr" x="402" y="412" width="20" height="32" rx="2"/>
-    ${T(370,152,"Closed","lb")}${T(357,509,"Closed","lb")}
-    <rect class="nax" x="112" y="158" width="458" height="100"/>
+    ${ex?T(470,322,a.wheel==null?"·":f1(a.wheel),"v"):T(370,152,"Closed","lb")+T(357,509,"Closed","lb")}
+    ${ex?"":`<rect class="nax" x="112" y="158" width="458" height="100"/>`}
     ${probe(550,135,200)}
     ${probe(795,127,195)}${TV(795,108,a.returnAir,a.roomRH)}
     ${T(1055,224,"Return","dl")}
@@ -520,7 +523,7 @@ function flowSvg(a){
     ${T(30,326,"Outside air damper","lb")}
     ${damper(113,375,32,90,false,a.oaDamper||0)}${T(30,362,pc(a.oaDamper),"vb")}
     ${probe(225,492,430)}${TV(225,534,a.outside,a.outsideRH)}${T(225,576,"Ambient","lb","middle")}
-    ${probe(555,492,430)}${T(535,534,"0.0")}${T(602,530,"°F","u")}
+    ${probe(555,492,430)}${T(535,534,ex?(a.wheelOut==null?"·":f1(a.wheelOut)):"0.0")}${T(602,530,"°F","u")}
     <rect class="sec" x="725" y="372" width="36" height="96"/><rect class="sec" x="761" y="372" width="100" height="96"/><rect class="sec" x="861" y="372" width="40" height="96"/>
     ${probe(810,492,430)}${T(782,534,f1(a.afterCoil))}${T(870,530,"°F","u")}
     ${T(962,352,f1(a.fan))}${T(1088,350,"0.0")}
@@ -540,12 +543,14 @@ function valuesHtml(){
   if(!VALS)return head+`<div class="sk">Loading…</div>`;
   if(VALS.error&&!(VALS.regs||[]).length)return head+`<div class="err">${esc(VALS.error)}</div>`;
   const q=VQ.trim().toLowerCase();
+  // a number finds that place on the unit, or a value starting with it (80 finds 80.0 and 80.5), to match a value on the unit's screen
+  const isNum=/^-?\d+(\.\d*)?$/.test(q);
   const all=VALS.regs||[],named=all.filter(r=>r.name).length;
   const mk=!!(VALS.mark&&VALS.mark.t);if(VF==="mark"&&!mk)VF="all";
-  const list=all.filter(r=>(VF==="all"||(VF==="mark"?r.was!==undefined:(VF==="named")===!!r.name))&&(!q||String(r.name||"").toLowerCase().includes(q)||String(r.a).includes(q)));
+  const list=all.filter(r=>(VF==="all"||(VF==="mark"?r.was!==undefined:(VF==="named")===!!r.name))&&(!q||String(r.name||"").toLowerCase().includes(q)||(isNum?String(r.a)===q||String(SCALE(r)?r.v/10:r.v).startsWith(q):String(r.a).includes(q))));
   const kind={h:"Register",i:"Input",c:"Coil",d:"Input bit"};
   const opt=(v,t)=>`<option value="${v}"${VF===v?" selected":""}>${t}</option>`;
-  const top=`<div class="vbar"><input class="search" type="search" placeholder="Name or number" value="${esc(VQ)}" data-vq aria-label="Search the values"><select class="search" data-vf aria-label="Show">${opt("all",`All (${all.length})`)}${opt("named",`Named (${named})`)}${opt("unnamed",`No name yet (${all.length-named})`)}${mk?opt("mark",`Moved since the mark (${all.filter(r=>r.was!==undefined).length})`):""}</select></div>
+  const top=`<div class="vbar"><input class="search" type="search" placeholder="Name, number or value" value="${esc(VQ)}" data-vq aria-label="Search the values"><select class="search" data-vf aria-label="Show">${opt("all",`All (${all.length})`)}${opt("named",`Named (${named})`)}${opt("unnamed",`No name yet (${all.length-named})`)}${mk?opt("mark",`Moved since the mark (${all.filter(r=>r.was!==undefined).length})`):""}</select></div>
   ${HV.sched?`<div class="card" style="margin:10px 0"><div class="row" style="display:block"><div class="sub" style="margin-bottom:8px">${mk?`Marked at ${fmtT(VALS.mark.t)}. Change one thing on the unit's own screen, then see what moved.`:"To find which value is which: Mark now, change one thing on the unit's own screen, then see what moved."}</div>
     <div style="display:flex;gap:8px"><button class="btn pri" type="button" data-vmark style="flex:1">${mk?"Mark again":"Mark now"}</button>${mk?`<button class="btn" type="button" data-vclear style="flex:1">Clear the mark</button>`:""}</div></div></div>`:""}`;
   const sc=(r,v)=>SCALE(r)?v/10:v,tag=HV.sched?"button":"div",nm=r=>HV.sched?` type="button" data-vname="${r.k}${r.a}"`:"";

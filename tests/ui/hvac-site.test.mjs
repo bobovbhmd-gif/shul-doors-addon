@@ -846,11 +846,20 @@ test("the second unit (gas unit): its own readings, read only, nothing can be wr
   await page.click('[data-unit="2"]');
   await page.waitForSelector(".u2note"); await page.waitForSelector(".hero2");
   assert.equal(await page.locator("[data-run]").count(), 0, "no turn on for the gas unit");
+  assert.equal(await page.locator(".flow .nax").count(), 0, "the gas unit has a roof exhaust: nothing grayed out");
   await page.click('[data-tab="sch"]'); await page.waitForSelector("text=On and off times");
   assert.equal(await page.locator("[data-band], [data-addband], [data-plan]").count(), 0, "its times are shown, not changed by hand");
   assert.equal(await page.locator("[data-follow]").count(), 1, "the switch to follow the first unit");
   assert.equal(await page.locator("[data-ckset]").count(), 1, "a super admin can set its clock");
   await page.click('[data-tab="set"]'); await page.waitForSelector("text=You can see the settings but not change them");
+  // Every value: a number finds the values that start with it, to match what the unit's screen shows
+  await page.click('[data-sub="values"]'); await page.waitForSelector("[data-vq]"); await page.waitForSelector(".card .row .v");
+  const vals = await page.$$eval(".card .row .v", (e) => e.map((x) => x.textContent));
+  const pick = vals.find((v) => /^\d+(\.\d)?$/.test(v) && +v >= 10) || vals[0];
+  await page.fill("[data-vq]", pick.split(".")[0]);
+  const hits = await page.$$eval(".card .row .v", (e) => e.map((x) => x.textContent));
+  assert.ok(hits.includes(pick) && hits.length < vals.length, "the value is found and the list narrows: " + hits.join(","));
+  await page.click("[data-back]");
   await page.click('[data-unit="1"]'); await page.waitForSelector("[data-plan], [data-uname]");
   assert.equal(await page.locator(".u2note").count(), 0);
   assert.deepEqual(errors, []);
