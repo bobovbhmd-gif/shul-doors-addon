@@ -34,13 +34,15 @@ function token(email, over = {}) {
   return `${h}.${p}.${crypto.sign("RSA-SHA256", Buffer.from(h + "." + p), privateKey).toString("base64url")}`;
 }
 
-let ha, srv, unit, certs, browser, port, outPort, data, out = "", mail, mailPort;
+let ha, srv, unit, unit2, certs, browser, port, outPort, data, out = "", mail, mailPort;
 const mails = [];
 before(async () => {
   ha = await fakeHa();
-  let unitPort, certPort; [port, outPort, unitPort, certPort] = await freePorts(4);
+  let unitPort, unit2Port, certPort; [port, outPort, unitPort, certPort, unit2Port] = await freePorts(5);
   unit = spawn(process.execPath, [fake, String(unitPort)]);
   await new Promise((r) => unit.stdout.once("data", r));
+  unit2 = spawn(process.execPath, [fake, String(unit2Port)]);   // the gas unit: the same kind of controller
+  await new Promise((r) => unit2.stdout.once("data", r));
   // a pretend SMTP2GO: keeps what would be sent
   mailPort = (await freePorts(1))[0];
   mail = http.createServer((q, s) => { let b = ""; q.on("data", (c) => (b += c)); q.on("end", () => { mails.push(JSON.parse(b)); s.writeHead(200, { "content-type": "application/json" }); s.end(JSON.stringify({ data: { succeeded: 1, email_id: "m" + mails.length } })); }); }).listen(mailPort, "127.0.0.1");
@@ -52,7 +54,7 @@ before(async () => {
     { name: "Joe Contractor", role: "Restricted", textOnly: "hvac", login: false, email: "joe@example.com", perm: {}, sched: "none", can: { ahuWrite: true } },
     { name: "Sam Viewer", role: "Restricted", textOnly: "hvac", login: false, email: "sam@example.com", perm: {}, sched: "none", can: { ahuWrite: false } }];
   fs.writeFileSync(path.join(data, "state.json"), JSON.stringify(st));
-  fs.writeFileSync(path.join(data, "options.json"), JSON.stringify({ mode: "practice", ahu_host: "127.0.0.1", ahu_port: unitPort, contractor_access_team: "shul", contractor_access_aud: "AUD1",
+  fs.writeFileSync(path.join(data, "options.json"), JSON.stringify({ mode: "practice", ahu_host: "127.0.0.1", ahu_port: unitPort, ahu2_host: "127.0.0.1", ahu2_port: unit2Port, contractor_access_team: "shul", contractor_access_aud: "AUD1",
     smtp2go_api_key: "x", email_from: "Shul <office@example.org>", email_bcc: "records@example.org", contractor_url: "https://hvac.example.org", contractor_company: "Cool Co" }));
   // a made up readings log for the report (yesterday and today, the unit on 6:00 to 9:00)
   fs.mkdirSync(path.join(data, "ahulog"), { recursive: true });
@@ -71,7 +73,7 @@ before(async () => {
   browser = await chromium.launch();
   fs.mkdirSync(SHOTS, { recursive: true });
 });
-after(async () => { await browser?.close(); srv?.kill(); unit?.kill(); certs?.close(); mail?.close(); ha?.close(); if (data) fs.rmSync(data, { recursive: true, force: true }); });
+after(async () => { await browser?.close(); srv?.kill(); unit?.kill(); unit2?.kill(); certs?.close(); mail?.close(); ha?.close(); if (data) fs.rmSync(data, { recursive: true, force: true }); });
 
 const outside = (p, { email, tok, method = "GET", body } = {}) => fetch(`http://127.0.0.1:${outPort}${p}`, { method, headers: { ...(email || tok ? { "cf-access-jwt-assertion": tok || token(email) } : {}), ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
 const inside = (p, who, opts = {}) => fetch(`http://127.0.0.1:${port}${p}`, { ...opts, headers: { "x-remote-user-name": who, ...(opts.headers || {}) } });
@@ -802,6 +804,37 @@ test("super admin tools on the page: set the unit's clock, the automatic fix, ma
   await inside("/api/ahu/label", "Tester", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ k: key[0], a: +key.slice(1), name: "", ok: false }) });
   // contractors get none of these
   for (const p of ["/api/ahu/clock", "/api/ahu/mark", "/api/ahu/label"]) assert.notEqual((await outside(p, { email: "joe@example.com", method: "POST", body: {} })).status, 200, p);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("the second unit (gas unit): its own readings, read only, nothing can be written to it", async () => {
+  // the server: reads work, every write is refused before it reaches the unit
+  let r = await (await inside("/api/ahu?u=2", "Tester")).json();
+  assert.equal(r.ok, true); assert.equal(r.canRun, false); assert.equal(r.readOnly, true);
+  const s = await (await inside("/api/ahu/settings?u=2", "Tester")).json();
+  assert.equal(s.write, false); assert.ok(s.list.length);
+  for (const p of ["/api/ahu/setting", "/api/ahu/schedule", "/api/ahu/run", "/api/ahu/clock", "/api/ahu/setpoint", "/api/ahu/plan", "/api/ahu/mark", "/api/ahu/label"]) {
+    const x = await inside(p + "?u=2", "Tester", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    assert.equal(x.status, 403, p);
+  }
+  const c = await outside("/api/ahu/setting?u=2", { email: "joe@example.com", method: "POST", body: { key: "raClg", value: 70 } });
+  assert.equal(c.status, 403, "a contractor can't write to it either");
+  // the page: switch to it, a read only note, no controls that write, and back to the first unit
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
+  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.waitForSelector(".hero2");
+  assert.equal(await page.locator(".u2note").count(), 0);
+  await page.click('[data-unit="2"]');
+  await page.waitForSelector(".u2note"); await page.waitForSelector(".hero2");
+  assert.equal(await page.locator("[data-run]").count(), 0, "no turn on for the gas unit");
+  await page.click('[data-tab="sch"]'); await page.waitForSelector("text=On and off times");
+  assert.equal(await page.locator("[data-band], [data-addband], [data-ckset], [data-plan]").count(), 0, "its times and clock are shown, not changed");
+  await page.click('[data-tab="set"]'); await page.waitForSelector("text=You can see the settings but not change them");
+  await page.click('[data-unit="1"]'); await page.waitForSelector("[data-plan], [data-uname]");
+  assert.equal(await page.locator(".u2note").count(), 0);
   assert.deepEqual(errors, []);
   await page.close();
 });

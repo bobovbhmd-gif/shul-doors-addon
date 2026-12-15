@@ -763,6 +763,7 @@ function ahuLive() {
   return ahuLiveBusy;
 }
 async function ahuShared(req, res, p, u, who) {
+  if (u.searchParams.get("u") === "2") return ahu2Shared(req, res, p, u, who);
   if (req.method === "GET" && p === "/api/ahu/live") {
     if (!ahu.configured()) return send(res, 200, { ok: false, configured: false, error: "The air handler address isn't set yet." });
     try { return send(res, 200, await ahuLive()); } catch (e) { return send(res, 200, { ok: false, configured: true, error: e.message }); }
@@ -854,6 +855,55 @@ async function ahuShared(req, res, p, u, who) {
   }
   return false;
 }
+// The second unit (the gas unit, RTU-C1): the same kind of Siemens controller. Read only for now:
+// readings, every value, its settings and its clock shown, stats and reports from its own log. Nothing is written to it.
+const ahu2 = createAhu({ host: opts.ahu2_host, port: opts.ahu2_port, unitId: opts.ahu2_unit, log });
+const ahu2Log = createAhuLog({ ahu: ahu2, dir: file("ahulog2"), log, labels: () => (state && state.ahuLabels) || {} });
+let ahu2LiveLast = null, ahu2LiveBusy = null;
+function ahu2Live() {
+  if (ahu2LiveLast && Date.now() - ahu2LiveLast.at < 4000) return Promise.resolve(ahu2LiveLast);
+  if (!ahu2LiveBusy) ahu2LiveBusy = ahuWithin(ahu2.readLive(), 8000).then((r) => (ahu2LiveLast = r)).finally(() => { ahu2LiveBusy = null; });
+  return ahu2LiveBusy;
+}
+const U2_NOT_SET = "The second unit's address isn't set yet. Add it in the add-on's Configuration tab (ahu2_host).";
+async function ahu2Shared(req, res, p, u, who) {
+  if (req.method !== "GET") return send(res, 403, { error: "The second unit is read only for now. Nothing is written to it." });
+  if (p === "/api/ahu/live") {
+    if (!ahu2.configured()) return send(res, 200, { ok: false, configured: false, error: U2_NOT_SET });
+    try { return send(res, 200, await ahu2Live()); } catch (e) { return send(res, 200, { ok: false, configured: true, error: e.message }); }
+  }
+  if (p === "/api/ahu") {
+    if (!ahu2.configured()) return send(res, 200, { ok: false, configured: false, error: U2_NOT_SET });
+    try { return send(res, 200, { ...(await ahuWithin(ahu2.read(), 25000)), canRun: false, readOnly: true }); }
+    catch (e) { return send(res, 200, { ok: false, configured: true, error: e.message }); }
+  }
+  if (p === "/api/ahu/values" || p === "/api/ahu/regs") { if (!ahu2Log.lastSnap() && ahu2.configured()) await ahu2Log.tick(); return send(res, 200, { configured: ahu2.configured(), ...ahu2Log.regs(), readOnly: true }); }
+  if (p === "/api/ahu/settings") {
+    let vals = {}, error = "";
+    if (!ahu2.configured()) error = U2_NOT_SET;
+    else try { vals = Object.fromEntries((await ahu2.readSettings()).map((x) => [x.key, x.value])); } catch (e) { error = e.message; }
+    return send(res, 200, { ok: !error, error, write: false, readOnly: true, planMode: "off", list: AHU_SETTINGS.map((x) => ({ key: x.key, name: x.name, unit: x.unit, help: x.help || "", f: x.f, min: x.min, max: x.max, step: x.step, choices: x.choices, adv: !!x.adv, sure: !!(x.sure || (state.ahuChecked || {})[x.key]), value: vals[x.key] ?? null })) });
+  }
+  if (p === "/api/ahu/changes") return send(res, 200, { list: [] });
+  if (p === "/api/ahu/warmup") return send(res, 200, []);
+  if (p === "/api/ahu/stats") {
+    try { return send(res, 200, buildStats({ dir: ahu2Log.dir, range: u.searchParams.get("range") || "week", date: u.searchParams.get("date") || "", from: u.searchParams.get("from") || "", cmp: u.searchParams.get("cmp") || "" })); }
+    catch (e) { return send(res, 400, { error: e.message }); }
+  }
+  if (p === "/api/ahu/report" || p === "/api/ahu/report.csv") {
+    let r; try { const f = u.searchParams.get("from"), t = u.searchParams.get("to"), n = /^\d{4}-\d{2}-\d{2}$/.test(f) && /^\d{4}-\d{2}-\d{2}$/.test(t) ? daysBetween(f, t) : 1;
+      r = buildReport({ dir: ahu2Log.dir, from: f, to: t, changes: [], max: YEAR, slot: n > 31 ? 60 * 60e3 : slotFor(1) }); r.slot = n > 31 ? 60 * 60e3 : slotFor(1); }
+    catch (e) { return send(res, 400, { error: e.message }); }
+    if (p.endsWith(".csv")) { res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="gas-unit-report-${r.from}-to-${r.to}.csv"` }); return res.end(reportCsv(r)); }
+    return send(res, 200, r);
+  }
+  if (p === "/api/ahu/log.csv") {
+    res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="gas-unit-readings.csv"' });
+    return res.end(ahu2Log.csv(Math.min(30, Math.max(1, +u.searchParams.get("days") || 7))));
+  }
+  return send(res, 404, { error: "Not for the second unit yet." });
+}
+if (ahu2.configured()) { setTimeout(() => ahu2Log.tick().catch((e) => log("warn", "second unit: " + e.message)), 40000).unref(); setInterval(() => ahu2Log.tick().catch((e) => log("warn", "second unit: " + e.message)), +process.env.SD_AHU_LOG_MS || 120000).unref(); }
 if (ahu.configured()) { setTimeout(() => ahuTick(), 20000).unref(); setInterval(() => ahuTick(), +process.env.SD_AHU_LOG_MS || 120000).unref(); }
 
 const lights = createLights({ pelican, saveState: () => { try { backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version }); } catch (e) { log("warn", "lights: " + e.message); } }, engine: { info: (d) => engine.info(d), addDays: (d, n) => engine.addDays(d, n), cond: (n, x, d, sec) => engine.cond(n, x, d, sec) }, getState: () => state, getStore: () => store, save: () => writeJson("store.json", store),
@@ -1857,7 +1907,7 @@ function contractorOf(email) {
 const HVAC_NO = (title, text) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mikva HVAC</title><body style="font:17px -apple-system,Segoe UI,Roboto,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f5f7;color:#1d1d1f"><div style="max-width:420px;padding:32px;text-align:center"><div style="font-size:44px">🔒</div><h1 style="font-size:24px;margin:12px 0 8px">${title}</h1><p style="color:#6e6e73;line-height:1.5">${text}</p></div></body>`;
 function hvacPage(who, outside) {
   const html = fs.readFileSync(path.join(__dirname, "public", "hvac.html"), "utf8");
-  const boot = `<script>window.__HV=${JSON.stringify({ name: who.name, write: !!who.write, sched: !!who.sched, outside: !!outside, unit: { name: ((state.ahuNames || {}).ahu) || "Mikva air handler", tag: "AHU-2B", model: opts.ahu_model || "", serial: opts.ahu_serial || "" }, unit2: { name: ((state.ahuNames || {}).rtu) || "Gas unit", tag: "RTU-C1" }, company: String(opts.contractor_company || "").trim(), version: ADDON_VER }).replace(/</g, "\\u003c")};</script>`;
+  const boot = `<script>window.__HV=${JSON.stringify({ name: who.name, write: !!who.write, sched: !!who.sched, outside: !!outside, unit: { name: ((state.ahuNames || {}).ahu) || "Mikva air handler", tag: "AHU-2B", model: opts.ahu_model || "", serial: opts.ahu_serial || "" }, unit2: { name: ((state.ahuNames || {}).rtu) || "Gas unit", tag: "RTU-C1", on: ahu2.configured() }, company: String(opts.contractor_company || "").trim(), version: ADDON_VER }).replace(/</g, "\\u003c")};</script>`;
   return html.replace("<script>", boot + "<script>");
 }
 async function contractorSite(req, res, p, u) {

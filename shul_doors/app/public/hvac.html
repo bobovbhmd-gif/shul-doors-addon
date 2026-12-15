@@ -311,6 +311,11 @@ if(EMBED){document.documentElement.classList.add("embed");
 // on screen: the app is showing and, inside Shul Manager, its tab is open
 const onScreen=()=>document.visibilityState==="visible"&&(!EMBED||(()=>{try{return frameElement.offsetParent!==null}catch{return true}})());
 const HV=window.__HV||{name:"",write:false,outside:false,unit:{name:"Mikva air handler",tag:"AHU-2B"}};
+// two units: the first one (the mikva air handler) and the gas unit. The gas unit is read only for now.
+const HV0={write:!!HV.write,sched:!!HV.sched};
+let U=1;try{if(HV.unit2&&HV.unit2.on&&sessionStorage.getItem("hvunit")==="2")U=2}catch{}
+function applyU(){HV.write=U===1&&HV0.write;HV.sched=U===1&&HV0.sched}applyU();
+const U2Q=()=>U===2?"&u=2":"";
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const TZ="America/New_York";
@@ -326,6 +331,7 @@ const pc=x=>x==null?"·":Math.round(x)+"%";
 const psi=x=>x==null?"·":Math.round(x)+" psi";
 const num=x=>x==null?"·":String(Math.round(x*10)/10);
 async function api(path,body){
+  if(U===2&&/^api\/ahu/.test(path))path+=(path.includes("?")?"&":"?")+"u=2";
   const r=await fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{cache:"no-store"});
   let j={};try{j=await r.json()}catch{}
   if(!r.ok&&!j.error)j.error="The box answered "+r.status+".";
@@ -347,7 +353,10 @@ let TAB="now";try{const t=sessionStorage.getItem("hvtab");if(TABS.some(x=>x[0]==
 function frame(){
   $("#back").hidden=!!HV.outside;
   $("#who").textContent=HV.name||"";if(HV.company){const pw=$("#powered");pw.innerHTML=`Powered by <b>${esc(HV.company)}</b>`;pw.hidden=false}
-  $("#units").innerHTML=`<button class="unit on" type="button" aria-pressed="true">${esc(HV.unit.name)}${HV.unit.tag?" · "+esc(HV.unit.tag):""}</button><button class="unit" type="button" disabled title="Not on the network yet">${esc(HV.unit2?HV.unit2.name:"Gas unit")} · ${esc(HV.unit2?HV.unit2.tag:"RTU-C1")} (not connected yet)</button>`;
+  const u2=HV.unit2||{name:"Gas unit",tag:"RTU-C1"};
+  $("#units").innerHTML=`<button class="unit${U===1?" on":""}" type="button" data-unit="1" aria-pressed="${U===1}">${esc(HV.unit.name)}${HV.unit.tag?" · "+esc(HV.unit.tag):""}</button>`+(u2.on
+    ?`<button class="unit${U===2?" on":""}" type="button" data-unit="2" aria-pressed="${U===2}">${esc(u2.name)} · ${esc(u2.tag)}</button>`
+    :`<button class="unit" type="button" disabled title="Not on the network yet">${esc(u2.name)} · ${esc(u2.tag)} (not connected yet)</button>`);
   $("#tabs").innerHTML=TABS.map(([k,l])=>`<button type="button" data-tab="${k}" class="${k===TAB?"on":""}" aria-current="${k===TAB?"page":"false"}">${ICONS[k]}<span>${l}</span></button>`).join("");
 }
 function go(t){TAB=t;VIEW="";try{sessionStorage.setItem("hvtab",t)}catch{}frame();render();window.scrollTo(0,0)}
@@ -363,7 +372,7 @@ let VIEW="";   // "values": every value, under Now
 
 // ---------- Now ----------
 let NOW=null,NOW_AT=0;
-async function loadNow(){const r=await api("api/ahu");if(r.ok&&NOW&&NOW.liveAt>(r.at||0))Object.assign(r,LIVE_PART(NOW));NOW=r;NOW_AT=Date.now();}
+async function loadNow(){const u0=U,r=await api("api/ahu");if(u0!==U)return;if(r.ok&&NOW&&NOW.liveAt>(r.at||0))Object.assign(r,LIVE_PART(NOW));NOW=r;NOW_AT=Date.now();}
 // live mode: while the Now or Compressors screen is open and on screen, the few values that move are read every 5 seconds
 // (a small read the server shares between viewers). The full read stays every 30 seconds.
 let LIVE_OK=false,LIVE_BUSY=false,LIVE_MISS=0;
@@ -374,12 +383,12 @@ const LIVE_HERE=()=>(TAB==="now"&&!VIEW)||(TAB==="set"&&VIEW==="comp");
 async function liveTick(){
   if(LIVE_BUSY||!LIVE_HERE()||ED||!onScreen()||!NOW||!NOW.ok)return;
   LIVE_BUSY=true;
-  try{const r=await api("api/ahu/live");
+  try{const u0=U,r=await api("api/ahu/live");if(u0!==U){LIVE_BUSY=false;return}
     if(r&&r.ok&&NOW&&NOW.ok){for(const k of LIVE_KEYS)if(k!=="circuits"||(r.circuits||[]).length)NOW[k]=r[k];NOW.liveAt=r.at;LIVE_OK=true;LIVE_MISS=0}
     else if(++LIVE_MISS>=3)LIVE_OK=false;
   }catch{if(++LIVE_MISS>=3)LIVE_OK=false}
   LIVE_BUSY=false;
-  if(TAB==="now"&&!VIEW)patchMain(nowHtml());else if(TAB==="set"&&VIEW==="comp")patchMain(setHtml());
+  if(TAB==="now"&&!VIEW)patchMain(U2NOTE()+nowHtml());else if(TAB==="set"&&VIEW==="comp")patchMain(U2NOTE()+setHtml());
 }
 // swap in only the parts that changed, so the page doesn't jump and an open drop-down stays open
 function patchMain(html){
@@ -585,7 +594,7 @@ function setHtml(){
     ${subRow("stats","Stats","Graphs: temperature, humidity, running time","")}
     ${subRow("hist","Changes and reports","Who changed what, and reports by day",today==null?"":today?today+" today":"")}
   </div>
-  ${HV.sched?`<h2>Unit names</h2><div class="card"><button class="row" type="button" data-uname="ahu"><span class="k"><b>${esc(HV.unit.name)}</b><span>${esc(HV.unit.tag)}</span></span><span class="chev"></span></button><button class="row" type="button" data-uname="rtu"><span class="k"><b>${esc(HV.unit2?HV.unit2.name:"Gas unit")}</b><span>${esc(HV.unit2?HV.unit2.tag:"RTU-C1")}</span></span><span class="chev"></span></button></div>`:""}`;
+  ${HV0.sched&&U===1?`<h2>Unit names</h2><div class="card"><button class="row" type="button" data-uname="ahu"><span class="k"><b>${esc(HV.unit.name)}</b><span>${esc(HV.unit.tag)}</span></span><span class="chev"></span></button><button class="row" type="button" data-uname="rtu"><span class="k"><b>${esc(HV.unit2?HV.unit2.name:"Gas unit")}</b><span>${esc(HV.unit2?HV.unit2.tag:"RTU-C1")}</span></span><span class="chev"></span></button></div>`:""}`;
 }
 function setListHtml(adv){
   const head=back()+`<h2 style="margin-top:4px">${adv?"Advanced settings":"Set points"}</h2>`;
@@ -601,7 +610,7 @@ function setListHtml(adv){
 }
 // the Schedule tab: the week plan, the unit's own times, and the clock that runs them
 function schTabHtml(){
-  return `${planRow()}${schHtml()}
+  return `${U===1?planRow():""}${schHtml()}
   <h2>Unit clock</h2><div class="card">${NOW&&NOW.ok&&NOW.clockOff!=null?clockLine(NOW)+(HV.sched?clockTools(NOW):""):`<div class="row"><span class="k"><b>${NOW&&!NOW.ok?esc(NOW.error||"The unit didn't answer."):"Loading…"}</b></span></div>`}</div>`;
 }
 // super admins: set the unit's clock to the real time, and let it be set right by itself
@@ -640,7 +649,7 @@ function schHtml(){
   </div>
   ${dirty?`<div class="draft"><b>Not on the unit yet</b><div class="sbtns"><button class="btn" type="button" data-schundo>Undo</button><button class="btn pri" type="button" data-schsave${SCHBUSY?" disabled":""}>${SCHBUSY?"Saving…":"Save to the unit"}</button></div></div>`:""}
   ${SETS&&SETS.planMode==="live"?`<div class="warnbox" style="margin-top:10px">The week plan writes these every night. A change here lasts until then; change the week plan instead.</div>`:""}
-  <p class="note">${HV.sched?"The unit turns itself on and off at these times by its own clock. Saving writes them to the unit, reads them back, and keeps the change in Changes with your name.":"The unit turns itself on and off at these times by its own clock. Only the shul's super admin can change them."}</p>`;
+  <p class="note">${HV.sched?"The unit turns itself on and off at these times by its own clock. Saving writes them to the unit, reads them back, and keeps the change in Changes with your name.":U===2?"The unit turns itself on and off at these times by its own clock.":"The unit turns itself on and off at these times by its own clock. Only the shul's super admin can change them."}</p>`;
 }
 function bsheet(){
   const old=$(".sheet-bg");if(old)old.remove();if(window.vvMeasure)vvMeasure();
@@ -947,7 +956,7 @@ function repHtml(){
     <div class="dates"><label>From<input type="date" id="rf" value="${RF}" min="${addDays(nyDate(),-365)}" max="${nyDate()}"></label><label>To<input type="date" id="rt" value="${RT}" max="${nyDate()}"></label></div>
     <div class="quick">${[["Today",0],["Last 7 days",6],["Last 30 days",29],["Last 90 days",89],["Last year",364]].map(([l,n])=>`<button type="button" data-q="${n}">${l}</button>`).join("")}</div>
     <div class="rbtns"><button class="btn pri" type="button" data-mkrep${REPBUSY?" disabled":""}>${REPBUSY?"Making the report…":"Show the report"}</button>
-    <a class="btn" style="text-align:center;text-decoration:none;color:inherit" href="api/ahu/report.csv?from=${RF}&to=${RT}" download>Download as a spreadsheet</a></div></div>
+    <a class="btn" style="text-align:center;text-decoration:none;color:inherit" href="api/ahu/report.csv?from=${RF}&to=${RT}${U2Q()}" download>Download as a spreadsheet</a></div></div>
     <p class="note noprint">Readings are kept a year. Pick any days in it. The spreadsheet has a row every 15 minutes (every hour for more than 31 days), the compressors, and the changes.</p>`;
   return head+(REP?`<div id="rep">${REP.error?`<div class="err">${esc(REP.error)}</div>`:reportHtml(REP)}</div>`:"");
 }
@@ -1207,11 +1216,12 @@ document.addEventListener("click",async ev=>{
 });
 let PRINTING=false;
 // ---------- render and events ----------
+const U2NOTE=()=>U===2?`<div class="warnbox u2note">Read only for now: you can see this unit, but nothing is sent to it from here.</div>`:"";
 function render(){
   const m=$("#main");
-  if(TAB==="sch")m.innerHTML=VIEW==="plan"?planHtml():schTabHtml();
-  else if(TAB==="set")m.innerHTML=setHtml();
-  else m.innerHTML=nowHtml();
+  if(TAB==="sch")m.innerHTML=U2NOTE()+(VIEW==="plan"&&U===1?planHtml():schTabHtml());
+  else if(TAB==="set")m.innerHTML=U2NOTE()+setHtml();
+  else m.innerHTML=U2NOTE()+nowHtml();
   syncSpin();
 }
 async function refresh(){
@@ -1230,6 +1240,8 @@ async function refresh(){
 document.addEventListener("click",async ev=>{
   const t=ev.target;
   const tb=t.closest("[data-tab]");if(tb){go(tb.dataset.tab);refresh();return}
+  const ub=t.closest("[data-unit]");if(ub){const n=+ub.dataset.unit;if(n===U)return;U=n;applyU();try{sessionStorage.setItem("hvunit",String(n))}catch{}
+    NOW=null;SETS=null;CHG=null;VALS=null;DRAFT=null;ED=null;BED=null;REP=null;ST.data=null;LIVE_OK=false;if(VIEW==="plan")VIEW="";frame();render();refresh();return}
   if(t.closest("[data-refresh]")){NOW=null;render();refresh();return}
   const sb=t.closest("[data-sub]");if(sb){VIEW=sb.dataset.sub;if(VIEW==="values")VALS=null;render();refresh();window.scrollTo(0,0);return}
   if(t.closest("[data-back]")){VIEW=VIEW==="rep"?"hist":"";render();refresh();window.scrollTo(0,0);return}
