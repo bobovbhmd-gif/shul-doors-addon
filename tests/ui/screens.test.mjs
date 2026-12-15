@@ -329,3 +329,23 @@ test("the i next to each page title explains that page, not Home's doors", async
   assert.deepEqual(wrong, []);
   await page.close();
 });
+
+test("combinations can be left out of the swipes, and History keeps only door changes", async () => {
+  const page = await newPage(390, 844);
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.waitForFunction(() => typeof showTab === "function"); await page.waitForTimeout(500);
+  const r = await page.evaluate(() => {
+    const ev = [{ who: "Members Combination" }, { who: "Yossi Gold" }, { kind: "mode", mode: "Unlock" }];
+    const pick = (v) => { COMBO = v; return ev.filter(comboOk).map((e) => e.who || "mode").join(","); };
+    const was = S.combos; delete S.combos;
+    const auto = [pick("in"), pick("out"), pick("only")];
+    S.combos = ["Yossi Gold"]; const marked = pick("out"); S.combos = was; COMBO = "in";
+    return { auto, marked, door: doorLog("By hand: Open on Side Door until 9:00 PM"), ev: doorLog('Added event "A wedding"'),
+      hvac: doorLog("HVAC schedule saved: Weekdays"), user: doorLog("Removed user Someone"), con: doorLog("Added Cool Co, mikva HVAC contractor"), lt: doorLog("Lighting schedule saved: Hall") };
+  });
+  assert.deepEqual(r.auto, ["Members Combination,Yossi Gold,mode", "Yossi Gold,mode", "Members Combination,mode"]);
+  assert.equal(r.marked, "Members Combination,mode", "once names are marked, only those count");
+  assert.equal(r.door, true); assert.equal(r.ev, true);
+  for (const k of ["hvac", "user", "con", "lt"]) assert.equal(r[k], false, k + " is not a door change");
+  await page.close();
+});

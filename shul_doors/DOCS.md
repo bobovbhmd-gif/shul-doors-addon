@@ -90,6 +90,9 @@ The portal says so where they appear.
 
 ## Door activity
 Reports read the card swipes from the Protector.Net integration's "Last Door Log" sensors in Home Assistant (read only) and keep them for about a year.
+- **Every swipe by one person**: Doors, Activity, Reports, type the name in **Person** (or tap a name), pick the period, then **Every entry**.
+- **Combinations** (a code given to all members): tap **Which are combinations?** and turn on each name that is one (a name with "combination" in it is turned on to start). Then pick **With combinations**, **Without combinations** or **Only combinations** in Reports or Live. Each browser remembers the choice.
+- **History** shows only what touches the doors. Changes to users, HVAC, lights, the mikva and parking are in Settings, Users: tap a person.
 
 ## Your data
 Rules and settings are in the add-on's data folder, with a copy every day for 60 days (`backups`).

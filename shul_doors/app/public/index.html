@@ -661,6 +661,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .lv-on.paused .lv-dot{background:var(--muted);animation:none}
 @keyframes lvp{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 55%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
 .lv-bar .sp{flex:1}
+.cb-ctl{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.cbsel{width:auto}
+.lnk{background:none;border:0;padding:0;color:var(--b);font:inherit;font-size:13px;cursor:pointer}
 .lv-list{padding:0;overflow:hidden}
 .lv-r{display:flex;align-items:center;gap:12px;padding:11px 16px;border-top:1px solid var(--line)}
 .lv-r:first-child{border-top:0}
@@ -2731,6 +2733,7 @@ button.hv-tile{cursor:pointer}button.hv-tile:hover{background:color-mix(in srgb,
       <span class="lv-on" id="lvOn"><i class="lv-dot"></i><span id="lvOnT">Live</span></span>
       <div class="seg" role="group" aria-label="Show" id="lvKind"><button type="button" data-k="all">All</button><button type="button" data-k="ok">Came in</button><button type="button" data-k="no">Denied</button><button type="button" data-k="mode">Door changes</button></div>
       <select id="lvDoor" aria-label="Door"></select>
+      <select id="lvCombo" class="cbsel" aria-label="Combinations"></select>
       <span class="sp"></span>
       <span id="lvDlWrap"></span>
       <button class="btn sm" type="button" id="lvPause">Pause</button>
@@ -2759,6 +2762,7 @@ button.hv-tile{cursor:pointer}button.hv-tile:hover{background:color-mix(in srgb,
       <select id="rpDoor" aria-label="Doors"></select>
       <label class="search sm rp-who"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="rpWho" placeholder="Person" aria-label="Person"></label>
       <select id="rpRes" aria-label="Result"><option value="all">Granted and denied</option><option value="ok">Granted only</option><option value="no">Denied only</option></select>
+      <span class="cb-ctl"><select id="rpCombo" class="cbsel" aria-label="Combinations"></select><button type="button" class="lnk cbpick">Which are combinations?</button></span>
     </div>
     <div class="rp-views" id="rpViews" role="tablist" aria-label="Reports"></div>
     <div class="rp-dlrow"><p class="gf rp-src" id="rpSrc">Loading…</p><span id="rpDlWrap"></span></div>
@@ -2800,6 +2804,7 @@ button.hv-tile{cursor:pointer}button.hv-tile:hover{background:color-mix(in srgb,
     </div>
     <div id="hOut"></div></details>
     <div id="logRows"></div>
+    <p class="gf">Only what touches the doors. Changes to users, HVAC, lights, the mikva and parking are in Settings, Users: tap a person to see what they did. Card swipes are in Reports and Live.</p>
   </section>
   <section id="tab-special" hidden>
         <div class="card spc cap-rabbi" id="spAway">
@@ -3062,6 +3067,14 @@ button.hv-tile{cursor:pointer}button.hv-tile:hover{background:color-mix(in srgb,
       <header class="mhead"><button type="button" class="mbtn" data-close>Cancel</button><b id="mkT">Change</b><button type="button" class="mbtn pri" id="mkGo">Done</button></header>
       <div class="mbody" id="mkSheet"></div>
       <footer class="mkfoot"><button type="button" class="btn pri mkGoB">Save</button></footer>
+    </div>
+  </div>
+  <div class="modal" id="mCombo" hidden role="dialog" aria-modal="true" aria-labelledby="cbT">
+    <div class="mbox">
+      <header class="mhead"><button type="button" class="mbtn" data-close>Cancel</button><b id="cbT">Combinations</b><button type="button" class="mbtn pri" id="cbSave">Save</button></header>
+      <div class="mbody"><p class="hint" style="margin:0 0 10px">A combination is a code given to all members. Turn on each name that is a combination, so you can leave them out of the reports. Busiest first.</p>
+        <label class="search sm" style="margin-bottom:10px"><input type="search" id="cbQ" placeholder="Search" aria-label="Search names"></label>
+        <div class="glist" id="cbList"></div></div>
     </div>
   </div>
   <div class="modal" id="mUact" hidden role="dialog" aria-modal="true" aria-labelledby="uaT">
@@ -6107,6 +6120,27 @@ async function getActivity(days,kind){
   else data=await (await fetch(`api/activity?days=${days}${kind?"&kind="+kind:""}`)).json();
   ACT_CACHE[key]={at:Date.now(),data};return data;
 }
+/* ---------- Combinations: codes given to all members, marked by name so reports can leave them out ---------- */
+let COMBO=(()=>{try{const v=localStorage.getItem("shulCombo");return ["in","out","only"].includes(v)?v:"in"}catch(e){return "in"}})();
+function isCombo(who){who=String(who||"");return Array.isArray(S.combos)?S.combos.includes(who):/\bcombination\b|\bcombo\b/i.test(who)}
+function comboOk(e){if(e.kind==="mode"||COMBO==="in")return true;return COMBO==="out"?!isCombo(e.who):isCombo(e.who)}
+function comboFill(){const n=Array.isArray(S.combos)?S.combos.length:null;
+  document.querySelectorAll(".cbsel").forEach(el=>{el.innerHTML=[["in","With combinations"],["out","Without combinations"],["only","Only combinations"]].map(([k,l])=>`<option value="${k}"${COMBO===k?" selected":""}>${l}</option>`).join("");el.title=n===0?"No names are marked as combinations yet":""})}
+function comboSet(v){COMBO=v;try{localStorage.setItem("shulCombo",v)}catch(e){}RP.page=1;comboFill();renderReports();renderLive()}
+let CB={names:[],on:new Set()};
+async function comboOpen(){let ev=[];try{ev=(await getActivity(90,"entry")).events||[]}catch(e){}
+  const cnt={};[...ev,...LV_EV].forEach(e=>{if(e.kind!=="mode"&&e.who)cnt[e.who]=(cnt[e.who]||0)+1});
+  (S.combos||[]).forEach(n=>{if(!(n in cnt))cnt[n]=0});
+  CB={names:Object.entries(cnt).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])),on:new Set(Object.keys(cnt).filter(isCombo))};
+  $("#cbQ").value="";comboDraw();openModal("mCombo")}
+function comboDraw(){const q=$("#cbQ").value.trim().toLowerCase(),L=CB.names.filter(([n])=>!q||n.toLowerCase().includes(q));
+  $("#cbList").innerHTML=L.length?L.slice(0,300).map(([n,c])=>`<label class="row swrow"><span class="avatar">${esc(initials(n))}</span><span class="rt"><b>${esc(n)}</b><span>${fmtN(c)} entr${c===1?"y":"ies"} in the last 90 days</span></span><input type="checkbox" class="switch" data-cbn="${esc(n)}" aria-label="${esc(n)} is a combination"${CB.on.has(n)?" checked":""}></label>`).join("")
+    :`<p class="none" style="padding:14px">${CB.names.length?"No name matches.":"No door entries yet."}</p>`}
+document.addEventListener("change",ev=>{const t=ev.target;if(t.classList&&t.classList.contains("cbsel")){comboSet(t.value);return}
+  if(t.matches&&t.matches("[data-cbn]")){t.checked?CB.on.add(t.dataset.cbn):CB.on.delete(t.dataset.cbn)}});
+document.addEventListener("input",ev=>{if(ev.target.id==="cbQ")comboDraw()});
+document.addEventListener("click",ev=>{if(ev.target.closest(".cbpick")){comboOpen();return}
+  if(ev.target.closest("#cbSave")){const L=[...CB.on].sort();S.combos=L;closeModal("mCombo");commit(L.length?`Marked as combinations: ${L.join(", ")}`:"No names marked as combinations");comboFill();renderReports();renderLive()}});
 /* ---------- Live entries: the last 100, refreshed every few seconds while open ---------- */
 let LV_X=null;let LV_ON=false,LV_PAUSED=false,LV_TIMER=null,LV_EV=[],LV_SEEN=null,LV_KIND="all",LV_ERR="",LV_AT=0;
 const lvKey=e=>e.t+"|"+(e.door||e.doorName)+"|"+(e.who||e.mode||"");
@@ -6119,14 +6153,14 @@ async function lvTick(){if(!LV_ON)return;if(!LV_PAUSED&&document.visibilityState
 function liveRun(on){if(on===LV_ON)return;LV_ON=on;clearTimeout(LV_TIMER);if(on){LV_SEEN=null;renderLive();lvTick()}}
 function lvAgo(t){const m=Math.round((Date.now()-t)/60000);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":""}
 function renderLive(){
-  const sel=$("#lvDoor");if(!sel)return;
+  const sel=$("#lvDoor");if(!sel)return;comboFill();
   const keep=sel.value||"";
   sel.innerHTML=`<option value="">All doors</option>`+S.doors.slice().sort((a,b)=>doorName(a.id).localeCompare(doorName(b.id))).map(d=>`<option value="${esc(d.id)}">${esc(doorName(d.id))}</option>`).join("");
   sel.value=keep;
   document.querySelectorAll("#lvKind button").forEach(b=>b.classList.toggle("on",b.dataset.k===LV_KIND));
   $("#lvOn").classList.toggle("paused",LV_PAUSED);$("#lvOnT").textContent=LV_PAUSED?"Paused":"Live";$("#lvPause").textContent=LV_PAUSED?"Resume":"Pause";
   const door=sel.value;
-  const list=LV_EV.filter(e=>(!door||e.door===door)&&(LV_KIND==="all"||(LV_KIND==="mode"?e.kind==="mode":e.kind!=="mode"&&(LV_KIND==="ok"?e.ok:!e.ok))));
+  const list=LV_EV.filter(e=>(!door||e.door===door)&&comboOk(e)&&(LV_KIND==="all"||(LV_KIND==="mode"?e.kind==="mode":e.kind!=="mode"&&(LV_KIND==="ok"?e.ok:!e.ok))));
   const prev=LV_SEEN;LV_SEEN=new Set(LV_EV.map(lvKey));
   const nm=e=>e.door?doorName(e.door):(e.doorName||"A door");
   LV_X=[{name:"Live",rows:[["When","Door","Who","What"],...list.map(e=>[whenX(e.t),nm(e),e.kind==="mode"?"":(e.who||""),e.kind==="mode"?"Changed to "+modeLabel(e.mode):e.ok?"Came in":"Denied"])]}];
@@ -6203,7 +6237,7 @@ function rpRange(){const now=Date.now(),today=todayNY();let a,b=now,label;
   const len=Math.max(b-a,60000),pa=a-len,days=Math.min(400,Math.ceil((now-pa)/864e5)+1);
   return {a,b,pa,pb:a,days,label}}
 function renderReports(){try{layoutReports()}catch(e){}
-  if($("#tab-reports").hidden)return;
+  if($("#tab-reports").hidden)return;comboFill();
   $("#rpDoor").innerHTML=doorFilterOpts(RP.door);
   document.querySelectorAll("#rpPer [data-per]").forEach(x=>x.classList.toggle("on",x.dataset.per===RP.per));
   $("#rpDates").hidden=RP.per!=="c";
@@ -6216,7 +6250,7 @@ function drawReports(j,r){
   const st=j.status||{},all=j.events||[];
   const ids=RP.door?new Set(expandDoors([RP.door])):null,q=RP.who.trim().toLowerCase();
   const inDoor=e=>e.door&&(!ids||ids.has(e.door))&&perm(e.door)!=="hidden";
-  const E=all.filter(e=>(e.kind||"entry")==="entry"&&inDoor(e)&&(!q||String(e.who||"").toLowerCase().includes(q)));
+  const E=all.filter(e=>(e.kind||"entry")==="entry"&&inDoor(e)&&comboOk(e)&&(!q||String(e.who||"").toLowerCase().includes(q)));
   const cur=E.filter(e=>e.t>=r.a&&e.t<r.b),prev=E.filter(e=>e.t>=r.pa&&e.t<r.pb);
   const M=all.filter(e=>e.kind==="mode"&&inDoor(e)&&e.t>=r.a&&e.t<r.b);
   NIGHT={};const ok=cur.filter(e=>e.ok),den=cur.filter(e=>!e.ok),AH=ahGet(),hr=e=>Math.floor(nyMinutes(e.t)/60);
@@ -6411,11 +6445,15 @@ const whenX=t=>new Date(t).toLocaleString("en-US",{timeZone:TZ,month:"short",day
 /* History: people's changes, what the box did, and what the doors really did */
 let HS={k:"all",days:"7",who:"",q:"",lim:150},HS_X=null,HS_XBASE="history";
 const REASON={nightly:"nightly update","hourly check":"hourly check","change saved":"after a change was saved","urgent change":"right after a change by hand","opened or locked by hand":"right after a change by hand",start:"when the box started","by hand":"asked by hand",retry:"retry after a problem","queued change":"after a change was saved",buzz:"buzz"};
+// History is about the doors: changes to users, HVAC, lights, the mikva and parking are left out
+// (they stay in each person's own activity, in Settings, Users)
+const NOT_DOORS=/^(HVAC|Lighting|Mikva|Parking|Users and permissions|Added user|Removed user|Reset the password|Sent the welcome|Texted a starting password|Changed the (welcome|closed-day)|Put the welcome|Changed when a mikva|(Added|Removed) alert contact|Alert "|Changes by others|(Approved|Declined|Deleted|Edited) assistant note|(Sent|Replied on|Forwarded|Marked|Withdrew|Declined) request|Loaded sample|Turned (on|off) changes from Shul Manager)|contractor|Saved the thermostat/i;
+function doorLog(t){return !NOT_DOORS.test(String(t||""))}
 function renderLog(){
   if(!$("#logRows"))return;
   document.querySelectorAll("#hsKind [data-k]").forEach(b=>b.classList.toggle("on",b.dataset.k===HS.k));
   $("#hsDays").value=HS.days;
-  const names=[...new Set([...S.users.map(u=>u.name),...S.log.map(l=>l.u)].filter(Boolean))];
+  const names=[...new Set(S.log.filter(l=>doorLog(l.text)).map(l=>l.u).filter(Boolean))].sort();
   $("#hsWho").innerHTML=`<option value="">Everyone</option>`+names.map(n=>`<option${n===HS.who?" selected":""}>${esc(n)}</option>`).join("");
   $("#hsWho").hidden=HS.k!=="people"&&HS.k!=="all";
   const Y=HS.days==="y",days=Y?2:+HS.days,from=Y?nyToMs(addDays(todayNY(),-1),0):days===1?nyToMs(todayNY(),0):Date.now()-days*864e5,upto=Y?nyToMs(todayNY(),0):Infinity,inP=t=>t>=from&&t<upto;
@@ -6423,7 +6461,7 @@ function renderLog(){
   Promise.all([want("box")?getRuns(days).catch(()=>[]):[],want("doors")?getActivity(days,"mode").catch(()=>({events:[]})):{events:[]}]).then(([runs,act])=>{
     if(!$("#logRows"))return;
     const items=[],q=HS.q.trim().toLowerCase();
-    if(want("people"))(isAdmin()?S.log:S.log.filter(l=>l.u===S.me)).forEach(l=>{if(inP(l.t)&&(!HS.who||l.u===HS.who))items.push({t:l.t,k:"people",u:l.u,title:l.text,sub:l.u})});
+    if(want("people"))(isAdmin()?S.log:S.log.filter(l=>l.u===S.me)).forEach(l=>{if(inP(l.t)&&doorLog(l.text)&&(!HS.who||l.u===HS.who))items.push({t:l.t,k:"people",u:l.u,title:l.text,sub:l.u})});
     const quiet={};
     runs.forEach(x=>{if(!inP(x.at)||x.reason==="buzz")return;const dk=nyDate(x.at),n=x.actions||0,er=(x.errors||[]).length;
       const qd=quiet[dk]||(quiet[dk]={n:0,bad:0});qd.n++;if(er)qd.bad++;
