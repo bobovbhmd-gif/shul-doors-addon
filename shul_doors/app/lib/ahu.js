@@ -176,6 +176,12 @@ const R = {
   fan: 596,            // 90.0 while the unit runs, 0 when off (the 90.0 by the fan on the unit's screen)
   raDamper: 646,       // "RA Damper" output: 20 while running, 100 when off
   oaDamper: 642,       // "OA Damper" output (Analog Outputs screen); 643 and 638 read the same. Checked side by side on the unit Dec 13 2026: 99.0 here, 98.2 to 99.7 on the unit. (499 lags behind it.)
+  // The gas unit (unit 2) has a roof exhaust and an energy wheel; matched on its screen Dec 15 2026:
+  // exhaust damper 644 (100.0; the dampers come in pairs: OA 642/643, EA 644/645, RA 646/647), exhaust
+  // fan 610 (80.0, with 611; the supply fan is 596/597), exhaust air 458 (66.6 to 69 as the screen went
+  // 66.7 to 68.8) and the air after the wheel 454 (68.9 to 70.1 as the screen went 69.1 to 70.1).
+  // The first unit has none of these, so its drawing doesn't show them.
+  exDamper: 644, exFan: 610, exTemp: 458, wheelOut: 454,
   clock: 670,          // 670-675: year, month, day, hour (0-23), minute, second
   bandCount: 215,
   bandsFrom: 216,      // 16 bands, 3 regs each: hour, minute, mode(1=on,0=off)
@@ -289,6 +295,8 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
       roomTarget: temp(at(400, b400, R.roomTarget)), roomHeatTarget: temp(at(400, b400, R.roomHeatTarget)),
       status: at(400, b400, R.status), statusText: STATUS[at(400, b400, R.status)] || null,
       fan: pct(at(590, b590, R.fan)), raDamper: pct(at(590, b590, R.raDamper)), oaDamper: pct(at(590, b590, R.oaDamper)),
+      exDamper: pct(at(590, b590, R.exDamper)), exFan: pct(at(590, b590, R.exFan)),
+      exTemp: temp(at(400, b400, R.exTemp)), wheelOut: temp(at(400, b400, R.wheelOut)),
       clock, clockOff: clockOff(clock),
       circuits,
       activeBands: typeof count === "number" && count <= 16 ? count : null,
@@ -319,6 +327,8 @@ function createAhu({ host, port = 502, unitId = 1, log = () => {}, makeClient = 
       roomTarget: temp(at(417, b417, R.roomTarget)), roomHeatTarget: temp(at(417, b417, R.roomHeatTarget)),
       status: at(417, b417, R.status), statusText: STATUS[at(417, b417, R.status)] || null,
       fan: pct(at(596, b596, R.fan)), raDamper: pct(at(596, b596, R.raDamper)), oaDamper: pct(at(596, b596, R.oaDamper)),
+      exDamper: pct(at(596, b596, R.exDamper)), exFan: pct(at(596, b596, R.exFan)),
+      exTemp: temp(at(417, b417, R.exTemp)), wheelOut: temp(at(417, b417, R.wheelOut)),
     };
   }
 
