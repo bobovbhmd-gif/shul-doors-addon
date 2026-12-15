@@ -532,7 +532,7 @@ function flowSvg(a){
     ${damper(113,375,32,90,false,a.oaDamper||0)}${T(30,362,pc(a.oaDamper),"vb")}
     ${probe(225,492,430)}${TV2(225,534,a.outside,a.outsideRH)}${T(225,576,"Ambient","lb","middle")}
     ${probe(555,492,430)}${T(ex?596:535,534,ex?(a.wheelOut==null?"·":f1(a.wheelOut)):"0.0","v",ex?"end":"start")}${T(602,530,"°F","u")}
-    <rect class="sec" x="725" y="372" width="36" height="96"/><rect class="sec" x="761" y="372" width="100" height="96"/><rect class="sec" x="861" y="372" width="40" height="96"/>${ex?"":lvl(725,cool,"#3aa0e8")+lvl(861,heat,"#e5484d")}
+    <rect class="sec" x="725" y="372" width="36" height="96"/><rect class="sec" x="761" y="372" width="100" height="96"/><rect class="sec" x="861" y="372" width="40" height="96"/>${lvl(725,cool,"#3aa0e8")+lvl(861,heat,"#e5484d")}
     ${probe(810,492,430)}${T(782,534,f1(a.afterCoil))}${T(870,530,"°F","u")}
     ${T(962,352,f1(a.fan))}${T(1088,350,"0.0")}
     ${fan(985,420,52,true)}
@@ -575,7 +575,7 @@ function compHtml(){
   return a.circuits.map(c=>`<h2>Compressor ${c.n}</h2><div class="card">
     <div class="row"><span class="k"><b>${c.running?"Running":"Stopped"}</b></span><span class="pill ${c.running?"cool":""}">${c.running?pc(c.speed):"Off"}</span></div>
     ${CROWS.map(([k,l,f])=>`<div class="row"><span class="k"><b>${l}</b></span><span class="v">${f(c[k])}</span></div>`).join("")}
-  </div>`).join("")+`<p class="note">Names follow the unit's points list. Not yet checked against the unit's own Circuit screen.</p><p class="note live${LIVE_OK?" on":""}"><i class="ldot" aria-hidden="true"></i>${LIVE_OK?`Live · read ${secT(a.liveAt||a.at||NOW_AT)}. Updates every 5 seconds.`:`Read ${fmtT(a.at||NOW_AT)}. Updates every 30 seconds.`}</p>`;
+  </div>`).join("")+`<p class="note">${U===2?"Checked against the unit's own Circuit 1 screen on Dec 15.":"Names follow the unit's points list. Not yet checked against the unit's own Circuit screen."}</p><p class="note live${LIVE_OK?" on":""}"><i class="ldot" aria-hidden="true"></i>${LIVE_OK?`Live · read ${secT(a.liveAt||a.at||NOW_AT)}. Updates every 5 seconds.`:`Read ${fmtT(a.at||NOW_AT)}. Updates every 30 seconds.`}</p>`;
 }
 // ---------- Settings ----------
 let SETS=null,ED=null;
