@@ -36,7 +36,7 @@ Rules, door names and codes live only on the box.
    If HA refuses, the Supervisor needs updating first.
 Speed (Hershy wants releases fast): show screenshots first, then finish; open the pull request right after the
 commit so GitHub runs the full suite while you report; when he says push, merge the moment the check passes.
-Current version: 0.7.29.
+Current version: 0.7.30.
 
 ## Where the code is
 - `shul_doors/app/server.js`: Node server (ingress port 8099, text port), portal API.
