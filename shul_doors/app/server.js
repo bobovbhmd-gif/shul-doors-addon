@@ -601,9 +601,17 @@ async function ahuUnitChanges(prev, snap) {
   const a = (state && state.alerts) || {};
   if (sms && a.push) await sms.alertOnce(state, "ahuunit:" + snap.t, `Someone changed the mikva air handler at the unit (not from Shul Manager): ${what}.`, "problem", 0);
 }
+// Schedule Enable (coil 759) off on a unit's own Scheduler screen means it ignores every on and off time
+// (Dec 15: found off on the gas unit, so it ran all evening). Texted once a day while it stays off.
+async function ahuSchedOnCheck(on, key, name) {
+  if (on !== false) return;
+  const a = (state && state.alerts) || {};
+  if (sms && a.push) await sms.alertOnce(state, key, `The ${name}'s schedule is turned off on the unit, so it ignores its on and off times. To fix it at the unit: Set, Scheduler, tap Schedule Enable (it turns green).`, "problem", 24 * 3600e3);
+}
 async function ahuTick() {
   const prev = ahuLog.lastSnap(), snap = await ahuLog.tick();
   if (!snap) return;
+  if (snap.c && snap.c[759] != null) await ahuSchedOnCheck(snap.c[759] === 1, "ahuschedoff", "mikva air handler").catch(() => {});
   try { ahuWarm.feed(snap); } catch (e) { log("warn", "air handler warm up log: " + e.message); }
   await ahuUnitChanges(prev, snap).catch((e) => log("warn", "air handler changes: " + e.message));
   await ahuClockCheck(snap).catch((e) => log("warn", "air handler clock check: " + e.message));
@@ -914,6 +922,7 @@ async function ahu2Tick() {
   const snap = await ahu2Log.tick();
   if (!snap) return;
   await ahu2ClockCheck(snap).catch((e) => log("warn", "gas unit clock check: " + e.message));
+  try { const sc = await ahu2.readSchedule(); await ahuSchedOnCheck(sc && sc.enabled, "ahu2schedoff", "gas unit"); } catch (e) { log("warn", "gas unit schedule check: " + e.message); }
   await ahu2Sync("check").catch((e) => log("warn", "gas unit times: " + e.message));
 }
 const saveSt = () => { backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version }); };

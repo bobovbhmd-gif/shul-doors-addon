@@ -34,7 +34,7 @@ set(480,2);              // heat or cool: 2 = Auto
 const coils=new Array(2000).fill(0);coils[122]=1;
 // each band's days, as on the real unit (Dec 12): day d (0 Mon..6 Sun), band b at 647+16d+b-1.
 // band 1 every day, band 2 every day but Friday, band 3 Friday only; 759 = schedule enabled
-for(let d=0;d<7;d++){coils[647+16*d]=1;if(d!==4)coils[648+16*d]=1;}coils[647+16*4+2]=1;coils[759]=1;const dins=new Array(2000).fill(0);dins[7]=1;
+for(let d=0;d<7;d++){coils[647+16*d]=1;if(d!==4)coils[648+16*d]=1;}coils[647+16*4+2]=1;coils[759]=process.argv.includes("schedoff")?0:1;const dins=new Array(2000).fill(0);dins[7]=1;
 // band 1's weekday grid in a made up place (a high holding register, bits Mon..Sun)
 set(7000,0b1111111);
 // "live": values move the way a running unit's do (supply air and its mirror, one on/off value)
