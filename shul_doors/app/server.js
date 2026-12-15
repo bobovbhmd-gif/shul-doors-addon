@@ -640,11 +640,12 @@ async function ahuPlanWrite(by) {
   ahuPlanBusy = true;
   try {
     let cur = null; try { cur = await ahu.readSchedule(); } catch { /* read below */ }
-    if (cur && ahuPlanLib.sameBands(cur, wk.bands)) { state.ahuPlanLast = { at: Date.now(), ok: true, same: true, from: wk.from }; return state.ahuPlanLast; }
+    if (cur && ahuPlanLib.sameBands(cur, wk.bands)) { state.ahuPlanLast = { at: Date.now(), ok: true, same: true, from: wk.from }; setTimeout(() => ahu2Sync("week plan", true).catch(() => {}), 0); return state.ahuPlanLast; }
     let r; try { r = await ahu.setSchedule(wk.bands); } catch (e) { r = { ok: false, error: e.message }; }
     if (r.before || r.after) ahuChg.wroteSchedule({ ...r, by, where: "Week plan" });
     log(r.ok ? "info" : "warn", `air handler week plan from ${wk.from} by ${by}: ${r.ok ? "written" : r.error}`);
     state.ahuPlanLast = { at: Date.now(), ok: !!r.ok, error: r.ok ? "" : r.error, from: wk.from };
+    setTimeout(() => ahu2Sync("week plan", true).catch(() => {}), 0);
     if (!r.ok) { const a = state.alerts || {}; if (sms && a.push) await sms.alertOnce(state, "ahuplan:" + wk.from, `The mikva air handler's week plan couldn't be written: ${String(r.error).slice(0, 160)}`, "problem", 0); }
     return state.ahuPlanLast;
   } finally { ahuPlanBusy = false; writeJson("state.json", state); }
@@ -794,6 +795,7 @@ async function ahuShared(req, res, p, u, who) {
     let r; try { r = await ahu.setSchedule(b.bands); } catch (e) { return send(res, 400, { ok: false, error: e.message }); }
     ahuChg.wroteSchedule({ ...r, by: who.name, where: who.where });
     log(r.ok ? "info" : "warn", `air handler on and off times by ${who.name} (${who.where}): ${schedText(r.before)} to ${schedText(r.after)}: ${r.ok ? "worked" : r.error}`);
+    if (r.ok) setTimeout(() => ahu2Sync("times changed", true).catch(() => {}), 0);
     return send(res, r.ok ? 200 : 400, { ok: r.ok, error: r.error, writes: r.writes, text: schedText(r.after) });
   }
   if (req.method === "GET" && p === "/api/ahu/plan") {
@@ -865,16 +867,86 @@ function ahu2Live() {
   if (!ahu2LiveBusy) ahu2LiveBusy = ahuWithin(ahu2.readLive(), 8000).then((r) => (ahu2LiveLast = r)).finally(() => { ahu2LiveBusy = null; });
   return ahu2LiveBusy;
 }
+// The gas unit follows the first unit's on and off times: the week plan's week (holidays included)
+// when the plan runs the units, else the first unit's own times. A "turn on now" run stays on the
+// first unit only. A super admin turns this on (state.ahu2Follow) or gives it its own times again.
+const ahu2Follows = () => !!(state && state.ahu2Follow);   // off until a super admin turns it on
+let ahu2SyncAt = 0, ahu2SyncBusy = false;
+async function ahu2Want() {
+  if (ahuPlanOf().mode === "live") { const wk = ahuPlanWeek(); return wk.error ? null : wk.bands; }
+  if (ahuRunActive()) return state.ahuRun.base || null;
+  const s = await ahu.readSchedule();
+  const list = s && s.bands ? s.bands.slice(0, s.count) : null;
+  return list && list.length && list.every((b) => b.days) ? list.map((b) => ({ hour: b.hour, min: b.min, on: b.on, days: b.days })) : null;
+}
+async function ahu2Sync(why, force) {
+  if (!ahu2Follows() || !ahu2.configured() || !ahu.configured() || ahu2SyncBusy) return null;
+  if (!force && Date.now() - ahu2SyncAt < 10 * 60e3) return null;
+  ahu2SyncBusy = true; ahu2SyncAt = Date.now();
+  try {
+    let want; try { want = await ahu2Want(); } catch (e) { want = null; }
+    if (!want) return null;
+    let cur = null; try { cur = await ahu2.readSchedule(); } catch { /* the write reads it again */ }
+    if (cur && ahuPlanLib.sameBands(cur, want)) { state.ahu2Sync = { ...(state.ahu2Sync || {}), checked: Date.now(), ok: true, same: true, error: "" }; return state.ahu2Sync; }
+    let r; try { r = await ahu2.setSchedule(want); } catch (e) { r = { ok: false, error: e.message }; }
+    log(r.ok ? "info" : "warn", `gas unit times copied from the first unit (${why}): ${r.ok ? "written" : r.error}`);
+    state.ahu2Sync = { at: Date.now(), checked: Date.now(), ok: !!r.ok, same: !!r.ok, error: r.ok ? "" : String(r.error || ""), why, text: r.after ? schedText(r.after) : "" };
+    if (!r.ok) { const a = state.alerts || {}; if (sms && a.push) await sms.alertOnce(state, "ahu2sync", `The gas unit's on and off times couldn't be copied from the mikva air handler: ${String(r.error).slice(0, 160)}`, "problem"); }
+    return state.ahu2Sync;
+  } finally { ahu2SyncBusy = false; try { writeJson("state.json", state); } catch { /* next time */ } }
+}
+// the gas unit's clock: the same check and fix as the first unit's (New York time)
+let ahu2FixAt = 0;
+async function ahu2ClockCheck(snap) {
+  const h = (snap && snap.h) || {}, off = ahuT.clockOff({ y: h[670], mo: h[671], d: h[672], h: h[673], mi: h[674], s: h[675] }, snap.t);
+  if (off === null || Math.abs(off) <= 5) return;
+  const cf = (state && state.ahu2Clock) || {}, a = (state && state.alerts) || {};
+  if (cf.auto && cf.test && cf.test.ok && Date.now() - ahu2FixAt > 30 * 60e3) {
+    ahu2FixAt = Date.now();
+    let r; try { r = await ahu2.setClock(); } catch (e) { r = { ok: false, error: e.message }; }
+    log(r.ok ? "info" : "warn", `gas unit clock was ${ahuOffText(off)}: ${r.ok ? "set right" : r.error}`);
+    if (sms && a.push) await sms.alertOnce(state, "ahu2clockfix:" + Math.round(Date.now() / 60e3), r.ok ? `The gas unit's clock was ${ahuOffText(off)}. Shul Manager set it right.` : `The gas unit's clock is ${ahuOffText(off)} and Shul Manager couldn't set it: ${String(r.error).slice(0, 120)}`, "problem", 0);
+    return;
+  }
+  if (sms && a.push) await sms.alertOnce(state, "ahu2clock", `The gas unit's clock is ${ahuOffText(off)}, so it turns on and off at the wrong times. To fix it: Shul Manager, Mikva, Air handler, Gas unit, Schedule, Set unit clock now.`, "problem");
+}
+async function ahu2Tick() {
+  const snap = await ahu2Log.tick();
+  if (!snap) return;
+  await ahu2ClockCheck(snap).catch((e) => log("warn", "gas unit clock check: " + e.message));
+  await ahu2Sync("check").catch((e) => log("warn", "gas unit times: " + e.message));
+}
+const saveSt = () => { backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version }); };
 const U2_NOT_SET = "The second unit's address isn't set yet. Add it in the add-on's Configuration tab (ahu2_host).";
 async function ahu2Shared(req, res, p, u, who) {
-  if (req.method !== "GET") return send(res, 403, { error: "The second unit is read only for now. Nothing is written to it." });
+  if (req.method === "POST" && (p === "/api/ahu/follow" || p === "/api/ahu/clock" || p === "/api/ahu/clockauto")) {
+    if (!who.sched) return send(res, 403, { error: "Only a super admin can do this for the gas unit." });
+    const b = (await readBody(req)) || {};
+    if (p === "/api/ahu/follow") {
+      state.ahu2Follow = !!b.on; saveSt();
+      log("info", `gas unit ${b.on ? "follows the first unit's times" : "has its own times"} (${who.name})`);
+      const r = b.on ? await ahu2Sync("turned on", true) : null;
+      return send(res, 200, { ok: !r || r.ok, error: r && !r.ok ? r.error : "", follow: ahu2Follows(), sync: state.ahu2Sync || null });
+    }
+    if (p === "/api/ahu/clock") {
+      let r; try { r = await ahu2.setClock(); } catch (e) { r = { ok: false, error: e.message }; }
+      log(r.ok ? "info" : "warn", `gas unit clock set by ${who.name}: ${r.ok ? "worked" : r.error}`);
+      state.ahu2Clock = { ...(state.ahu2Clock || {}), test: { at: Date.now(), ok: !!r.ok } }; if (!r.ok) state.ahu2Clock.auto = false;
+      saveSt(); return send(res, 200, r);
+    }
+    const cf = state.ahu2Clock || {};
+    if (b.on && !(cf.test && cf.test.ok)) return send(res, 400, { error: "Press Set unit clock now first and check the unit's screen. The automatic fix can be turned on once that worked." });
+    state.ahu2Clock = { ...cf, auto: !!b.on }; saveSt();
+    return send(res, 200, { ok: true, auto: !!b.on });
+  }
+  if (req.method !== "GET") return send(res, 403, { error: "The gas unit is read only here, except its clock and following the first unit's times." });
   if (p === "/api/ahu/live") {
     if (!ahu2.configured()) return send(res, 200, { ok: false, configured: false, error: U2_NOT_SET });
     try { return send(res, 200, await ahu2Live()); } catch (e) { return send(res, 200, { ok: false, configured: true, error: e.message }); }
   }
   if (p === "/api/ahu") {
     if (!ahu2.configured()) return send(res, 200, { ok: false, configured: false, error: U2_NOT_SET });
-    try { return send(res, 200, { ...(await ahuWithin(ahu2.read(), 25000)), canRun: false, readOnly: true }); }
+    try { const cf = state.ahu2Clock || {}; return send(res, 200, { ...(await ahuWithin(ahu2.read(), 25000)), canRun: false, readOnly: true, clockFix: { auto: !!cf.auto, test: cf.test || null }, follow: ahu2Follows(), sync: state.ahu2Sync || null, planMode: ahuPlanOf().mode }); }
     catch (e) { return send(res, 200, { ok: false, configured: true, error: e.message }); }
   }
   if (p === "/api/ahu/values" || p === "/api/ahu/regs") { if (!ahu2Log.lastSnap() && ahu2.configured()) await ahu2Log.tick(); return send(res, 200, { configured: ahu2.configured(), ...ahu2Log.regs(), readOnly: true }); }
@@ -903,7 +975,7 @@ async function ahu2Shared(req, res, p, u, who) {
   }
   return send(res, 404, { error: "Not for the second unit yet." });
 }
-if (ahu2.configured()) { setTimeout(() => ahu2Log.tick().catch((e) => log("warn", "second unit: " + e.message)), 40000).unref(); setInterval(() => ahu2Log.tick().catch((e) => log("warn", "second unit: " + e.message)), +process.env.SD_AHU_LOG_MS || 120000).unref(); }
+if (ahu2.configured()) { setTimeout(() => ahu2Tick().catch((e) => log("warn", "gas unit: " + e.message)), 40000).unref(); setInterval(() => ahu2Tick().catch((e) => log("warn", "gas unit: " + e.message)), +process.env.SD_AHU_LOG_MS || 120000).unref(); }
 if (ahu.configured()) { setTimeout(() => ahuTick(), 20000).unref(); setInterval(() => ahuTick(), +process.env.SD_AHU_LOG_MS || 120000).unref(); }
 
 const lights = createLights({ pelican, saveState: () => { try { backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version }); } catch (e) { log("warn", "lights: " + e.message); } }, engine: { info: (d) => engine.info(d), addDays: (d, n) => engine.addDays(d, n), cond: (n, x, d, sec) => engine.cond(n, x, d, sec) }, getState: () => state, getStore: () => store, save: () => writeJson("store.json", store),

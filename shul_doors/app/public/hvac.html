@@ -80,6 +80,7 @@ button.row:active{background:var(--surface2)}
 .btn[disabled]{opacity:.45;cursor:default}
 .lnk{background:none;border:0;color:var(--accent);padding:10px 4px;cursor:pointer;font-weight:500;min-height:44px}
 .err{background:var(--bad-soft);color:var(--bad);border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
+input.sw{appearance:none;-webkit-appearance:none;flex:none;width:51px;height:31px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;transition:background .2s;margin:0}input.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s}input.sw:checked{background:#34c759}input.sw:checked::after{left:22px}input.sw:disabled{opacity:.5}
 .warnbox{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:12px 14px;font-size:14px;margin:0 0 10px}
 .adv{margin-top:12px}
 .adv>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:14px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);font-weight:500;min-height:50px}
@@ -434,6 +435,8 @@ async function runPick(v){
   toast(r.ok?(v==="stop"?"Back to the schedule.":r.text||"Turned on."):(r.error||"It didn't work."));
 }
 document.addEventListener("change",async ev=>{const t=ev.target;
+  if(t.matches("[data-follow]")){const on=t.checked;if(on&&!confirm(`Copy ${HV.unit.name}'s on and off times to the gas unit, and keep them the same from now on?\n\nIts own times on its Scheduler are replaced.`)){t.checked=false;return}
+    FOLBUSY=true;render();const r=await api("api/ahu/follow",{on});FOLBUSY=false;await loadNow();render();toast(r.ok?(on?"The gas unit now has the same times.":"The gas unit keeps its own times now."):(r.error||"Didn't work."));return}
   if(t.matches("[data-ckauto]")){const on=t.checked,r=await api("api/ahu/clockauto",{on});if(!r.ok){t.checked=!on;toast(r.error||"Didn't save.");return}toast(on?"The unit's clock will be set right by itself.":"The automatic clock fix is off.");await loadNow();render();return}if(t.matches("[data-run]")&&t.value)runPick(t.value)});
 function nowHtml(){
   const a=NOW;
@@ -609,9 +612,20 @@ function setListHtml(adv){
   ${list.some(x=>!x.sure)?`<p class="note">"Not yet checked" means the name was matched from the unit's setup screens and points list, but no change was checked on the unit's own screen yet.</p>`:""}`;
 }
 // the Schedule tab: the week plan, the unit's own times, and the clock that runs them
+// the gas unit: its times follow the first unit (week plan and holidays included), or its own
+function followHtml(){
+  if(U!==2||!NOW||!NOW.ok)return "";
+  const on=!!NOW.follow,sy=NOW.sync||{},u1=esc(HV.unit.name);
+  const st=!on?"Its own times. Nothing is copied to it.":sy.error?`<span style="color:var(--bad)">Couldn't copy: ${esc(sy.error)}</span>`:sy.same?`Same times now${sy.checked?", checked "+esc(fmtT(sy.checked)):""}.`:"Copies within a few minutes.";
+  return `<h2>Times</h2><div class="card">
+    ${HV0.sched?`<label class="row" style="cursor:pointer"><span class="k"><b>Same times as ${u1}</b><span>${NOW.planMode==="live"?"The week plan, holidays included":"Its on and off times"}. A turn on now stays on each unit.</span></span><input type="checkbox" class="sw" data-follow${on?" checked":""}${FOLBUSY?" disabled":""} aria-label="Same times as ${u1}"></label>`
+      :`<div class="row"><span class="k"><b>${on?"Same times as "+u1:"Its own times"}</b></span></div>`}
+    <div class="row"><span class="k"><span>${st}</span></span></div></div>`;
+}
+let FOLBUSY=false;
 function schTabHtml(){
-  return `${U===1?planRow():""}${schHtml()}
-  <h2>Unit clock</h2><div class="card">${NOW&&NOW.ok&&NOW.clockOff!=null?clockLine(NOW)+(HV.sched?clockTools(NOW):""):`<div class="row"><span class="k"><b>${NOW&&!NOW.ok?esc(NOW.error||"The unit didn't answer."):"Loading…"}</b></span></div>`}</div>`;
+  return `${U===1?planRow():followHtml()}${schHtml()}
+  <h2>Unit clock</h2><div class="card">${NOW&&NOW.ok&&NOW.clockOff!=null?clockLine(NOW)+(HV.sched||(U===2&&HV0.sched)?clockTools(NOW):""):`<div class="row"><span class="k"><b>${NOW&&!NOW.ok?esc(NOW.error||"The unit didn't answer."):"Loading…"}</b></span></div>`}</div>`;
 }
 // super admins: set the unit's clock to the real time, and let it be set right by itself
 let CKBUSY=false;
@@ -1216,7 +1230,7 @@ document.addEventListener("click",async ev=>{
 });
 let PRINTING=false;
 // ---------- render and events ----------
-const U2NOTE=()=>U===2?`<div class="warnbox u2note">Read only for now: you can see this unit, but nothing is sent to it from here.</div>`:"";
+const U2NOTE=()=>U===2?`<div class="warnbox u2note">${NOW&&NOW.ok&&NOW.follow?`Its on and off times follow ${esc(HV.unit.name)}. Everything else is read only here.`:"Read only for now: you can see this unit, but nothing is sent to it from here."}</div>`:"";
 function render(){
   const m=$("#main");
   if(TAB==="sch")m.innerHTML=U2NOTE()+(VIEW==="plan"&&U===1?planHtml():schTabHtml());
