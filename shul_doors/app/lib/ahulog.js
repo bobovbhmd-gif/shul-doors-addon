@@ -13,6 +13,9 @@ const KNOWN = {
   h100: "Supply air", h417: "Return air (the room)", h442: "Outside (Ambient on the unit)", h422: "Air after the coil",
   h434: "Room humidity", h438: "Room dew point", h446: "Outside humidity", h450: "Outside dew point",
   h481: "Status (3 Cooling, 5 Off)", h596: "Supply fan now (Supply Fan output)",
+  // the gas unit's roof exhaust and energy wheel (checked on its screen Dec 15)
+  h454: "Air after the wheel (gas unit, ERW SA Exit)", h458: "Exhaust air (gas unit, ERW EA Exit)",
+  h610: "Exhaust fan now (gas unit)", h644: "Exhaust damper now (gas unit)",
   // settings, named as on the unit's own setup screens (checked Dec 12)
   h477: "Heating Mode StPt (Start Set Up)", h478: "Cooling Mode StPt (Start Set Up)", h479: "Dehum Mode StPt (Start Set Up)",
   h503: "SA Htg StPt", h504: "SA Clg StPt", h577: "Reheat StPt",

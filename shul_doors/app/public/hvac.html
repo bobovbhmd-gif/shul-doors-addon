@@ -158,7 +158,7 @@ details.rday[open]>summary .chev{transform:rotate(-135deg)}
 .flow .fanc{fill:url(#ffan);stroke:#3f4750;stroke-width:3}
 .flow .blades path{fill:none;stroke:#6e7883;stroke-width:2.5}.flow .blades .tri{fill:#3f4750;stroke:none}
 /* the supply fan turns while it runs, like on the unit's screen (this unit has no exhaust fan: the submittal lists Enthalpy Wheel / Exhaust Fan: None, the supply fan pulls in the outside air) */
-.flow.run .blades.spin{animation:hvspin 1.2s linear infinite;transform-box:fill-box;transform-origin:center}
+.flow.run .blades.spin,.flow .blades.spin.own{animation:hvspin 1.2s linear infinite;transform-box:fill-box;transform-origin:center}
 @keyframes hvspin{to{transform:rotate(360deg)}}
 .row .k span.bon,.row .k span.boff{display:inline;font-size:inherit;font-weight:600;color:var(--ok)}.row .k span.boff{color:var(--muted)}
 .dayp{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:8px 0 4px}
@@ -479,13 +479,21 @@ function flowSvg(a){
   // Parts this unit doesn't have (exhaust fan and damper, energy wheel, a sensor after the wheel,
   // supply pressure, airflow) read 0.0 or nothing there, as on the unit's screen.
   const run=(a.fan||0)>0;
+  // the cooling coil (blue) and the reheat coil (red) fill from the bottom like on the unit's screen:
+  // blue by how hard the compressors work (the higher Comp Demand), red by the Reheat Valve.
+  // First unit only for now; the gas unit's are added once checked on its own screen.
+  const most=k=>{const v=(a.circuits||[]).map(c=>+c[k]).filter(x=>isFinite(x));return v.length?Math.max(0,Math.min(100,Math.max(...v))):0};
+  const cool=most("demand"),heat=most("reheat");
+  const lvl=(x,p,col)=>{const w=x===725?36:40,h=Math.round(92*p/100);return `<rect x="${x+2}" y="${468-2-h}" width="${w-4}" height="${h}" fill="${col}" opacity=".85"/><rect x="${x+2}" y="374" width="${w-4}" height="92" fill="none" stroke="${col}" stroke-width="3"/>`};
   // The gas unit (unit 2) has a roof exhaust (damper, fan, exhaust air sensor), so its exhaust part
   // is not grayed out. It also has an energy wheel. Its values show "·" until their numbers on the unit are known.
   const ex=U===2;
   const f1=v=>v==null||isNaN(v)?"":Number(v).toFixed(1);
   const T=(x,y,t,c="v",anc="start")=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${anc}">${esc(t)}</text>`;
   // a temperature and humidity pair, centered over (or under) its sensor
-  const TV=(x,y,t,h)=>`<text x="${x}" y="${y}" text-anchor="middle"><tspan class="v">${esc(f1(t))}</tspan><tspan class="u" dx="6">°F</tspan><tspan class="v" dx="22">${esc(f1(h))}%</tspan><tspan class="u" dx="8">humidity</tspan></text>`;
+  // the room air: the temperature sits centered over its sensor, the humidity follows to its right (TV2: the pair centered, for the outside air below)
+  const TV2=(x,y,t,h)=>`<text x="${x}" y="${y}" text-anchor="middle"><tspan class="v">${esc(f1(t))}</tspan><tspan class="u" dx="6">°F</tspan><tspan class="v" dx="22">${esc(f1(h))}%</tspan><tspan class="u" dx="8">humidity</tspan></text>`;
+  const TV=(x,y,t,h)=>`<text x="${x}" y="${y}" text-anchor="middle" class="v">${esc(f1(t))}</text><text x="${x+40}" y="${y}"><tspan class="u">°F</tspan><tspan class="v" dx="22">${esc(f1(h))}%</tspan><tspan class="u" dx="8">humidity</tspan></text>`;
   // a damper: a frame with four round blades. Each blade turns with the damper: along the air when
   // fully open, across the air when shut, in between by the percent open (the air goes across a
   // standing damper, and up and down through a flat one)
@@ -495,7 +503,7 @@ function flowSvg(a){
       o+=`<circle class="blade" cx="${cx}" cy="${cy}" r="${r}"/><ellipse class="bl" cx="${cx}" cy="${cy}" rx="${r*.95}" ry="${r*.24}" transform="rotate(${(flat?90:0)+turn} ${cx} ${cy})"/>`}return o};
   // a sensor: a flat plate on the duct wall, a stem into the duct and a bulb
   const probe=(x,plate,bulb)=>{const up=bulb<plate;return `<rect class="pp" x="${x-34}" y="${plate-(up?0:6)}" width="68" height="6" rx="2"/><rect class="ps" x="${x-5}" y="${Math.min(plate,bulb)}" width="10" height="${Math.abs(plate-bulb)}" rx="3"/><rect class="pk" x="${x-9}" y="${up?bulb+8:bulb-24}" width="18" height="16" rx="3"/><circle class="pb" cx="${x}" cy="${bulb}" r="5"/>`};
-  const fan=(cx,cy,r,spin)=>`<circle class="fanc" cx="${cx}" cy="${cy}" r="${r}"/><g class="blades${spin?" spin":""}">${[0,45,90,135,180,225,270,315].map(d=>`<path d="M${cx} ${cy} q${r*.55} ${-r*.25} ${r*.9} ${r*.05}" transform="rotate(${d} ${cx} ${cy})"/>`).join("")}<path class="tri" d="M${cx-r*.55} ${cy} l${r*.22} -${r*.13} v${r*.26}z"/></g>`;
+  const fan=(cx,cy,r,spin,own)=>`<circle class="fanc" cx="${cx}" cy="${cy}" r="${r}"/><g class="blades${spin?" spin":""}${own?" own":""}">${[0,45,90,135,180,225,270,315].map(d=>`<path d="M${cx} ${cy} q${r*.55} ${-r*.25} ${r*.9} ${r*.05}" transform="rotate(${d} ${cx} ${cy})"/>`).join("")}<path class="tri" d="M${cx-r*.55} ${cy} l${r*.22} -${r*.13} v${r*.26}z"/></g>`;
   return `<svg class="flow${run?" run":""}" viewBox="0 0 1290 640" role="img" aria-label="Air ${run?"moving":"stopped"}: return ${deg(a.returnAir)}, outside ${deg(a.outside)}, after the coil ${deg(a.afterCoil)}, supply ${deg(a.supplyAir)}, fan ${pc(a.fan)}">
     <defs><linearGradient id="fbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cc2f2"/><stop offset=".55" stop-color="#2d9be6"/><stop offset="1" stop-color="#1c7fd2"/></linearGradient>
       <linearGradient id="fdh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7f8f9"/><stop offset=".5" stop-color="#e2e6ea"/><stop offset="1" stop-color="#cdd3d9"/></linearGradient>
@@ -508,10 +516,10 @@ function flowSvg(a){
     <rect class="duct" x="685" y="368" width="590" height="104" fill="url(#fdh)"/>
     <rect x="570" y="252" width="115" height="140" fill="url(#fdv)"/><rect x="686" y="369" width="22" height="102" fill="url(#fdh)"/>
     <line class="dedge" x1="570" y1="258" x2="570" y2="385"/><line class="dedge" x1="685" y1="258" x2="685" y2="368"/>
-    ${T(30,128,"Exhaust damper","lb")}${T(30,168,ex?pc(a.exDamper):"0%","vb")}
+    ${T(30,ex?88:128,"Exhaust damper","lb")}${T(30,ex?128:168,ex?pc(a.exDamper):"0%","vb")}
     ${damper(120,170,32,100,false,ex?a.exDamper||0:0)}
-    ${fan(225,228,50,ex&&(a.exFan||0)>0)}${ex?T(228,293,a.exFan==null?"·":f1(a.exFan),"v","middle"):""}
-    ${probe(305,140,205)}${T(295,112,ex?(a.exTemp==null?"·":f1(a.exTemp)):"0.0")}${T(360,108,"°F","u")}
+    ${fan(225,208,48,ex&&(a.exFan||0)>0,true)}${ex?T(225,148,a.exFan==null?"·":f1(a.exFan),"v","middle"):""}
+    ${probe(305,140,205)}${T(ex?352:295,112,ex?(a.exTemp==null?"·":f1(a.exTemp)):"0.0","v",ex?"end":"start")}${T(360,108,"°F","u")}
     <rect class="wheel" x="372" y="175" width="80" height="270" rx="4"/>${[195,225,255,285,315,345,375,405,430].map(y=>`<line class="wl" x1="372" y1="${y}" x2="452" y2="${y}"/>`).join("")}
     <rect class="dfr" x="402" y="176" width="20" height="30" rx="2"/><rect class="dfr" x="402" y="412" width="20" height="32" rx="2"/>
     ${ex?T(470,322,a.wheel==null?"·":f1(a.wheel),"v"):T(370,152,"Closed","lb")+T(357,509,"Closed","lb")}
@@ -522,9 +530,9 @@ function flowSvg(a){
     ${damper(565,303,123,30,true,a.raDamper||0)}${T(705,300,"Return air damper","lb")}${T(705,340,pc(a.raDamper),"vb")}
     ${T(30,326,"Outside air damper","lb")}
     ${damper(113,375,32,90,false,a.oaDamper||0)}${T(30,362,pc(a.oaDamper),"vb")}
-    ${probe(225,492,430)}${TV(225,534,a.outside,a.outsideRH)}${T(225,576,"Ambient","lb","middle")}
-    ${probe(555,492,430)}${T(535,534,ex?(a.wheelOut==null?"·":f1(a.wheelOut)):"0.0")}${T(602,530,"°F","u")}
-    <rect class="sec" x="725" y="372" width="36" height="96"/><rect class="sec" x="761" y="372" width="100" height="96"/><rect class="sec" x="861" y="372" width="40" height="96"/>
+    ${probe(225,492,430)}${TV2(225,534,a.outside,a.outsideRH)}${T(225,576,"Ambient","lb","middle")}
+    ${probe(555,492,430)}${T(ex?596:535,534,ex?(a.wheelOut==null?"·":f1(a.wheelOut)):"0.0","v",ex?"end":"start")}${T(602,530,"°F","u")}
+    <rect class="sec" x="725" y="372" width="36" height="96"/><rect class="sec" x="761" y="372" width="100" height="96"/><rect class="sec" x="861" y="372" width="40" height="96"/>${ex?"":lvl(725,cool,"#3aa0e8")+lvl(861,heat,"#e5484d")}
     ${probe(810,492,430)}${T(782,534,f1(a.afterCoil))}${T(870,530,"°F","u")}
     ${T(962,352,f1(a.fan))}${T(1088,350,"0.0")}
     ${fan(985,420,52,true)}
