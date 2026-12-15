@@ -1243,7 +1243,7 @@ document.addEventListener("click",async ev=>{
 });
 let PRINTING=false;
 // ---------- render and events ----------
-const U2NOTE=()=>U===2?`<div class="warnbox u2note">${NOW&&NOW.ok&&NOW.follow?`Its on and off times follow ${esc(HV.unit.name)}. Everything else is read only here.`:"Read only for now: you can see this unit, but nothing is sent to it from here."}</div>`:"";
+const U2NOTE=()=>U===2?`<div class="warnbox u2note">${NOW&&NOW.ok&&NOW.follow?`Its on and off times follow ${esc(HV.unit.name)}, and its clock is set from here. Everything else is read only here.`:"Only its clock is set from here (Schedule, Unit clock). Everything else is read only here."}</div>`:"";
 function render(){
   const m=$("#main");
   if(TAB==="sch")m.innerHTML=U2NOTE()+(VIEW==="plan"&&U===1?planHtml():schTabHtml());
