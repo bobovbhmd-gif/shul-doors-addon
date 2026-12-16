@@ -91,7 +91,9 @@ function buildReport({ dir, from, to, changes = [], now = Date.now(), slot = SLO
       setpoints: rs.length ? { cool: rs[rs.length - 1].cool, heat: rs[rs.length - 1].heat } : null,
     });
     let i = 0;
-    for (let s = start; s < end; s += slot) {
+    // slot 0: every reading as it was taken (the download for a day or two)
+    if (!slot) for (const r of rs) rows.push(r);
+    else for (let s = start; s < end; s += slot) {
       while (i + 1 < rs.length && rs[i + 1].t <= s) i++;
       const r = rs[i];
       if (r && r.t <= s && s - r.t <= FRESH) rows.push({ ...r, t: s });

@@ -195,6 +195,12 @@ test("the report: each day's summary, the readings every 15 minutes, the changes
   assert.throws(() => buildReport({ dir: d, from: "2026-12-03", to: "2026-12-01" }), /first day is after/);
   assert.throws(() => buildReport({ dir: d, from: "2026-10-01", to: "2026-12-01", now: time.localToUtc("2026-12-05", 0) }), /at most 31 days/);
   assert.throws(() => buildReport({ dir: d, from: "x", to: "2026-12-01" }), /Pick the dates/);
+  // 0.7.39: slot 0 (the download for a day or two) gives every reading as taken: 151 a day, 121 with the hour gap
+  const all = buildReport({ dir: d, from: "2026-12-01", to: "2026-12-02", now: time.localToUtc("2026-12-05", 0), slot: 0 });
+  assert.equal(all.rows.filter((x) => time.localDate(x.t) === "2026-12-01").length, 151);
+  assert.equal(all.rows.filter((x) => time.localDate(x.t) === "2026-12-02").length, 121);
+  assert.equal(time.localMinute(all.rows[1].t) - time.localMinute(all.rows[0].t), 2);
+  assert.deepEqual(all.days, r.days, "the day summaries don't change");
   // a day with no log is there, with no readings
   const e = buildReport({ dir: d, from: "2026-12-03", to: "2026-12-03", now: time.localToUtc("2026-12-05", 0) });
   assert.equal(e.days[0].readings, 0); assert.equal(e.rows.length, 0);

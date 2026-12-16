@@ -873,7 +873,9 @@ async function ahuShared(req, res, p, u, who) {
   if (req.method === "GET" && (p === "/api/ahu/report" || p === "/api/ahu/report.csv")) {
     // up to a year: readings every 15 minutes for a month or less, every hour when longer
     let r; try { const f = u.searchParams.get("from"), t = u.searchParams.get("to"), n = /^\d{4}-\d{2}-\d{2}$/.test(f) && /^\d{4}-\d{2}-\d{2}$/.test(t) ? daysBetween(f, t) : 1;
-      r = buildReport({ dir: ahuLog.dir, from: f, to: t, changes: ahuChg.list(400), max: YEAR, slot: n > 31 ? 60 * 60e3 : slotFor(1) }); r.slot = n > 31 ? 60 * 60e3 : slotFor(1); }
+      // the download for a day or two has every reading (every 2 minutes); longer ones every 15 minutes or every hour
+      const sl = p.endsWith(".csv") && n <= 2 ? 0 : n > 31 ? 60 * 60e3 : slotFor(1);
+      r = buildReport({ dir: ahuLog.dir, from: f, to: t, changes: ahuChg.list(400), max: YEAR, slot: sl }); r.slot = sl; }
     catch (e) { return send(res, 400, { error: e.message }); }
     if (p.endsWith(".csv")) { r.settings = ahuSettingsNow(); res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="air-handler-report-${r.from}-to-${r.to}.csv"` }); return res.end(reportCsv(r)); }
     return send(res, 200, r);
@@ -1045,7 +1047,9 @@ async function ahu2Shared(req, res, p, u, who) {
   }
   if (p === "/api/ahu/report" || p === "/api/ahu/report.csv") {
     let r; try { const f = u.searchParams.get("from"), t = u.searchParams.get("to"), n = /^\d{4}-\d{2}-\d{2}$/.test(f) && /^\d{4}-\d{2}-\d{2}$/.test(t) ? daysBetween(f, t) : 1;
-      r = buildReport({ dir: ahu2Log.dir, from: f, to: t, changes: [], max: YEAR, slot: n > 31 ? 60 * 60e3 : slotFor(1) }); r.slot = n > 31 ? 60 * 60e3 : slotFor(1); }
+      // the download for a day or two has every reading (every 2 minutes); longer ones every 15 minutes or every hour
+      const sl = p.endsWith(".csv") && n <= 2 ? 0 : n > 31 ? 60 * 60e3 : slotFor(1);
+      r = buildReport({ dir: ahu2Log.dir, from: f, to: t, changes: [], max: YEAR, slot: sl }); r.slot = sl; }
     catch (e) { return send(res, 400, { error: e.message }); }
     if (p.endsWith(".csv")) { r.settings = ahuSettingsNow(ahu2Log); res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="gas-unit-report-${r.from}-to-${r.to}.csv"` }); return res.end(reportCsv(r)); }
     return send(res, 200, r);
