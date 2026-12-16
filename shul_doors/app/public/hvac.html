@@ -236,6 +236,18 @@ h2{text-transform:none;letter-spacing:-.01em;font-size:19px;color:var(--fg);font
 .hero2 .ht span,.hero2 .hl,.hero2 .hstats span,.hero2 .hstats b,.hero2 .runban .rs{color:#fff}
 .hero2 .hl,.hero2 .hstats span,.hero2 .runban .rs{opacity:.85}
 .hero2 .pill{background:rgba(255,255,255,.22)!important;color:#fff!important}
+.hero2.mini{display:block;text-align:left;padding:14px 16px 16px;margin-bottom:12px;cursor:pointer}
+.hero2.mini .mtop{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:18px}
+.hero2.mini .mrow{display:flex;align-items:center;gap:14px;margin-top:6px}
+.hero2.mini .ht{font-size:52px;margin:0;flex:none}.hero2.mini .ht span{font-size:20px;top:6px}
+.hero2.mini .hstats{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:0;padding:0;border:0;text-align:center}
+.hero2.mini .hstats b{display:block;font-size:16px}.hero2.mini .hstats span{font-size:11px;opacity:.85}
+.hero2.mini .chips{margin-top:10px;justify-content:flex-start}
+.hero2.mini .mwarn,.hero2.mini .merr{margin-top:10px;font-size:14px;background:rgba(0,0,0,.18);border-radius:10px;padding:8px 10px}
+.hero2.mini .btn{margin-top:10px}.hero2.mini .mfoot{margin-top:12px;font-size:14px;opacity:.9;text-align:right}
+.uhere{align-self:center;font-weight:600;white-space:nowrap}
+.cmp .cr{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-size:15px;font-variant-numeric:tabular-nums}
+.cmp .cr>span:first-child{color:var(--muted)}.cmp .cr:last-child{border:0}.cmp .ch b{font-size:16px}
 .hero2 .hstats{border-top-color:rgba(255,255,255,.28)}.hero2 .hstats div+div{border-left-color:rgba(255,255,255,.28)}
 .hero2 .chip{background:rgba(255,255,255,.16);color:#fff}.hero2 .chip.on{background:#fff;color:var(--hero-b)}
 .hero2 select{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.4);color:#fff}
@@ -314,7 +326,7 @@ const onScreen=()=>document.visibilityState==="visible"&&(!EMBED||(()=>{try{retu
 const HV=window.__HV||{name:"",write:false,outside:false,unit:{name:"Mikva air handler",tag:"AHU-2B"}};
 // two units: the first one (the mikva air handler) and the gas unit. The gas unit is read only for now.
 const HV0={write:!!HV.write,sched:!!HV.sched};
-let U=1;try{if(HV.unit2&&HV.unit2.on&&sessionStorage.getItem("hvunit")==="2")U=2}catch{}
+let U=1;
 function applyU(){HV.write=U===1&&HV0.write;HV.sched=U===1&&HV0.sched}applyU();
 const U2Q=()=>U===2?"&u=2":"";
 const $=(s,r=document)=>r.querySelector(s);
@@ -331,8 +343,8 @@ const degF=x=>x==null?"·":Number(x).toFixed(1)+"°F";
 const pc=x=>x==null?"·":Math.round(x)+"%";
 const psi=x=>x==null?"·":Math.round(x)+" psi";
 const num=x=>x==null?"·":String(Math.round(x*10)/10);
-async function api(path,body){
-  if(U===2&&/^api\/ahu/.test(path))path+=(path.includes("?")?"&":"?")+"u=2";
+async function api(path,body,u=U){
+  if(u===2&&/^api\/ahu/.test(path))path+=(path.includes("?")?"&":"?")+"u=2";
   const r=await fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{cache:"no-store"});
   let j={};try{j=await r.json()}catch{}
   if(!r.ok&&!j.error)j.error="The box answered "+r.status+".";
@@ -350,12 +362,15 @@ const ICONS={
   chg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
   rep:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg>'};
 const TABS=[["now","Now"],["sch","Schedule"],["set","Settings"]];
-let TAB="now";try{const t=sessionStorage.getItem("hvtab");if(TABS.some(x=>x[0]===t))TAB=t}catch{}
+let TAB="now";try{const t=sessionStorage.getItem("hvtab");if(!(HV.unit2&&HV.unit2.on)&&TABS.some(x=>x[0]===t))TAB=t}catch{}
 function frame(){
   $("#back").hidden=!!HV.outside;
   $("#who").textContent=HV.name||"";if(HV.company){const pw=$("#powered");pw.innerHTML=`Powered by <b>${esc(HV.company)}</b>`;pw.hidden=false}
   const u2=HV.unit2||{name:"Gas unit",tag:"RTU-C1"};
-  $("#units").innerHTML=`<button class="unit${U===1?" on":""}" type="button" data-unit="1" aria-pressed="${U===1}">${esc(HV.unit.name)}${HV.unit.tag?" · "+esc(HV.unit.tag):""}</button>`+(u2.on
+  const hide=(el,h)=>{el.hidden=h;el.style.display=h?"none":""};
+  hide($("#units"),BOTH());hide($("#tabs"),BOTH());
+  if(TWO){$("#units").innerHTML=`<button class="unit" type="button" data-home>‹ Both units</button><span class="uhere">${esc(uName(U))}${(U===2?u2.tag:HV.unit.tag)?" · "+esc(U===2?u2.tag:HV.unit.tag):""}</span>`}
+  else $("#units").innerHTML=`<button class="unit${U===1?" on":""}" type="button" data-unit="1" aria-pressed="${U===1}">${esc(HV.unit.name)}${HV.unit.tag?" · "+esc(HV.unit.tag):""}</button>`+(u2.on
     ?`<button class="unit${U===2?" on":""}" type="button" data-unit="2" aria-pressed="${U===2}">${esc(u2.name)} · ${esc(u2.tag)}</button>`
     :`<button class="unit" type="button" disabled title="Not on the network yet">${esc(u2.name)} · ${esc(u2.tag)} (not connected yet)</button>`);
   $("#tabs").innerHTML=TABS.map(([k,l])=>`<button type="button" data-tab="${k}" class="${k===TAB?"on":""}" aria-current="${k===TAB?"page":"false"}">${ICONS[k]}<span>${l}</span></button>`).join("");
@@ -374,6 +389,19 @@ let VIEW="";   // "values": every value, under Now
 // ---------- Now ----------
 let NOW=null,NOW_AT=0;
 async function loadNow(){const u0=U,r=await api("api/ahu");if(u0!==U)return;if(r.ok&&NOW&&NOW.liveAt>(r.at||0))Object.assign(r,LIVE_PART(NOW));NOW=r;NOW_AT=Date.now();}
+// both units on one Now page (when the second unit is connected): no switching, just scroll
+// it opens on both units; tapping a unit's card opens that unit's own pages (Now, Schedule, Settings)
+const TWO=!!(HV.unit2&&HV.unit2.on);
+let HOME=TWO;
+// a link straight to one unit's pages: #u1 or #u2
+{const h=/^#u([12])$/.exec(location.hash);if(h&&TWO){U=+h[1];HOME=false;applyU()}}
+const BOTH=()=>HOME&&TWO;
+let NOWS={1:null,2:null};
+async function loadBoth(){
+  const r=await Promise.all([1,2].map(u=>api("api/ahu",null,u)));
+  r.forEach((x,i)=>{const o=NOWS[i+1];if(x.ok&&o&&o.liveAt>(x.at||0))Object.assign(x,LIVE_PART(o));NOWS[i+1]=x});
+  NOW=NOWS[U];NOW_AT=Date.now();
+}
 // live mode: while the Now or Compressors screen is open and on screen, the few values that move are read every 5 seconds
 // (a small read the server shares between viewers). The full read stays every 30 seconds.
 let LIVE_OK=false,LIVE_BUSY=false,LIVE_MISS=0;
@@ -382,6 +410,11 @@ const LIVE_PART=o=>{const x={liveAt:o.liveAt};for(const k of LIVE_KEYS)x[k]=o[k]
 function secT(t){return new Date(t).toLocaleTimeString("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit",second:"2-digit"})}
 const LIVE_HERE=()=>(TAB==="now"&&!VIEW)||(TAB==="set"&&VIEW==="comp");
 async function liveTick(){
+  if(BOTH()){if(LIVE_BUSY||ED||!onScreen()||!NOWS[1])return;LIVE_BUSY=true;let ok=0;
+    try{const r=await Promise.all([1,2].map(u=>NOWS[u]&&NOWS[u].ok?api("api/ahu/live",null,u):null));
+      r.forEach((x,i)=>{const o=NOWS[i+1];if(x&&x.ok&&o&&o.ok){for(const k of LIVE_KEYS)if(k!=="circuits"||(x.circuits||[]).length)o[k]=x[k];o.liveAt=x.at;ok++}})}catch{}
+    if(ok){LIVE_OK=true;LIVE_MISS=0}else if(++LIVE_MISS>=3)LIVE_OK=false;
+    LIVE_BUSY=false;if(BOTH())patchMain(bothHtml());return}
   if(LIVE_BUSY||!LIVE_HERE()||ED||!onScreen()||!NOW||!NOW.ok)return;
   LIVE_BUSY=true;
   try{const u0=U,r=await api("api/ahu/live");if(u0!==U){LIVE_BUSY=false;return}
@@ -411,7 +444,7 @@ function clockLine(a){
 }
 // a quick turn on: one drop-down (30 minutes to 12 hours, or back to the schedule while it runs)
 const RUNS=[[30,"30 minutes"],[60,"1 hour"],[90,"1½ hours"],[120,"2 hours"],[180,"3 hours"],[240,"4 hours"],[300,"5 hours"],[360,"6 hours"],[480,"8 hours"],[600,"10 hours"],[720,"12 hours"]];
-function runCtl(a){
+function runCtl(a,u=U){
   if(!a.canRun&&!a.run)return "";
   const r=a.run;
   let ban="";
@@ -419,25 +452,26 @@ function runCtl(a){
     const lt=left>=60?`${Math.floor(left/60)} h ${left%60} min`:`${left} min`;
     ban=`<div class="runban"><div class="rt"><b>Turned on by hand</b><span>${esc(lt)} left</span></div><div class="rbar"><i style="width:${pct.toFixed(0)}%"></i></div><div class="rs">Until ${esc(fmtT(end))}, by ${esc(r.by)}. Then back to the schedule.</div></div>`}
   if(!a.canRun)return ban;
-  return ban+`<select class="psel runsel" data-run aria-label="Turn the unit on"${RUNBUSY?" disabled":""}>
+  return ban+`<select class="psel runsel" data-run data-ru="${u}" aria-label="Turn ${esc(uName(u))} on"${RUNBUSY?" disabled":""}>
     <option value="">${RUNBUSY?"Writing to the unit…":r?"Change or stop…":"Turn on now, outside the schedule…"}</option>
     ${r?`<option value="stop">Stop now: back to the schedule</option>`:""}
     ${RUNS.map(([m,l])=>`<option value="${m}">${r?"Run "+l+" from now":"For "+l}</option>`).join("")}
   </select>`;
 }
 let RUNBUSY=false;
-async function runPick(v){
+const uName=u=>u===2?((HV.unit2||{}).name||"Gas unit"):HV.unit.name;
+async function runPick(v,u=U){
   const lab=(RUNS.find(x=>String(x[0])===v)||[])[1];
-  if(!confirm(v==="stop"?"Stop and go back to the unit's schedule?":`Turn ${U===2?"the gas unit":"the air handler"} on now for ${lab}?\n\nIt starts within 2 minutes (the fan waits its start delay) and goes back to its schedule after.`)){render();return}
+  if(!confirm(v==="stop"?"Stop and go back to the unit's schedule?":`Turn ${BOTH()?uName(u):u===2?"the gas unit":"the air handler"} on now for ${lab}?\n\nIt starts within 2 minutes (the fan waits its start delay) and goes back to its schedule after.`)){render();return}
   RUNBUSY=true;render();
-  const r=await api("api/ahu/run",v==="stop"?{stop:true}:{minutes:+v});
-  RUNBUSY=false;await loadNow();render();CHG=null;
+  const r=await api("api/ahu/run",v==="stop"?{stop:true}:{minutes:+v},u);
+  RUNBUSY=false;if(BOTH())await loadBoth();else await loadNow();render();CHG=null;
   toast(r.ok?(v==="stop"?"Back to the schedule.":r.text||"Turned on."):(r.error||"It didn't work."));
 }
 document.addEventListener("change",async ev=>{const t=ev.target;
   if(t.matches("[data-follow]")){const on=t.checked;if(on&&!confirm(`Copy ${HV.unit.name}'s on and off times to the gas unit, and keep them the same from now on?\n\nIts own times on its Scheduler are replaced.`)){t.checked=false;return}
     FOLBUSY=true;render();const r=await api("api/ahu/follow",{on});FOLBUSY=false;await loadNow();render();toast(r.ok?(on?"The gas unit now has the same times.":"The gas unit keeps its own times now."):(r.error||"Didn't work."));return}
-  if(t.matches("[data-ckauto]")){const on=t.checked,r=await api("api/ahu/clockauto",{on});if(!r.ok){t.checked=!on;toast(r.error||"Didn't save.");return}toast(on?"The unit's clock will be set right by itself.":"The automatic clock fix is off.");await loadNow();render();return}if(t.matches("[data-run]")&&t.value)runPick(t.value)});
+  if(t.matches("[data-ckauto]")){const on=t.checked,r=await api("api/ahu/clockauto",{on});if(!r.ok){t.checked=!on;toast(r.error||"Didn't save.");return}toast(on?"The unit's clock will be set right by itself.":"The automatic clock fix is off.");await loadNow();render();return}if(t.matches("[data-run]")&&t.value)runPick(t.value,+t.dataset.ru||U)});
 function nowHtml(){
   const a=NOW;
   if(!a)return `<div class="sk">Loading…</div>`;
@@ -473,8 +507,38 @@ function nowHtml(){
   ${a.clockOff!=null&&Math.abs(a.clockOff)>5?`<div class="card" style="margin-top:14px">${clockLine(a)}</div>`:""}
   <p class="note live${LIVE_OK?" on":""}"><i class="ldot" aria-hidden="true"></i>${LIVE_OK?`Live · read ${secT(a.liveAt||a.at||NOW_AT)}. Updates every 5 seconds.`:`Read ${fmtT(a.at||NOW_AT)}. Updates every 30 seconds.`}</p>`;
 }
+// both units: a colored card for each (room, set points, humidity, compressors, turn on), the other
+// readings side by side, then each unit's drawing. Tapping a card goes down to its drawing.
+function uCard(u){
+  const a=NOWS[u],nm=uName(u),tag=u===2?(HV.unit2||{}).tag:HV.unit.tag,head=`<div class="mtop"><b>${esc(nm)}${tag?" · "+esc(tag):""}</b>`;
+  if(!a)return `<div class="card hero2 mini">${head}</div><div class="sk">Loading…</div></div>`;
+  if(!a.ok)return `<div class="card hero2 mini">${head}<span class="pill">No answer</span></div><div class="merr">${esc(a.error||"The unit didn't answer.")}</div><button class="btn" type="button" data-refresh>Try again</button></div>`;
+  const cl=STCLS[a.status]||"",d1=x=>x==null?"·":Number(x).toFixed(1);
+  const chips=(a.circuits||[]).map(c=>`<span class="chip${c.running?" on":""}">Compressor ${c.n} · ${c.running?pc(c.speed):"Off"}</span>`).join("");
+  return `<div class="card hero2 mini st-${cl||"off"}" data-jump="${u}" role="button" tabindex="0" aria-label="Open ${esc(nm)}">${head}<span class="pill ${cl}">${esc(a.statusText||"Unknown")}</span></div>
+    <div class="mrow"><div class="ht">${d1(a.returnAir)}<span>°F</span></div>
+      <div class="hstats"><div><b>${deg(a.roomHeatTarget)}</b><span>Heats below</span></div><div><b>${deg(a.roomTarget)}</b><span>Cools above</span></div><div><b>${pc(a.roomRH)}</b><span>Humidity</span></div></div></div>
+    ${chips?`<div class="chips">${chips}</div>`:""}
+    ${a.schedEnabled===false?`<div class="mwarn">The schedule is turned off on the unit, so it ignores its times.</div>`:""}
+    ${a.clockOff!=null&&Math.abs(a.clockOff)>5?`<div class="mwarn">The unit's clock is off. See Schedule.</div>`:""}
+    ${runCtl(a,u)}
+    <div class="mfoot">Schedule and settings ›</div>
+  </div>`;
+}
+function openUnit(n){U=n;applyU();HOME=false;TAB="now";VIEW="";
+  NOW=NOWS[n];SETS=null;CHG=null;VALS=null;DRAFT=null;ED=null;BED=null;REP=null;ST.data=null;PL=null;frame();render();window.scrollTo(0,0);refresh()}
+function bothHtml(){
+  const A=NOWS[1],B=NOWS[2],ok=a=>a&&a.ok?a:{};
+  const rows=[["Supply air",a=>deg(a.supplyAir)],["After the coil",a=>deg(a.afterCoil)],["Supply fan",a=>pc(a.fan)],["Return damper",a=>pc(a.raDamper)],["Fresh air damper",a=>pc(a.oaDamper)],["Outside",a=>deg(a.outside)],["Outside humidity",a=>pc(a.outsideRH)]];
+  const short=u=>esc(uName(u));
+  const tbl=`<div class="card cmp"><div class="cr ch"><span></span><b>${short(1)}</b><b>${short(2)}</b></div>${rows.map(([l,f])=>`<div class="cr"><span>${l}</span><span>${f(ok(A))}</span><span>${f(ok(B))}</span></div>`).join("")}</div>`;
+  const flow=u=>NOWS[u]&&NOWS[u].ok?`<h2 id="flow${u}">${short(u)} · how the air moves</h2><div class="card">${flowSvg(NOWS[u],u)}</div>`:"";
+  const at=Math.max(...[A,B].map(a=>a&&a.ok?(a.liveAt||a.at||0):0))||NOW_AT;
+  return uCard(1)+uCard(2)+`<h2>Side by side</h2>`+tbl+flow(1)+flow(2)
+    +`<p class="note live${LIVE_OK?" on":""}"><i class="ldot" aria-hidden="true"></i>${LIVE_OK?`Live · read ${secT(at)}. Updates every 5 seconds.`:`Read ${fmtT(at)}. Updates every 30 seconds.`}</p>`;
+}
 // ---------- the air diagram: room air back in, fresh air in, the coil, the fan, out to the room ----------
-function flowSvg(a){
+function flowSvg(a,u=U){
   // A copy of the unit's own main screen (Wecon panel, photo Dec 12), same places, same labels.
   // Parts this unit doesn't have (exhaust fan and damper, energy wheel, a sensor after the wheel,
   // supply pressure, airflow) read 0.0 or nothing there, as on the unit's screen.
@@ -487,7 +551,7 @@ function flowSvg(a){
   const lvl=(x,p,col)=>{const w=x===725?36:40,h=Math.round(92*p/100);return `<rect x="${x+2}" y="${468-2-h}" width="${w-4}" height="${h}" fill="${col}" opacity=".85"/><rect x="${x+2}" y="374" width="${w-4}" height="92" fill="none" stroke="${col}" stroke-width="3"/>`};
   // The gas unit (unit 2) has a roof exhaust (damper, fan, exhaust air sensor), so its exhaust part
   // is not grayed out. It also has an energy wheel. Its values show "·" until their numbers on the unit are known.
-  const ex=U===2;
+  const ex=u===2;
   const f1=v=>v==null||isNaN(v)?"":Number(v).toFixed(1);
   const T=(x,y,t,c="v",anc="start")=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${anc}">${esc(t)}</text>`;
   // a temperature and humidity pair, centered over (or under) its sensor
@@ -1248,12 +1312,14 @@ function render(){
   const m=$("#main");
   if(TAB==="sch")m.innerHTML=U2NOTE()+(VIEW==="plan"&&U===1?planHtml():schTabHtml());
   else if(TAB==="set")m.innerHTML=U2NOTE()+setHtml();
+  else if(BOTH())m.innerHTML=bothHtml();
   else m.innerHTML=U2NOTE()+nowHtml();
   syncSpin();
 }
 async function refresh(){
   const chg=async()=>{CHG=await api("api/ahu/changes?days=90");if(!CHG.list&&!CHG.error)CHG.error="Couldn't load the changes."};
-  if(TAB==="now")await loadNow();
+  if(BOTH())await loadBoth();
+  else if(TAB==="now")await loadNow();
   else if(TAB==="sch"&&VIEW==="plan"){if(!planDirty()&&!PE)await loadPlan();return}
   else if(TAB==="sch"){const [s]=await Promise.all([api("api/ahu/settings"),loadNow()]);SETS=s}
   else if(VIEW==="values")VALS=await api("api/ahu/values");
@@ -1269,7 +1335,9 @@ document.addEventListener("click",async ev=>{
   const tb=t.closest("[data-tab]");if(tb){go(tb.dataset.tab);refresh();return}
   const ub=t.closest("[data-unit]");if(ub){const n=+ub.dataset.unit;if(n===U)return;U=n;applyU();try{sessionStorage.setItem("hvunit",String(n))}catch{}
     NOW=null;SETS=null;CHG=null;VALS=null;DRAFT=null;ED=null;BED=null;REP=null;ST.data=null;LIVE_OK=false;if(VIEW==="plan")VIEW="";frame();render();refresh();return}
-  if(t.closest("[data-refresh]")){NOW=null;render();refresh();return}
+  if(t.closest("[data-refresh]")){NOW=null;if(BOTH())NOWS={1:null,2:null};render();refresh();return}
+  const jp=t.closest("[data-jump]");if(jp&&!t.closest("select,button,a")){openUnit(+jp.dataset.jump);return}
+  if(t.closest("[data-home]")){HOME=true;TAB="now";VIEW="";ED=null;BED=null;DRAFT=null;frame();render();window.scrollTo(0,0);refresh();return}
   const sb=t.closest("[data-sub]");if(sb){VIEW=sb.dataset.sub;if(VIEW==="values")VALS=null;render();refresh();window.scrollTo(0,0);return}
   if(t.closest("[data-back]")){VIEW=VIEW==="rep"?"hist":"";render();refresh();window.scrollTo(0,0);return}
   const sr=t.closest("[data-strange]");if(sr){if(sr.dataset.strange===ST.range)return;ST.range=sr.dataset.strange;ST.cmp=null;await stGo();return}
@@ -1322,7 +1390,7 @@ document.addEventListener("change",async ev=>{const t=ev.target;
     else ST.cmp=t.value==="pick"?addDays(addDays(ST.date||today,-(stSpan()-1)),-1):null;
     await stGo();return}
   if(t.matches("[data-ack]")&&ED){ED.ack=t.checked;sheet()}if((t.id==="rf"||t.id==="rt"))render();if(t.matches("[data-vf]")){VF=t.value;render()}if(t.matches("[data-bza]")&&BED){BED.za=t.value;bsheet()}if(t.matches("[data-bzba]")&&BED){BED.zo=Math.abs(BED.zo)*(+t.value)}});
-document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&ED){ED=null;sheet()}if(ev.key==="Escape"&&BED){BED=null;bsheet()}});
+document.addEventListener("keydown",ev=>{if((ev.key==="Enter"||ev.key===" ")&&ev.target.matches&&ev.target.matches("[data-jump]")){ev.preventDefault();openUnit(+ev.target.dataset.jump);return}if(ev.key==="Escape"&&ED){ED=null;sheet()}if(ev.key==="Escape"&&BED){BED=null;bsheet()}});
 frame();render();refresh();
 setInterval(()=>{if(onScreen()&&(TAB==="now"||(TAB==="set"&&VIEW==="comp"))&&!ED)refresh()},30000);
 setInterval(liveTick,5000);
