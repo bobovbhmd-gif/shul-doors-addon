@@ -662,15 +662,15 @@ async function ahuPlanWrite(by) {
 // (and tomorrow, past midnight). When it ends, the week plan (when it runs the unit) or the unit's
 // times from before are written back. state.ahuRun: { from, until, minutes, by, start: unit minute, base }
 const ahuRunActive = () => !!(state.ahuRun && state.ahuRun.until > Date.now());
-function ahuUnitNow() {   // the unit's own clock, as minutes from midnight and its weekday (0 = Monday)
-  const sn = ahuLog.lastSnap(), h = (sn && sn.h) || {};
+function ahuUnitNow(lg = ahuLog) {   // a unit's own clock, as minutes from midnight and its weekday (0 = Monday)
+  const sn = lg.lastSnap(), h = (sn && sn.h) || {};
   const off = ahuT.clockOff({ y: h[670], mo: h[671], d: h[672], h: h[673], mi: h[674], s: h[675] }, sn ? sn.t : Date.now()) || 0;
   const t = Date.now() + off * 60e3, ny = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(new Date(t));
   const g = (k) => ny.find((x) => x.type === k).value;
   return { min: (+g("hour") % 24) * 60 + +g("minute"), day: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(g("weekday")) };
 }
-function ahuRunOverlay(bands) {
-  const r = state.ahuRun; if (!r) return bands;
+function ahuRunOverlay(bands, r = state.ahuRun) {
+  if (!r) return bands;
   const a = r.start, b = a + r.minutes;
   let out = ahuPlanLib.withRun(bands, r.day, a, Math.min(1440, b));
   if (b > 1440) out = ahuPlanLib.withRun(out, (r.day + 1) % 7, 0, b - 1440, ahuPlanLib._t.endState(bands, r.day));
@@ -723,6 +723,8 @@ const fmtNY = (t) => new Date(t).toLocaleTimeString("en-US", { timeZone: "Americ
 setInterval(() => {
   const r = state && state.ahuRun;
   if (r && Date.now() > r.until + 60e3 && !ahuRunBusy) ahuRunEnd("Turn on (ended)", "Shul Manager").catch((e) => log("warn", "air handler turn on end: " + e.message));
+  const r2 = state && state.ahu2Run;
+  if (r2 && Date.now() > r2.until + 60e3 && !ahu2RunBusy) ahu2RunEnd("Turn on (ended)", "Shul Manager").catch((e) => log("warn", "gas unit turn on end: " + e.message));
 }, 60e3).unref();
 // the air handler by text: status for super admins and people who may see the mikva temperature;
 // turning it on for super admins and people with "Turn on the mikva air handler"
@@ -885,7 +887,9 @@ async function ahu2Want() {
   if (ahuRunActive()) return state.ahuRun.base || null;
   const s = await ahu.readSchedule();
   const list = s && s.bands ? s.bands.slice(0, s.count) : null;
-  return list && list.length && list.every((b) => b.days) ? list.map((b) => ({ hour: b.hour, min: b.min, on: b.on, days: b.days })) : null;
+  if (!list || !list.length || !list.every((b) => b.days)) return null;
+  const used = list.filter((b) => b.days.some(Boolean));   // a time with no days ticked does nothing; leave it out
+  return used.length ? used.map((b) => ({ hour: b.hour, min: b.min, on: b.on, days: b.days })) : null;
 }
 async function ahu2Sync(why, force) {
   if (!ahu2Follows() || !ahu2.configured() || !ahu.configured() || ahu2SyncBusy) return null;
@@ -894,6 +898,7 @@ async function ahu2Sync(why, force) {
   try {
     let want; try { want = await ahu2Want(); } catch (e) { want = null; }
     if (!want) return null;
+    if (ahu2RunActive()) want = ahuRunOverlay(want, state.ahu2Run);   // its own turn on stays while it runs
     let cur = null; try { cur = await ahu2.readSchedule(); } catch { /* the write reads it again */ }
     if (cur && ahuPlanLib.sameBands(cur, want)) { state.ahu2Sync = { ...(state.ahu2Sync || {}), checked: Date.now(), ok: true, same: true, error: "" }; return state.ahu2Sync; }
     let r; try { r = await ahu2.setSchedule(want); } catch (e) { r = { ok: false, error: e.message }; }
@@ -925,6 +930,50 @@ async function ahu2Tick() {
   try { const sc = await ahu2.readSchedule(); await ahuSchedOnCheck(sc && sc.enabled, "ahu2schedoff", "gas unit"); } catch (e) { log("warn", "gas unit schedule check: " + e.message); }
   await ahu2Sync("check").catch((e) => log("warn", "gas unit times: " + e.message));
 }
+// The gas unit's own quick turn on, like the first unit's: an extra on and off on its own times.
+// Each unit's turn on stays on that unit: copying the first unit's times keeps this one in, and the
+// first unit's turn on is never copied here. When it ends, the copied times (or its own from before) go back.
+const ahu2RunActive = () => !!(state.ahu2Run && state.ahu2Run.until > Date.now());
+let ahu2RunBusy = false;
+async function ahu2RunStart(minutes, by, where) {
+  minutes = Math.round(+minutes);
+  if (!ahu2.configured()) return { ok: false, error: U2_NOT_SET };
+  if (!(minutes >= 15 && minutes <= 720)) return { ok: false, error: "Pick 15 minutes to 12 hours." };
+  if (ahu2RunBusy || ahu2SyncBusy) return { ok: false, error: "Already changing the gas unit's times. Try again in a minute." };
+  ahu2RunBusy = true;
+  try {
+    const fol = ahu2Follows();
+    let base;
+    if (fol) { try { base = await ahu2Want(); } catch { base = null; } if (!base) return { ok: false, error: "Couldn't get the first unit's times, so nothing was changed." }; }
+    else if (ahu2RunActive() && state.ahu2Run.base) base = state.ahu2Run.base;
+    else { const cur = await ahu2.readSchedule(); if (!cur || cur.bands.some((b) => !b.days)) return { ok: false, error: "Couldn't read the gas unit's times, so nothing was changed." }; base = cur.bands.slice(0, cur.count).map((b) => ({ hour: b.hour, min: b.min, on: b.on, days: b.days })); }
+    const u = ahuUnitNow(ahu2Log), start = u.min + 1;
+    const run = { from: Date.now(), until: Date.now() + (minutes + 1) * 60e3, minutes, by, start: start % 1440, day: start >= 1440 ? (u.day + 1) % 7 : u.day, base: fol ? null : base };
+    const bands = ahuRunOverlay(base, run);
+    if (bands.length > 16) return { ok: false, error: "The unit holds 16 times, and this would need more. Nothing was changed." };
+    let r; try { r = await ahu2.setSchedule(bands); } catch (e) { r = { ok: false, error: e.message }; }
+    if (!r.ok) { log("warn", `gas unit turn on by ${by}: ${r.error}`); return { ok: false, error: r.error }; }
+    state.ahu2Run = run;
+    log("info", `gas unit turned on for ${runText(minutes)} by ${by} (${where})`);
+    writeJson("state.json", state);
+    return { ok: true, until: run.until, text: `The gas unit turns on within 2 minutes and runs until ${fmtNY(run.until)}.` };
+  } finally { ahu2RunBusy = false; }
+}
+async function ahu2RunEnd(by, where) {
+  const r = state.ahu2Run; if (!r) return { ok: true };
+  if (ahu2RunBusy) return { ok: false, error: "Already changing the gas unit's times. Try again in a minute." };
+  state.ahu2Run = null;
+  if (ahu2Follows()) { const w = await ahu2Sync("turn on ended", true); writeJson("state.json", state); if (w && !w.ok) { state.ahu2Run = r; return { ok: false, error: w.error }; } return { ok: true }; }
+  if (!r.base) { writeJson("state.json", state); return { ok: true }; }
+  ahu2RunBusy = true;
+  try {
+    let w; try { w = await ahu2.setSchedule(r.base); } catch (e) { w = { ok: false, error: e.message }; }
+    if (!w.ok) { state.ahu2Run = r; log("warn", "gas unit back to the schedule: " + w.error); return { ok: false, error: w.error }; }
+    log("info", `gas unit back to its schedule (${by}, ${where})`);
+    writeJson("state.json", state);
+    return { ok: true };
+  } finally { ahu2RunBusy = false; }
+}
 const saveSt = () => { backup(); version++; writeJson("state.json", state); writeJson("version.json", { v: version }); };
 const U2_NOT_SET = "The second unit's address isn't set yet. Add it in the add-on's Configuration tab (ahu2_host).";
 async function ahu2Shared(req, res, p, u, who) {
@@ -948,14 +997,20 @@ async function ahu2Shared(req, res, p, u, who) {
     state.ahu2Clock = { ...cf, auto: !!b.on }; saveSt();
     return send(res, 200, { ok: true, auto: !!b.on });
   }
-  if (req.method !== "GET") return send(res, 403, { error: "The gas unit is read only here, except its clock and following the first unit's times." });
+  if (req.method === "POST" && p === "/api/ahu/run") {
+    if (!who.write) return send(res, 403, { error: "You can see the unit but not turn it on." });
+    const b = (await readBody(req)) || {};
+    const r = b.stop ? await ahu2RunEnd(who.name, who.where) : await ahu2RunStart(b.minutes, who.name, who.where);
+    return send(res, r.ok ? 200 : 400, { ...r, run: ahu2RunActive() ? { until: state.ahu2Run.until, by: state.ahu2Run.by, minutes: state.ahu2Run.minutes } : null });
+  }
+  if (req.method !== "GET") return send(res, 403, { error: "The gas unit is read only here, except its clock, turning it on, and following the first unit's times." });
   if (p === "/api/ahu/live") {
     if (!ahu2.configured()) return send(res, 200, { ok: false, configured: false, error: U2_NOT_SET });
     try { return send(res, 200, await ahu2Live()); } catch (e) { return send(res, 200, { ok: false, configured: true, error: e.message }); }
   }
   if (p === "/api/ahu") {
     if (!ahu2.configured()) return send(res, 200, { ok: false, configured: false, error: U2_NOT_SET });
-    try { const cf = state.ahu2Clock || {}; return send(res, 200, { ...(await ahuWithin(ahu2.read(), 25000)), canRun: false, readOnly: true, clockFix: { auto: !!cf.auto, test: cf.test || null }, follow: ahu2Follows(), sync: state.ahu2Sync || null, planMode: ahuPlanOf().mode }); }
+    try { const cf = state.ahu2Clock || {}; return send(res, 200, { ...(await ahuWithin(ahu2.read(), 25000)), canRun: !!who.write, run: ahu2RunActive() ? { until: state.ahu2Run.until, by: state.ahu2Run.by, minutes: state.ahu2Run.minutes } : null, readOnly: true, clockFix: { auto: !!cf.auto, test: cf.test || null }, follow: ahu2Follows(), sync: state.ahu2Sync || null, planMode: ahuPlanOf().mode }); }
     catch (e) { return send(res, 200, { ok: false, configured: true, error: e.message }); }
   }
   if (p === "/api/ahu/values" || p === "/api/ahu/regs") { if (!ahu2Log.lastSnap() && ahu2.configured()) await ahu2Log.tick(); return send(res, 200, { configured: ahu2.configured(), ...ahu2Log.regs(), readOnly: true }); }
