@@ -890,6 +890,9 @@ async function ahuShared(req, res, p, u, who) {
 // readings, every value, its settings and its clock shown, stats and reports from its own log. Nothing is written to it.
 const ahu2 = createAhu({ host: opts.ahu2_host, port: opts.ahu2_port, unitId: opts.ahu2_unit, log });
 const ahu2Log = createAhuLog({ ahu: ahu2, dir: file("ahulog2"), log, labels: () => (state && state.ahuLabels) || {} });
+// the gas unit's own change log: its settings changed from here or the contractor's page, and at the unit
+const ahu2Chg = createAhuChanges({ file: file("ahu2-changes.jsonl"), log });
+setInterval(() => ahu2Chg.trim(), 864e5).unref();
 let ahu2LiveLast = null, ahu2LiveBusy = null;
 function ahu2Live() {
   if (ahu2LiveLast && Date.now() - ahu2LiveLast.at < 4000) return Promise.resolve(ahu2LiveLast);
@@ -943,8 +946,18 @@ async function ahu2ClockCheck(snap) {
   if (sms && a.push) await sms.alertOnce(state, "ahu2clock", `The gas unit's clock is ${ahuOffText(off)}, so it turns on and off at the wrong times. To fix it: Shul Manager, Mikva, Air handler, Gas unit, Schedule, Set unit clock now.`, "problem");
 }
 async function ahu2Tick() {
-  const snap = await ahu2Log.tick();
+  const prev = ahu2Log.lastSnap(), snap = await ahu2Log.tick();
   if (!snap) return;
+  try {
+    // settings only: its on and off times are rewritten from here (following the first unit, Turn on now)
+    const found = ahu2Chg.detect(prev && prev.h, snap.h, snap.t);
+    if (found.length) {
+      const what = found.map((c) => `${c.name} ${c.fromText} to ${c.toText}`).join(", ");
+      log("info", "gas unit changed at the unit: " + what);
+      const a = (state && state.alerts) || {};
+      if (sms && a.push) await sms.alertOnce(state, "ahu2unit:" + snap.t, `Someone changed the gas unit at the unit (not from Shul Manager): ${what}.`, "problem", 0);
+    }
+  } catch (e) { log("warn", "gas unit changes: " + e.message); }
   await ahu2ClockCheck(snap).catch((e) => log("warn", "gas unit clock check: " + e.message));
   try { const sc = await ahu2.readSchedule(); await ahuSchedOnCheck(sc && sc.enabled, "ahu2schedoff", "gas unit"); } catch (e) { log("warn", "gas unit schedule check: " + e.message); }
   await ahu2Sync("check").catch((e) => log("warn", "gas unit times: " + e.message));
@@ -1022,7 +1035,15 @@ async function ahu2Shared(req, res, p, u, who) {
     const r = b.stop ? await ahu2RunEnd(who.name, who.where) : await ahu2RunStart(b.minutes, who.name, who.where);
     return send(res, r.ok ? 200 : 400, { ...r, run: ahu2RunActive() ? { until: state.ahu2Run.until, by: state.ahu2Run.by, minutes: state.ahu2Run.minutes } : null });
   }
-  if (req.method !== "GET") return send(res, 403, { error: "The gas unit is read only here, except its clock, turning it on, and following the first unit's times." });
+  if (req.method === "POST" && p === "/api/ahu/setting") {
+    if (!who.write) return send(res, 403, { error: "You can see the settings but not change them." });
+    const b = (await readBody(req)) || {};
+    let r; try { r = await ahu2.setSetting(String(b.key || ""), b.value); } catch (e) { r = { ok: false, error: e.message }; }
+    if (r.key) ahu2Chg.wrote({ ...r, by: who.name, where: who.where });
+    log(r.ok ? "info" : "warn", `gas unit ${r.name || b.key} ${r.before != null ? r.before + " to " : ""}${b.value} by ${who.name} (${who.where}): ${r.ok ? "worked" : r.error}`);
+    return send(res, r.ok ? 200 : 400, r);
+  }
+  if (req.method !== "GET") return send(res, 403, { error: "The gas unit's on and off times are set by following the first unit's times." });
   if (p === "/api/ahu/live") {
     if (!ahu2.configured()) return send(res, 200, { ok: false, configured: false, error: U2_NOT_SET });
     try { return send(res, 200, await ahu2Live()); } catch (e) { return send(res, 200, { ok: false, configured: true, error: e.message }); }
@@ -1037,9 +1058,9 @@ async function ahu2Shared(req, res, p, u, who) {
     let vals = {}, error = "";
     if (!ahu2.configured()) error = U2_NOT_SET;
     else try { vals = Object.fromEntries((await ahu2.readSettings()).map((x) => [x.key, x.value])); } catch (e) { error = e.message; }
-    return send(res, 200, { ok: !error, error, write: false, readOnly: true, planMode: "off", list: AHU_SETTINGS.map((x) => ({ key: x.key, name: x.name, unit: x.unit, help: x.help || "", f: x.f, min: x.min, max: x.max, step: x.step, choices: x.choices, adv: !!x.adv, sure: !!(x.sure || (state.ahuChecked || {})[x.key]), value: vals[x.key] ?? null })) });
+    return send(res, 200, { ok: !error, error, write: !!who.write, planMode: "off", list: AHU_SETTINGS.map((x) => ({ key: x.key, name: x.name, unit: x.unit, help: x.help || "", f: x.f, min: x.min, max: x.max, step: x.step, choices: x.choices, adv: !!x.adv, sure: !!(x.sure || (state.ahuChecked || {})[x.key]), value: vals[x.key] ?? null })) });
   }
-  if (p === "/api/ahu/changes") return send(res, 200, { list: [] });
+  if (p === "/api/ahu/changes") return send(res, 200, { list: ahu2Chg.list(Math.min(400, Math.max(1, +u.searchParams.get("days") || 30))) });
   if (p === "/api/ahu/warmup") return send(res, 200, []);
   if (p === "/api/ahu/stats") {
     try { return send(res, 200, buildStats({ dir: ahu2Log.dir, range: u.searchParams.get("range") || "week", date: u.searchParams.get("date") || "", from: u.searchParams.get("from") || "", cmp: u.searchParams.get("cmp") || "" })); }
@@ -1049,7 +1070,7 @@ async function ahu2Shared(req, res, p, u, who) {
     let r; try { const f = u.searchParams.get("from"), t = u.searchParams.get("to"), n = /^\d{4}-\d{2}-\d{2}$/.test(f) && /^\d{4}-\d{2}-\d{2}$/.test(t) ? daysBetween(f, t) : 1;
       // the download for a day or two has every reading (every 2 minutes); longer ones every 15 minutes or every hour
       const sl = p.endsWith(".csv") && n <= 2 ? 0 : n > 31 ? 60 * 60e3 : slotFor(1);
-      r = buildReport({ dir: ahu2Log.dir, from: f, to: t, changes: [], max: YEAR, slot: sl }); r.slot = sl; }
+      r = buildReport({ dir: ahu2Log.dir, from: f, to: t, changes: ahu2Chg.list(400), max: YEAR, slot: sl }); r.slot = sl; }
     catch (e) { return send(res, 400, { error: e.message }); }
     if (p.endsWith(".csv")) { r.settings = ahuSettingsNow(ahu2Log); res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="gas-unit-report-${r.from}-to-${r.to}.csv"` }); return res.end(reportCsv(r)); }
     return send(res, 200, r);

@@ -327,7 +327,7 @@ if(EMBED){document.documentElement.classList.add("embed");
 // on screen: the app is showing and, inside Shul Manager, its tab is open
 const onScreen=()=>document.visibilityState==="visible"&&(!EMBED||(()=>{try{return frameElement.offsetParent!==null}catch{return true}})());
 const HV=window.__HV||{name:"",write:false,outside:false,unit:{name:"Mikva air handler",tag:"AHU-2B"}};
-// two units: the first one (the mikva air handler) and the gas unit. The gas unit is read only for now.
+// two units: the first one (the mikva air handler) and the gas unit. The gas unit's on and off times follow the first unit's.
 const HV0={write:!!HV.write,sched:!!HV.sched};
 let U=1;
 function applyU(){HV.write=U===1&&HV0.write;HV.sched=U===1&&HV0.sched}applyU();
@@ -1310,7 +1310,7 @@ document.addEventListener("click",async ev=>{
 });
 let PRINTING=false;
 // ---------- render and events ----------
-const U2NOTE=()=>U===2?`<div class="warnbox u2note">${NOW&&NOW.ok&&NOW.follow?`Its on and off times follow ${esc(HV.unit.name)}. Its clock and Turn on now are set from here. Everything else is read only here.`:"Its clock and Turn on now are set from here. Everything else is read only here."}</div>`:"";
+const U2NOTE=()=>U===2&&NOW&&NOW.ok&&NOW.follow?`<div class="warnbox u2note">Its on and off times follow ${esc(HV.unit.name)}.</div>`:"";
 function render(){
   const m=$("#main");
   if(TAB==="sch")m.innerHTML=U2NOTE()+(VIEW==="plan"&&U===1?planHtml():schTabHtml());
