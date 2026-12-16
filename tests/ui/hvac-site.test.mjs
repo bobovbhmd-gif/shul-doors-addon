@@ -147,7 +147,7 @@ test("the contractor's page on a phone: Now, compressors, settings with Advanced
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route(`http://127.0.0.1:${outPort}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "cf-access-jwt-assertion": token("joe@example.com") } }));
   const dialogs = []; page.on("dialog", (d) => { dialogs.push(d.message()); d.accept(); });
-  await page.goto(`http://127.0.0.1:${outPort}/`);
+  await page.goto(`http://127.0.0.1:${outPort}/#u1`);
   await page.waitForSelector(".hero2");
   assert.equal(await page.locator("#back").isVisible(), false, "no way back into Shul Manager from the contractor's page");
   assert.equal(await page.locator("#powered").innerText(), "Powered by Cool Co", "the contractor's company, from Configuration");
@@ -236,7 +236,7 @@ test("the air handler page on its own address inside Shul Manager has a way back
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
-  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.goto(`http://127.0.0.1:${port}/hvac#u1`);
   await page.waitForSelector(".hero2");
   assert.equal(await page.locator("#back").isVisible(), true);
   // every setting is proven now; pretend one isn't, to see the button a super admin uses after checking
@@ -259,7 +259,7 @@ test("the unit's on and off times: a super admin changes them on a phone; the co
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   const dialogs = []; page.on("dialog", (d) => { dialogs.push(d.message()); d.accept(); });
   await page.route(`http://127.0.0.1:${outPort}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "cf-access-jwt-assertion": token("joe@example.com") } }));
-  await page.goto(`http://127.0.0.1:${outPort}/`);
+  await page.goto(`http://127.0.0.1:${outPort}/#u1`);
   await page.click('[data-tab="sch"]');
   await page.waitForSelector("text=On and off times");
   assert.match(await page.locator("#main").innerText(), /On at 3:00 AM\s+Every day[\s\S]*Off at 12:00 PM\s+Sun to Thu, Sat[\s\S]*Off at 7:00 PM\s+Fri/);
@@ -268,7 +268,7 @@ test("the unit's on and off times: a super admin changes them on a phone; the co
   assert.equal(await page.locator("[data-addband]").count(), 0);
   // a super admin inside Shul Manager
   await page.unrouteAll(); await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
-  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.goto(`http://127.0.0.1:${port}/hvac#u1`);
   await page.click('[data-tab="sch"]');
   await page.waitForSelector("[data-band]");
   // the two spare times with no days go first
@@ -319,7 +319,7 @@ test("inside Home Assistant's taller frame the pop-ups and tabs stay on the scre
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   // like Home Assistant on a phone: a top bar, then the page in a frame much taller than the screen, in a scrolling area
   await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.request().url().endsWith("/hastyle")
-    ? rt.fulfill({ contentType: "text/html", body: `<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0"><div style="height:120px;background:#ddd">Home Assistant</div><div id="sc" style="height:724px;overflow:auto"><iframe id="f" src="/hvac" style="width:100%;height:1900px;border:0;display:block"></iframe></div></body>` })
+    ? rt.fulfill({ contentType: "text/html", body: `<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0"><div style="height:120px;background:#ddd">Home Assistant</div><div id="sc" style="height:724px;overflow:auto"><iframe id="f" src="/hvac#u1" style="width:100%;height:1900px;border:0;display:block"></iframe></div></body>` })
     : rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
   await page.goto(`http://127.0.0.1:${port}/hastyle`);
   const fr = page.frameLocator("#f");
@@ -353,7 +353,7 @@ test("the week plan: special days and the regular week set on a phone, shown, th
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   const dialogs = []; page.on("dialog", (d) => { dialogs.push(d.message()); d.accept(); });
   await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
-  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.goto(`http://127.0.0.1:${port}/hvac#u1`);
   await page.click('[data-tab="sch"]');
   await page.click("[data-plan]");
   await page.waitForSelector("text=Regular week");
@@ -425,7 +425,7 @@ test("the week plan: special days and the regular week set on a phone, shown, th
   await page.waitForSelector("text=The week plan writes these every night");
   // the contractor sees the plan but can't change it
   await page.unrouteAll(); await page.route(`http://127.0.0.1:${outPort}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "cf-access-jwt-assertion": token("joe@example.com") } }));
-  await page.goto(`http://127.0.0.1:${outPort}/`);
+  await page.goto(`http://127.0.0.1:${outPort}/#u1`);
   await page.click('[data-tab="sch"]'); await page.click("[data-plan]");
   await page.waitForSelector("text=Regular week");
   assert.equal(await page.locator("[data-pkind]").count(), 0);
@@ -450,7 +450,7 @@ test("turn on for a while: one drop-down on Now, written to the unit, then back 
   assert.equal((await page.request.post(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H, data: { plan: { ...plan0.plan, mode: "off" } } })).status(), 200);
   assert.equal((await page.request.post(`http://127.0.0.1:${port}/api/ahu/schedule`, { headers: H, data: { bands: [{ hour: 0, min: 0, on: false, days: [true, true, true, true, true, true, true] }] } })).status(), 200);
   const before = (await get("/api/ahu")).bands.map(key).sort();
-  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.goto(`http://127.0.0.1:${port}/hvac#u1`);
   await page.waitForSelector("[data-run]");
   assert.match(await page.locator("[data-run] option").first().innerText(), /Turn on now, outside the schedule/);
   await page.screenshot({ path: path.join(SHOTS, "hvac-turn-on.png") });
@@ -480,12 +480,12 @@ test("a super admin renames the units; the names show at the top and stay", asyn
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
-  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.goto(`http://127.0.0.1:${port}/hvac#u1`);
   await page.click('[data-tab="set"]');
   await page.click('[data-uname="ahu"]'); await page.fill("#unin", "North side"); await page.click("[data-unsave]");
   await page.click('[data-uname="rtu"]'); await page.fill("#unin", "South side"); await page.click("[data-unsave]");
-  await page.reload(); await page.waitForSelector("#units .unit");
-  assert.match(await page.locator("#units").innerText(), /North side · AHU-2B[\s\S]*South side · RTU-C1/);
+  await page.goto(`http://127.0.0.1:${port}/hvac`); await page.waitForSelector(".hero2.mini .mtop");
+  assert.match((await page.locator(".hero2.mini .mtop b").allInnerTexts()).join("|"), /North side · AHU-2B\|South side · RTU-C1/);
   await page.screenshot({ path: path.join(SHOTS, "hvac-unit-names.png") });
   const r = await page.request.post(`http://127.0.0.1:${outPort}/api/ahu/names`, { data: { ahu: "x" }, headers: { "cf-access-jwt-assertion": token("joe@example.com") } });
   assert.equal(r.status(), 403, "a contractor can't rename");
@@ -515,7 +515,7 @@ test("live mode: the Now screen updates every 5 seconds while it's open, and onl
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   const asks = []; page.on("request", (q) => { if (/api\/ahu\/live/.test(q.url())) asks.push(Date.now()); });
   await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
-  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.goto(`http://127.0.0.1:${port}/hvac#u1`);
   await page.waitForSelector(".hero2");
   await page.waitForFunction(() => /Live · read .*Updates every 5 seconds/.test(document.querySelector(".note.live")?.textContent || ""), null, { timeout: 12000 });
   assert.equal(await page.locator(".note.live.on .ldot").isVisible(), true, "the green dot shows it's live");
@@ -549,7 +549,7 @@ test("the 3 tabs; Now shows °F and no dew points; the week plan copies a day an
   const H = { "x-remote-user-name": "Tester" };
   const plan0 = (await (await page.request.get(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H })).json()).plan;
   assert.equal((await page.request.post(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H, data: { plan: { ...plan0, mode: "off", regular: [[], [], [], [], [], [], []] } } })).status(), 200);
-  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.goto(`http://127.0.0.1:${port}/hvac#u1`);
   await page.waitForSelector(".hero2");
   assert.deepEqual(await page.locator("nav.tabs button span").allInnerTexts(), ["Now", "Schedule", "Settings"]);
   const now = await page.locator("#main").innerText();
@@ -591,7 +591,7 @@ test("an on or off time by candle lighting from the unit's times goes into the w
   const plan0 = (await (await page.request.get(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H })).json()).plan;
   assert.equal((await page.request.post(`http://127.0.0.1:${port}/api/ahu/plan`, { headers: H, data: { plan: { ...plan0, mode: "off", regular: [[], [], [], [], [], [], []] } } })).status(), 200);
   const unit0 = (await (await page.request.get(`http://127.0.0.1:${port}/api/ahu`, { headers: H })).json()).bands;
-  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.goto(`http://127.0.0.1:${port}/hvac#u1`);
   await page.click('[data-tab="sch"]'); await page.waitForSelector("[data-band]");
   await page.locator("[data-band]", { hasText: "Off at 7:00 PM" }).click();
   await page.selectOption("[data-bza]", "candles");
@@ -654,7 +654,7 @@ test("Stats (Settings, History): a week of cards, a day hour by hour, 30 days; c
       if (u.pathname.endsWith("/api/ahu/stats")) { asked.push(u.search); return rt.fulfill({ json: buildStats({ dir: hist, range: u.searchParams.get("range"), date: u.searchParams.get("date") || "", from: u.searchParams.get("from") || "", cmp: u.searchParams.get("cmp") || "" }) }); }
       return rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } });
     });
-    await page.goto(`http://127.0.0.1:${port}/hvac`);
+    await page.goto(`http://127.0.0.1:${port}/hvac#u1`);
     await page.click('[data-tab="set"]');
     assert.match(await page.locator('[data-sub="stats"]').innerText(), /Stats/);
     await page.click('[data-sub="stats"]');
@@ -755,7 +755,7 @@ test("Stats with no readings yet says so; the day after today can't be picked", 
   await page.route(`http://127.0.0.1:${port}/**`, (rt) => /\/api\/ahu\/stats/.test(rt.request().url())
     ? rt.fulfill({ json: { range: "day", from: "2026-12-13", to: "2026-12-13", today: "2026-12-13", slot: 300000, days: [{ date: "2026-12-13", readings: 0, hours: {} }], rows: [] } })
     : rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
-  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.goto(`http://127.0.0.1:${port}/hvac#u1`);
   await page.click('[data-tab="set"]'); await page.click('[data-sub="stats"]');
   await page.click('[data-strange="day"]');
   await page.waitForFunction(() => /No readings for this day/.test(document.querySelector("#main").innerText));
@@ -776,7 +776,7 @@ test("super admin tools on the page: set the unit's clock, the automatic fix, ma
     return rt.continue({ headers: h });
   });
   page.on("dialog", (d) => d.accept());
-  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.goto(`http://127.0.0.1:${port}/hvac#u1`);
   await page.click('[data-tab="sch"]');
   await page.waitForSelector("[data-ckset]");
   assert.match(await page.locator("#main").innerText(), /6 h ahead/);
@@ -843,13 +843,25 @@ test("the second unit (gas unit): its own readings, read only except its clock, 
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route(`http://127.0.0.1:${port}/**`, (rt) => rt.continue({ headers: { ...rt.request().headers(), "x-remote-user-name": "Tester" } }));
-  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.goto(`http://127.0.0.1:${port}/hvac#u1`);
   await page.waitForSelector(".hero2");
   assert.equal(await page.locator(".u2note").count(), 0);
   // the first unit's cooling coil fills blue by its compressor demand (the fake's 74.4%: 68 of 92)
   assert.equal(await page.locator('.flow rect[fill="#3aa0e8"]').first().getAttribute("height"), "68");
-  await page.click('[data-unit="2"]');
-  await page.waitForSelector(".u2note"); await page.waitForSelector(".hero2");
+  // 0.7.36: with two units the page opens on both: a card each, the other readings side by side, each drawing,
+  // no tabs; tapping a card opens that unit's own pages, and "Both units" goes back
+  await page.goto(`http://127.0.0.1:${port}/hvac`);
+  await page.waitForSelector(".cmp");
+  assert.equal(await page.locator(".hero2.mini").count(), 2);
+  assert.equal(await page.locator("[data-run]").count(), 2, "a turn on for each unit");
+  assert.equal(await page.locator(".cmp .cr").count(), 8, "a heading row and 7 readings side by side");
+  assert.equal(await page.locator(".flow").count(), 2, "both drawings");
+  assert.equal(await page.locator(".hero2.mini .mwarn", { hasText: "schedule is turned off" }).count(), 1, "only the gas unit's card says its schedule is off");
+  assert.ok(await page.locator("#tabs").isHidden() && await page.locator("#units").isHidden());
+  await page.click('[data-jump="2"] .ht');
+  await page.waitForSelector(".u2note"); await page.waitForSelector(".hero2:not(.mini)");
+  assert.ok(await page.locator("#tabs").isVisible());
+  assert.match(await page.locator(".uhere").innerText(), /RTU-C1/);
   assert.equal(await page.locator("[data-run]").count(), 1, "a super admin can turn the gas unit on now");
   assert.equal(await page.locator(".flow .nax").count(), 0, "the gas unit has a roof exhaust: nothing grayed out");
   assert.equal(await page.locator('.flow rect[fill="#3aa0e8"]').first().getAttribute("height"), "68", "the gas unit's coil fills too (checked on its Circuit screen Dec 15)");
@@ -867,7 +879,9 @@ test("the second unit (gas unit): its own readings, read only except its clock, 
   const hits = await page.$$eval(".card .row .v", (e) => e.map((x) => x.textContent));
   assert.ok(hits.includes(pick) && hits.length < vals.length, "the value is found and the list narrows: " + hits.join(","));
   await page.click("[data-back]");
-  await page.click('[data-unit="1"]'); await page.waitForSelector("[data-plan], [data-uname]");
+  await page.click("[data-home]"); await page.waitForSelector(".cmp");
+  await page.click('[data-jump="1"] .ht'); await page.waitForSelector(".hero2:not(.mini)");
+  await page.click('[data-tab="sch"]'); await page.waitForSelector("[data-plan], [data-uname]");
   assert.equal(await page.locator(".u2note").count(), 0);
   assert.deepEqual(errors, []);
   await page.close();
