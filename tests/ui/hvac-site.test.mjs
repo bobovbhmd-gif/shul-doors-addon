@@ -815,6 +815,10 @@ test("the second unit (gas unit): its own readings, read only except its clock, 
   assert.equal(r.ok, true); assert.equal(r.canRun, true, "a super admin can turn it on now"); assert.equal(r.readOnly, true);
   const s = await (await inside("/api/ahu/settings?u=2", "Tester")).json();
   assert.equal(s.write, false); assert.ok(s.list.length);
+  // 0.7.38: its report download lists its settings now, like the first unit's
+  await inside("/api/ahu/values?u=2", "Tester");
+  const rc = await (await inside("/api/ahu/report.csv?u=2&from=2026-12-01&to=2026-12-01", "Tester")).text();
+  assert.match(rc, /\nSettings now \(read [^)]+\)\nSetting,Value,Name on the unit's screen\n[\s\S]*Free cooling: outside colder by,/);
   for (const p of ["/api/ahu/setting", "/api/ahu/schedule", "/api/ahu/setpoint", "/api/ahu/plan", "/api/ahu/mark", "/api/ahu/label"]) {
     const x = await inside(p + "?u=2", "Tester", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     assert.equal(x.status, 403, p);
