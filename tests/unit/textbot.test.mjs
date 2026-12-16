@@ -117,3 +117,42 @@ test("someone who may see the air handler can't turn it on by text; others aren'
   ai = fakeAi([say("hi")]); b = ahBot(ai, ran);
   assert.match(await b.handle({ from: PH.nobody, body: "mikva ac status" }), /don't have any doors or thermostats/);
 });
+
+// 0.7.35: two air handler units: status reads both, a turn on asks which unit first
+function ah2Bot(ai, ran, seen) {
+  return createTextBot({
+    store: {}, chat: ai.chat, users: () => USERS, doorsFor: () => [], isAdmin: (u) => u.role === "Super admin",
+    act: {}, timeText: () => "9:00 PM",
+    ahu: { canSee: () => true, canRun: (u) => u.role === "Super admin", units: () => [{ n: 1, name: "Unit A" }, { n: 2, name: "Unit B" }],
+      status: async (u, which) => { seen.push(which); return which ? `Unit ${which}: off.` : "Unit A: cooling.\nUnit B: off."; },
+      run: async (u, m, n) => { ran.push(["run", m, n]); return { ok: true, text: `Unit ${n} on until 9:30 PM.` }; },
+      stop: async (u, n) => { ran.push(["stop", n]); return { ok: true, text: "Back on its schedule." }; } },
+  });
+}
+test("two air handlers: status reads both, a turn on with no unit asks which, then runs the right one", async () => {
+  const ran = [], seen = [];
+  let ai = fakeAi([toolUse("mikva_air_handler", { action: "status" }), say("A is cooling, B is off.")]);
+  let b = ah2Bot(ai, ran, seen);
+  await b.handle({ from: PH.boss, body: "how's the mikva air handler" });
+  assert.deepEqual(seen, [null]);
+  assert.match(JSON.parse(ai.calls[1].messages.at(-1).content[0].content).result, /Unit A: cooling.\nUnit B: off/);
+  const tool = ai.calls[0].tools[0];
+  assert.deepEqual(tool.input_schema.properties.unit.enum, [1, 2]);
+  assert.match(ai.calls[0].system, /two units/);
+  ai = fakeAi([toolUse("mikva_air_handler", { action: "run", minutes: 30 }), say("Unit A or Unit B?")]);
+  b = ah2Bot(ai, ran, seen);
+  await b.handle({ from: PH.boss, body: "turn on the mikva ac" });
+  assert.match(JSON.parse(ai.calls[1].messages.at(-1).content[0].content).why, /Unit A or Unit B/);
+  assert.equal(await b.handle({ from: PH.boss, body: "ok" }) === "Unit 2 on until 9:30 PM.", false);
+  assert.deepEqual(ran, []);
+  ai = fakeAi([toolUse("mikva_air_handler", { action: "run", minutes: 30, unit: 2 }), say("Turning Unit B on for 30 minutes. Reply OK to confirm.")]);
+  b = ah2Bot(ai, ran, seen);
+  await b.handle({ from: PH.boss, body: "unit b" });
+  assert.equal(await b.handle({ from: PH.boss, body: "ok" }), "Unit 2 on until 9:30 PM.");
+  assert.deepEqual(ran, [["run", 30, 2]]);
+  ai = fakeAi([toolUse("mikva_air_handler", { action: "stop", unit: 1 }), say("Unit A back to its schedule? Reply OK.")]);
+  b = ah2Bot(ai, ran, seen);
+  await b.handle({ from: PH.boss, body: "unit a back to schedule" });
+  assert.equal(await b.handle({ from: PH.boss, body: "ok" }), "Back on its schedule.");
+  assert.deepEqual(ran.at(-1), ["stop", 1]);
+});

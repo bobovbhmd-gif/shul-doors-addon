@@ -134,7 +134,7 @@ function createTextBot({ hvac = null, mikva = null, ahu = null, store, chat = nu
     if (ap && ap.name === u.name) {
       delete store.textAhPending[num]; save();
       if (t - ap.at < PIN_TTL && /^(yes|y|yeah|yep|yup|ok|okay|sure|confirm|correct|right|do it|go ahead)[.!]*$/i.test(text) && ahu && ahu.canRun(u)) {
-        let out; try { const r = ap.i.action === "stop" ? await ahu.stop(u) : await ahu.run(u, ap.i.minutes); out = r.ok ? (r.text || "Done.") : "Not changed: " + r.error; } catch (e) { out = "That didn't work: " + e.message; }
+        let out; try { const r = ap.i.action === "stop" ? await ahu.stop(u, ap.i.unit || 1) : await ahu.run(u, ap.i.minutes, ap.i.unit || 1); out = r.ok ? (r.text || "Done.") : "Not changed: " + r.error; } catch (e) { out = "That didn't work: " + e.message; }
         log("info", `${u.name}: air handler ${ap.i.action} confirmed by text`); remember(num, "user", text); remember(num, "assistant", out); return out;
       }
       if (/^(no|n|nope|cancel|never ?mind|forget it|wrong)[.!]*$/i.test(text)) { remember(num, "user", text); remember(num, "assistant", "OK, nothing was changed."); return "OK, nothing was changed."; }
@@ -206,12 +206,14 @@ function createTextBot({ hvac = null, mikva = null, ahu = null, store, chat = nu
   const HV = { name: "do_thermostat", description: "Change heating or AC thermostats on this person's list, or read them. action set: mode, heat and cool set points or fan, until the next scheduled change unless they say how long (minutes), until a time (time, 24-hour HH:MM) or with no end (permanent). action back: back to the schedule. action status: read them.",
     input_schema: { type: "object", properties: { action: { type: "string", enum: ["set", "back", "status"] }, thermostats: { type: "array", items: { type: "string" }, description: "Thermostat names from the list" }, mode: { type: "string", enum: ["Auto", "Heat", "Cool", "Off"] }, heat: { type: "number" }, cool: { type: "number" }, fan: { type: "string", enum: ["Auto", "On"] }, until: { type: "string", enum: ["next", "minutes", "time", "permanent"] }, minutes: { type: "number" }, time: { type: "string" } }, required: ["action", "thermostats"] } };
   // the mikva temperature: read only
-  const AH = { name: "mikva_air_handler", description: "The mikva air handler (the mikva's HVAC unit). action status: read it now (on or off, cooling or heating, room temperature and humidity, set temperatures, outside, its next on and off times). action run: turn it on now for some minutes, then back to its schedule. action stop: back to its schedule now. run and stop wait for the person to reply OK.",
-    input_schema: { type: "object", properties: { action: { type: "string", enum: ["status", "run", "stop"] }, minutes: { type: "number" } }, required: ["action"] } };
+  // the mikva air handlers (one or two units): status, turn on for a while, back to the schedule
+  const ahUnits = () => (ahu && ahu.units ? ahu.units() : [{ n: 1, name: "Mikva air handler" }]);
+  const AH = (units) => ({ name: "mikva_air_handler", description: `The mikva air handlers (the mikva's HVAC units): ${units.map((x) => `unit ${x.n} is "${x.name}"`).join(", ")}. action status: read it now (on or off, cooling or heating, room temperature and humidity, set temperatures, outside, its next on and off times); leave unit out to read ${units.length > 1 ? "both" : "it"}. action run: turn one unit on now for some minutes, then back to its schedule. action stop: one unit back to its schedule now. run and stop need the unit${units.length > 1 ? " (ask which if they didn't say)" : ""} and wait for the person to reply OK.`,
+    input_schema: { type: "object", properties: { action: { type: "string", enum: ["status", "run", "stop"] }, unit: { type: "number", enum: units.map((x) => x.n) }, minutes: { type: "number" } }, required: ["action"] } });
   const MK = { name: "mikva_temperature", description: "Read the mikva pools now: each pool's water temperature and whether it is ready. Changes nothing.", input_schema: { type: "object", properties: {} } };
   async function converse(u, num, text, mine, paused, lock, hv = [], mk = false, ah = false) {
-    const ahRun = ah && ahu.canRun(u);
-    const ahText = ah ? ` They may also ask about the mikva air handler (the mikva's HVAC unit): for its status, the room temperature or humidity there, whether it is on, its set temperatures or its next on and off times, call mikva_air_handler with action status and pass on what it says plainly.${ahRun ? ` They may also turn it on for a while (action run, minutes: 30 if they don't say, up to 720) or send it back to its schedule (action stop). That waits for them to confirm: say what will happen and ask them to reply OK.` : " They may not turn it on; say so kindly if they ask."}` : "";
+    const ahRun = ah && ahu.canRun(u), units = ah ? ahUnits() : [], two = units.length > 1;
+    const ahText = ah ? ` They may also ask about the mikva air handler${two ? `s: there are two units, ${units.map((x) => `unit ${x.n} "${x.name}"`).join(" and ")}. "The mikva air handler" on its own can mean either; for a status question read both (leave unit out) unless they name one` : " (the mikva's HVAC unit)"}: for its status, the room temperature or humidity there, whether it is on, its set temperatures or its next on and off times, call mikva_air_handler with action status and pass on what it says plainly.${ahRun ? ` They may also turn ${two ? "one unit" : "it"} on for a while (action run, minutes: 30 if they don't say, up to 720) or send it back to its schedule (action stop).${two ? " Before turning one on or back, be sure which unit they mean; if they didn't say, ask a short question naming both." : ""} That waits for them to confirm: say what will happen and ask them to reply OK.` : " They may not turn it on; say so kindly if they ask."} The set temperatures can't be changed by text.` : "";
     const hvText = hv.length ? `\nThey may also use the heating and AC thermostats below with do_thermostat (name: now, set to, may change):\n${hv.map((t) => `${t.name}: ${t.now}${t.change ? "" : " (see only)"}`).join("\n")}\nThermostats are part of what you may help with by text. A thermostat change waits for them to confirm: when do_thermostat answers needs_confirm, repeat exactly what will change (which thermostats, mode, temperatures, fan, until when) and ask them to reply OK to confirm, for example "Old Shul 47: heat 70° until 3:00 PM. Reply OK to confirm." Unless they say how long, it lasts until the next scheduled change; say so. For a status question, call do_thermostat with action status.` : "";
     const mkText = mk ? ` They may also ask about the mikva: for any question about the mikva, the water, the pools, how hot or warm it is, or whether it is ready, call mikva_temperature and pass on its answer.` : "";
     const system = !mine.length && !hv.length && !ah ? `You are the K'hal Shaarei Zion assistant, texting with ${u.name}. Talk like a helpful person: warm, natural and brief, plain text, no markdown, no emojis. It is now ${timeText(now())}, New York time.
@@ -227,7 +229,7 @@ If they ask which doors they have, tell them.${hvText}${mkText}${ahText} If they
     const msgs = conv[num].msgs.map((m) => ({ ...m })), find = finder(mine);
     let pinAsked = null, hvAsked = null;
     for (let step = 0; step < 4; step++) {
-      const tools = [...(mine.length ? [DO] : []), ...(hv.length ? [HV] : []), ...(mk ? [MK] : []), ...(ah ? [AH] : [])];
+      const tools = [...(mine.length ? [DO] : []), ...(hv.length ? [HV] : []), ...(mk ? [MK] : []), ...(ah ? [AH(units)] : [])];
       const r = await chat({ system, messages: msgs, tools: tools.length ? tools : [DO] });
       const blocks = r.content || [], uses = blocks.filter((b) => b.type === "tool_use");
       const say = blocks.filter((b) => b.type === "text").map((b) => b.text).join(" ").trim();
@@ -245,13 +247,15 @@ If they ask which doors they have, tell them.${hvText}${mkText}${ahText} If they
         let res;
         if (b.name === "mikva_air_handler") {
           if (!ah) res = { status: "refused", why: "this person may not use the air handler by text" };
-          else if (i.action === "status") { try { res = { status: "done", result: await ahu.status(u) }; } catch (e) { res = { status: "refused", why: "can't read the air handler right now" }; } }
+          else if (i.action === "status") { const un = units.some((x) => x.n === +i.unit) ? +i.unit : null; try { res = { status: "done", result: await ahu.status(u, un) }; } catch (e) { res = { status: "refused", why: "can't read the air handler right now" }; } }
           else if (!["run", "stop"].includes(i.action)) res = { status: "refused", why: "unknown request" };
           else if (!ahRun) res = { status: "refused", why: "this person may see the air handler but not turn it on" };
+          else if (two && !units.some((x) => x.n === +i.unit)) res = { status: "refused", why: `ask which unit they mean: ${units.map((x) => x.name).join(" or ")}` };
           else {
             const minutes = Math.max(15, Math.min(720, Math.round(+i.minutes || 30)));
-            const what = i.action === "stop" ? "Mikva air handler back to its schedule" : `Mikva air handler on for ${minutes < 60 ? minutes + " minutes" : minutes % 60 ? Math.floor(minutes / 60) + " h " + (minutes % 60) + " min" : minutes / 60 + " hour" + (minutes === 60 ? "" : "s")}`;
-            store.textAhPending = store.textAhPending || {}; store.textAhPending[num] = { name: u.name, i: { action: i.action, minutes }, at: now() }; save();
+            const un = two ? +i.unit : units[0].n, nm = (units.find((x) => x.n === un) || units[0]).name;
+            const what = i.action === "stop" ? `${nm} back to its schedule` : `${nm} on for ${minutes < 60 ? minutes + " minutes" : minutes % 60 ? Math.floor(minutes / 60) + " h " + (minutes % 60) + " min" : minutes / 60 + " hour" + (minutes === 60 ? "" : "s")}`;
+            store.textAhPending = store.textAhPending || {}; store.textAhPending[num] = { name: u.name, i: { action: i.action, minutes, unit: un }, at: now() }; save();
             res = { status: "needs_confirm", summary: what }; hvAsked = what;
           }
         }
