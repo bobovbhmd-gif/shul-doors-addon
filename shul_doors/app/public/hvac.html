@@ -246,16 +246,9 @@ h2{text-transform:none;letter-spacing:-.01em;font-size:19px;color:var(--fg);font
 .hero2.mini .mwarn,.hero2.mini .merr{margin-top:10px;font-size:14px;background:rgba(0,0,0,.18);border-radius:10px;padding:8px 10px}
 .hero2.mini .btn{margin-top:10px}.hero2.mini .mfoot{margin-top:12px;font-size:14px;opacity:.9;text-align:right}
 .uhere{align-self:center;font-weight:600;white-space:nowrap}
-/* a tablet or computer: the two cards side by side, each with the room temperature over its set points */
-@media (min-width:560px){
-  .ucards{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:stretch;margin-bottom:12px}
-  .ucards .hero2.mini{margin:0;display:flex;flex-direction:column}
-  .ucards .hero2.mini .mtop{align-items:flex-start;font-size:17px}
-  .ucards .hero2.mini .mrow{flex-direction:column;align-items:stretch;gap:10px}
-  .ucards .hero2.mini .ht{text-align:left}
-  .ucards .hero2.mini .runsel{margin-top:auto}
-  .ucards .hero2.mini .chips{margin-bottom:12px}
-}
+/* a tablet or computer: the both units page keeps a phone's width, in the middle */
+.bothpage{max-width:460px;margin:0 auto}
+
 .cmp .cr{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-size:15px;font-variant-numeric:tabular-nums}
 .cmp .cr>span:first-child{color:var(--muted)}.cmp .cr:last-child{border:0}.cmp .ch b{font-size:16px}
 .hero2 .hstats{border-top-color:rgba(255,255,255,.28)}.hero2 .hstats div+div{border-left-color:rgba(255,255,255,.28)}
@@ -531,7 +524,7 @@ function uCard(u){
     ${chips?`<div class="chips">${chips}</div>`:""}
     ${a.schedEnabled===false?`<div class="mwarn">The schedule is turned off on the unit, so it ignores its times.</div>`:""}
     ${a.clockOff!=null&&Math.abs(a.clockOff)>5?`<div class="mwarn">The unit's clock is off. See Schedule.</div>`:""}
-    ${runCtl(a,u).replace("Turn on now, outside the schedule…","Turn on now…")}
+    ${runCtl(a,u)}
     <div class="mfoot">Schedule and settings ›</div>
   </div>`;
 }
@@ -544,8 +537,8 @@ function bothHtml(){
   const tbl=`<div class="card cmp"><div class="cr ch"><span></span><b>${short(1)}</b><b>${short(2)}</b></div>${rows.map(([l,f])=>`<div class="cr"><span>${l}</span><span>${f(ok(A))}</span><span>${f(ok(B))}</span></div>`).join("")}</div>`;
   const flow=u=>NOWS[u]&&NOWS[u].ok?`<h2 id="flow${u}">${short(u)} · how the air moves</h2><div class="card">${flowSvg(NOWS[u],u)}</div>`:"";
   const at=Math.max(...[A,B].map(a=>a&&a.ok?(a.liveAt||a.at||0):0))||NOW_AT;
-  return `<div class="ucards">${uCard(1)+uCard(2)}</div><h2>Side by side</h2>`+tbl+flow(1)+flow(2)
-    +`<p class="note live${LIVE_OK?" on":""}"><i class="ldot" aria-hidden="true"></i>${LIVE_OK?`Live · read ${secT(at)}. Updates every 5 seconds.`:`Read ${fmtT(at)}. Updates every 30 seconds.`}</p>`;
+  return `<div class="bothpage"><div class="ucards">${uCard(1)+uCard(2)}</div><h2>Side by side</h2>`+tbl+flow(1)+flow(2)
+    +`<p class="note live${LIVE_OK?" on":""}"><i class="ldot" aria-hidden="true"></i>${LIVE_OK?`Live · read ${secT(at)}. Updates every 5 seconds.`:`Read ${fmtT(at)}. Updates every 30 seconds.`}</p></div>`;
 }
 // ---------- the air diagram: room air back in, fresh air in, the coil, the fan, out to the room ----------
 function flowSvg(a,u=U){
