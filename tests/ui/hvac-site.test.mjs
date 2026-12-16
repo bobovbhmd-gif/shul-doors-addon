@@ -809,24 +809,35 @@ test("super admin tools on the page: set the unit's clock, the automatic fix, ma
   await page.close();
 });
 
-test("the second unit (gas unit): its own readings, read only except its clock, times and turn on", async () => {
+test("the second unit (gas unit): its own readings, settings, clock, times and turn on", async () => {
   // the server: reads work, every write is refused before it reaches the unit
   let r = await (await inside("/api/ahu?u=2", "Tester")).json();
   assert.equal(r.ok, true); assert.equal(r.canRun, true, "a super admin can turn it on now"); assert.equal(r.readOnly, true);
   const s = await (await inside("/api/ahu/settings?u=2", "Tester")).json();
-  assert.equal(s.write, false); assert.ok(s.list.length);
+  assert.equal(s.write, true, "0.7.40: its settings can be changed"); assert.ok(s.list.length);
   // 0.7.38: its report download lists its settings now, like the first unit's
   await inside("/api/ahu/values?u=2", "Tester");
   const rc = await (await inside("/api/ahu/report.csv?u=2&from=2026-12-01&to=2026-12-01", "Tester")).text();
   assert.match(rc, /\nSettings now \(read [^)]+\)\nSetting,Value,Name on the unit's screen\n[\s\S]*Free cooling: outside colder by,/);
-  for (const p of ["/api/ahu/setting", "/api/ahu/schedule", "/api/ahu/setpoint", "/api/ahu/plan", "/api/ahu/mark", "/api/ahu/label"]) {
+  for (const p of ["/api/ahu/schedule", "/api/ahu/setpoint", "/api/ahu/plan", "/api/ahu/mark", "/api/ahu/label"]) {
     const x = await inside(p + "?u=2", "Tester", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     assert.equal(x.status, 403, p);
   }
   const rn = await inside("/api/ahu/run?u=2", "Tester", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
   assert.equal(rn.status, 400, "turn on is allowed, but needs 15 minutes to 12 hours");
-  const c = await outside("/api/ahu/setting?u=2", { email: "joe@example.com", method: "POST", body: { key: "raClg", value: 70 } });
-  assert.equal(c.status, 403, "a contractor can't write to it either");
+  // 0.7.40: its settings are changed like the first unit's: checked, written, read back, and kept in its own Changes
+  const h0 = s.list.find((x) => x.key === "humidity").value, h1 = h0 === 50 ? 51 : 50;
+  let c = await outside("/api/ahu/setting?u=2", { email: "joe@example.com", method: "POST", body: { key: "humidity", value: h1 } });
+  assert.equal(c.status, 200); assert.equal((await c.json()).after, h1);
+  assert.equal((await (await outside("/api/ahu/settings?u=2", { email: "joe@example.com" })).json()).list.find((x) => x.key === "humidity").value, h1);
+  c = await outside("/api/ahu/setting?u=2", { email: "joe@example.com", method: "POST", body: { key: "humidity", value: 90 } });
+  assert.equal(c.status, 400, "outside its limits");
+  c = await outside("/api/ahu/setting?u=2", { email: "sam@example.com", method: "POST", body: { key: "humidity", value: 55 } });
+  assert.equal(c.status, 403, "a contractor without changes can't");
+  const ch2 = await (await outside("/api/ahu/changes?u=2", { email: "joe@example.com" })).json();
+  assert.deepEqual(ch2.list.map((x) => [x.name, x.toText, x.by, x.where]), [["Room humidity", h1 + "%", "Joe Contractor", "Contractor page"]]);
+  assert.ok(!(await (await outside("/api/ahu/changes", { email: "joe@example.com" })).json()).list.some((x) => x.name === "Room humidity" && x.toText === h1 + "%"), "kept apart from the first unit's changes");
+  await inside("/api/ahu/setting?u=2", "Tester", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: "humidity", value: h0 }) });
   for (const p of ["/api/ahu/follow", "/api/ahu/clock"]) assert.equal((await outside(p + "?u=2", { email: "joe@example.com", method: "POST", body: { on: true } })).status, 403, p);
   // same times as the first unit: off until turned on, then the first unit's times are copied (a turn on run is not)
   assert.equal(r.follow, false);
@@ -863,7 +874,8 @@ test("the second unit (gas unit): its own readings, read only except its clock, 
   assert.equal(await page.locator(".hero2.mini .mwarn", { hasText: "schedule is turned off" }).count(), 1, "only the gas unit's card says its schedule is off");
   assert.ok(await page.locator("#tabs").isHidden() && await page.locator("#units").isHidden());
   await page.click('[data-jump="2"] .ht');
-  await page.waitForSelector(".u2note"); await page.waitForSelector(".hero2:not(.mini)");
+  await page.waitForSelector(".hero2:not(.mini)");
+  assert.equal(await page.locator(".u2note").count(), 0, "no read only note: only when it follows the first unit's times");
   assert.ok(await page.locator("#tabs").isVisible());
   assert.match(await page.locator(".uhere").innerText(), /RTU-C1/);
   assert.equal(await page.locator("[data-run]").count(), 1, "a super admin can turn the gas unit on now");
@@ -874,7 +886,10 @@ test("the second unit (gas unit): its own readings, read only except its clock, 
   assert.equal(await page.locator(".schoff").count(), 1, "the gas unit's Schedule Enable is off: the Schedule tab says so");
   assert.equal(await page.locator("[data-follow]").count(), 1, "the switch to follow the first unit");
   assert.equal(await page.locator("[data-ckset]").count(), 1, "a super admin can set its clock");
-  await page.click('[data-tab="set"]'); await page.waitForSelector("text=You can see the settings but not change them");
+  await page.click('[data-tab="set"]'); await page.click('[data-sub="sp"]'); await page.waitForSelector('[data-edit="humidity"]');
+  assert.equal(await page.locator("text=You can see the settings but not change them").count(), 0, "a super admin can change the gas unit's settings");
+  await page.click('[data-edit="humidity"]'); await page.waitForSelector("[data-save]");
+  await page.click("[data-close]"); await page.click("[data-back]");
   // Every value: a number finds the values that start with it, to match what the unit's screen shows
   await page.click('[data-sub="values"]'); await page.waitForSelector("[data-vq]"); await page.waitForSelector(".card .row .v");
   const vals = await page.$$eval(".card .row .v", (e) => e.map((x) => x.textContent));
