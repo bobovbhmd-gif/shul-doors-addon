@@ -484,8 +484,8 @@ test("a super admin renames the units; the names show at the top and stay", asyn
   await page.click('[data-tab="set"]');
   await page.click('[data-uname="ahu"]'); await page.fill("#unin", "North side"); await page.click("[data-unsave]");
   await page.click('[data-uname="rtu"]'); await page.fill("#unin", "South side"); await page.click("[data-unsave]");
-  await page.reload(); await page.waitForSelector("#units .unit");
-  assert.match(await page.locator("#units").innerText(), /North side · AHU-2B[\s\S]*South side · RTU-C1/);
+  await page.goto(`http://127.0.0.1:${port}/hvac`); await page.waitForSelector(".hero2.mini .mtop");
+  assert.match((await page.locator(".hero2.mini .mtop b").allInnerTexts()).join("|"), /North side · AHU-2B\|South side · RTU-C1/);
   await page.screenshot({ path: path.join(SHOTS, "hvac-unit-names.png") });
   const r = await page.request.post(`http://127.0.0.1:${outPort}/api/ahu/names`, { data: { ahu: "x" }, headers: { "cf-access-jwt-assertion": token("joe@example.com") } });
   assert.equal(r.status(), 403, "a contractor can't rename");
