@@ -428,7 +428,7 @@ function runCtl(a){
 let RUNBUSY=false;
 async function runPick(v){
   const lab=(RUNS.find(x=>String(x[0])===v)||[])[1];
-  if(!confirm(v==="stop"?"Stop and go back to the unit's schedule?":`Turn the air handler on now for ${lab}?\n\nIt starts within 2 minutes (the fan waits its start delay) and goes back to its schedule after.`)){render();return}
+  if(!confirm(v==="stop"?"Stop and go back to the unit's schedule?":`Turn ${U===2?"the gas unit":"the air handler"} on now for ${lab}?\n\nIt starts within 2 minutes (the fan waits its start delay) and goes back to its schedule after.`)){render();return}
   RUNBUSY=true;render();
   const r=await api("api/ahu/run",v==="stop"?{stop:true}:{minutes:+v});
   RUNBUSY=false;await loadNow();render();CHG=null;
@@ -1243,7 +1243,7 @@ document.addEventListener("click",async ev=>{
 });
 let PRINTING=false;
 // ---------- render and events ----------
-const U2NOTE=()=>U===2?`<div class="warnbox u2note">${NOW&&NOW.ok&&NOW.follow?`Its on and off times follow ${esc(HV.unit.name)}, and its clock is set from here. Everything else is read only here.`:"Only its clock is set from here (Schedule, Unit clock). Everything else is read only here."}</div>`:"";
+const U2NOTE=()=>U===2?`<div class="warnbox u2note">${NOW&&NOW.ok&&NOW.follow?`Its on and off times follow ${esc(HV.unit.name)}. Its clock and Turn on now are set from here. Everything else is read only here.`:"Its clock and Turn on now are set from here. Everything else is read only here."}</div>`:"";
 function render(){
   const m=$("#main");
   if(TAB==="sch")m.innerHTML=U2NOTE()+(VIEW==="plan"&&U===1?planHtml():schTabHtml());
