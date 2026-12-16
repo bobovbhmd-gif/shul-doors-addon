@@ -585,8 +585,8 @@ async function ahuClockCheck(snap) {
   if (sms && a.push) await sms.alertOnce(state, "ahuclock", `The mikva air handler's clock is ${ahuOffText(off)}, so it turns on and off at the wrong times. To fix it: Shul Manager, Mikva, Air handler, Set unit clock now.`, "problem");
 }
 // every setting's value at the last reading (for the spreadsheet download)
-function ahuSettingsNow() {
-  const snap = ahuLog.lastSnap();
+function ahuSettingsNow(lg = ahuLog) {
+  const snap = lg.lastSnap();
   if (!snap || !snap.h) return null;
   return { at: snap.t, list: AHU_SETTINGS.filter((x) => snap.h[x.reg] != null).map((x) => ({ name: x.name, value: ahuShowVal(x, ahuSetVal(x, snap.h[x.reg])), unit: x.unit || "" })) };
 }
@@ -1047,7 +1047,7 @@ async function ahu2Shared(req, res, p, u, who) {
     let r; try { const f = u.searchParams.get("from"), t = u.searchParams.get("to"), n = /^\d{4}-\d{2}-\d{2}$/.test(f) && /^\d{4}-\d{2}-\d{2}$/.test(t) ? daysBetween(f, t) : 1;
       r = buildReport({ dir: ahu2Log.dir, from: f, to: t, changes: [], max: YEAR, slot: n > 31 ? 60 * 60e3 : slotFor(1) }); r.slot = n > 31 ? 60 * 60e3 : slotFor(1); }
     catch (e) { return send(res, 400, { error: e.message }); }
-    if (p.endsWith(".csv")) { res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="gas-unit-report-${r.from}-to-${r.to}.csv"` }); return res.end(reportCsv(r)); }
+    if (p.endsWith(".csv")) { r.settings = ahuSettingsNow(ahu2Log); res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="gas-unit-report-${r.from}-to-${r.to}.csv"` }); return res.end(reportCsv(r)); }
     return send(res, 200, r);
   }
   if (p === "/api/ahu/log.csv") {
