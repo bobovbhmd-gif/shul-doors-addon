@@ -809,16 +809,19 @@ test("super admin tools on the page: set the unit's clock, the automatic fix, ma
   await page.close();
 });
 
-test("the second unit (gas unit): its own readings, read only, nothing can be written to it", async () => {
+test("the second unit (gas unit): its own readings, read only except its clock, times and turn on", async () => {
   // the server: reads work, every write is refused before it reaches the unit
   let r = await (await inside("/api/ahu?u=2", "Tester")).json();
-  assert.equal(r.ok, true); assert.equal(r.canRun, false); assert.equal(r.readOnly, true);
+  assert.equal(r.ok, true); assert.equal(r.canRun, true, "a super admin can turn it on now"); assert.equal(r.readOnly, true);
   const s = await (await inside("/api/ahu/settings?u=2", "Tester")).json();
   assert.equal(s.write, false); assert.ok(s.list.length);
-  for (const p of ["/api/ahu/setting", "/api/ahu/schedule", "/api/ahu/run", "/api/ahu/setpoint", "/api/ahu/plan", "/api/ahu/mark", "/api/ahu/label"]) {
+  for (const p of ["/api/ahu/setting", "/api/ahu/schedule", "/api/ahu/setpoint", "/api/ahu/plan", "/api/ahu/mark", "/api/ahu/label"]) {
     const x = await inside(p + "?u=2", "Tester", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     assert.equal(x.status, 403, p);
   }
+  const rn = await inside("/api/ahu/run?u=2", "Tester", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  assert.equal(rn.status, 400, "turn on is allowed, but needs 15 minutes to 12 hours");
+  assert.equal((await outside("/api/ahu/run?u=2", { email: "joe@example.com", method: "POST", body: { minutes: 30 } })).status, 403, "a contractor can't turn it on");
   const c = await outside("/api/ahu/setting?u=2", { email: "joe@example.com", method: "POST", body: { key: "raClg", value: 70 } });
   assert.equal(c.status, 403, "a contractor can't write to it either");
   for (const p of ["/api/ahu/follow", "/api/ahu/clock"]) assert.equal((await outside(p + "?u=2", { email: "joe@example.com", method: "POST", body: { on: true } })).status, 403, p);
